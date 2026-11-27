@@ -1,0 +1,33 @@
+# --- secrets
+.env
+.env.*
+
+# --- database: contents are never committed (credentials are stored in plain text); the folders stay via .gitkeep
+data/database/*
+data/db_backups/*
+!data/database/.gitkeep
+!data/db_backups/.gitkeep
+*.db
+*.db-*
+*.bak
+data/csv/
+data/**/*.csv
+
+# --- backend runtime
+backend/logs/
+*.log
+*.pid
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# --- frontend tooling (the UI has no build step; this only covers local test installs)
+node_modules/
+
+# --- editor / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store

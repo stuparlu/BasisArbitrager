@@ -1,0 +1,43 @@
+"""Gap maths: buy on exchange A at its ask, sell on exchange B at its bid, minus both taker fees."""
+from dataclasses import asdict
+
+from ..engine import collector
+from ..repository import quotes, users, watchlist
+
+
+def route_net(a, b):
+    """(gross_bps, net_bps) of buying on `a` and selling on `b`, or None when a price is missing. Each side needs ask/bid/price and fee_taker_bps."""
+    ask = a["ask"] or a["price"]; bid = b["bid"] or b["price"]
+    if not ask or not bid: return None
+    g = (bid - ask) / ask * 1e4
+    return g, g - a["fee_taker_bps"] - b["fee_taker_bps"]
+
+
+def _routes(markets, min_gap):
+    out = []
+    for a in markets:
+        for b in markets:
+            if a is b: continue
+            n = route_net(a, b)
+            if not n: continue
+            gross, net = n
+            depths = [d for d in (a["ask_depth"], b["bid_depth"]) if d is not None]
+            out.append(dict(buy=a["label"], sell=b["label"], gross_bps=round(gross, 2), net_bps=round(net, 2), coins=min(depths) if len(depths) == 2 else None, alert=net >= min_gap))
+    return sorted(out, key=lambda r: -r["net_bps"])
+
+
+def watch_view(user_id):
+    """The user's watchlist rows with each watched market's latest quote and the buy/sell routes ranked by net gap."""
+    out = []
+    for w in watchlist.list_all(user_id):
+        ms = [dict(id=m["id"], label=f"{m['exchange']} {m['market_type']}", exchange=m["exchange"], market_type=m["market_type"], market_symbol=m["market_symbol"], fee_taker_bps=m["fee_taker_bps"],
+                   bid=m["bid"], ask=m["ask"], price=m["price"], bid_depth=m["bid_depth"], ask_depth=m["ask_depth"], fetched_at=m["fetched_at"])
+              for m in quotes.markets_with_quotes(w.pair_id) if m["exchange_id"] in w.exchange_ids]
+        routes = _routes([m for m in ms if m["fetched_at"]], w.min_gap_bps)
+        out.append(asdict(w) | {"markets": ms, "routes": routes, "best": routes[0] if routes else None})
+    return out
+
+
+def dashboard(user_id):
+    if not users.get(user_id): raise LookupError(f"user {user_id} not found")
+    return {"state": collector.snapshot(), "watches": watch_view(user_id)}

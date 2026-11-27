@@ -1,0 +1,10 @@
+.sidebar { width:230px; flex:none; background:var(--side); border-right:1px solid var(--bd); padding:16px 12px; position:sticky; top:0; height:100vh; display:flex; flex-direction:column; }
+.sidebar__brand { font-size:17px; font-weight:700; padding:4px 8px 16px; }
+.sidebar__brand span { display:block; font-size:11px; font-weight:400; color:var(--mut); margin-top:2px; }
+.sidebar__item { display:flex; align-items:center; gap:10px; padding:9px 10px; color:var(--mut); text-decoration:none; border-radius:6px; margin-bottom:2px; }
+.sidebar__item i { font-style:normal; width:18px; text-align:center; }
+.sidebar__item:hover { background:var(--card); color:var(--fg); }
+.sidebar__item.is-active { background:var(--card); color:var(--fg); box-shadow:inset 3px 0 0 var(--acc); }
+.sidebar__foot { margin-top:auto; font-size:12px; color:var(--mut); padding:8px; }
+.sidebar__foot b { color:var(--fg); font-size:14px; } .sidebar__foot a { color:var(--acc); margin-left:6px; }
+@media (max-width: 760px) { .sidebar { width:100%; height:auto; position:static; } .sidebar__nav { display:flex; flex-wrap:wrap; } }

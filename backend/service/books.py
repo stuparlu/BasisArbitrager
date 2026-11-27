@@ -1,0 +1,35 @@
+"""Live order book / price ladder of one market, fetched on demand through its adapter and cached a few seconds. Nothing is stored."""
+import time
+
+from ..engine import exchanges as adapters
+from ..repository import quotes
+
+BOOK_TTL = {"orderbook": 2.0, "quotes": 10.0}          # seconds: several viewers share one upstream call
+_cache = {}
+
+
+def _get_book(m, depth):
+    adapter = adapters.get(m["exchange"])
+    if not adapter: raise ValueError(f"no order-book fetcher for exchange '{m['exchange']}' yet - add an adapter in backend/engine/exchanges/")
+    depth = max(1, min(int(depth), 50)); key = (m["id"], depth); now = time.time()
+    hit = _cache.get(key)
+    if hit and now - hit[0] < BOOK_TTL[hit[1]["kind"]]: return dict(hit[1], cached=True)
+    b = adapter.book(m, depth); b["ts"] = int(now * 1000); b["cached"] = False
+    if b["kind"] == "orderbook":
+        bid, ask = (b["bids"][0][0] if b["bids"] else None), (b["asks"][0][0] if b["asks"] else None)
+    else:
+        l0 = b["levels"][0]; bid, ask = l0["sell_px"], l0["buy_px"]
+    mid = (bid + ask) / 2 if bid and ask else (bid or ask)
+    b["summary"] = dict(bid=bid, ask=ask, mid=mid, spread_bps=round((ask - bid) / mid * 1e4, 2) if bid and ask else None)
+    _cache[key] = (now, b)
+    if len(_cache) > 200: _cache.clear()
+    return b
+
+
+def market_book(mid, depth=20):
+    m = quotes.get_market(mid)
+    if not m: raise LookupError(f"market {mid} not found")
+    try: b = _get_book(m, depth)
+    except (ValueError, LookupError): raise
+    except Exception as e: raise RuntimeError(f"{type(e).__name__}: {e}")
+    return b | {"market": {"id": m["id"], "pair": f"{m['base_symbol']}/{m['quote_symbol']}", "exchange": m["exchange"], "market_type": m["market_type"], "market_symbol": m["market_symbol"]}}

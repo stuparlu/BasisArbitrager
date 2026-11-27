@@ -1,0 +1,5 @@
+.bk { width:100%; max-width:560px; border-collapse:collapse; font-variant-numeric:tabular-nums; } .bk td, .bk th { padding:2px 8px; position:relative; text-align:right; border-bottom:1px solid var(--bd); } .bk th { color:var(--mut); font-weight:500; font-size:12px; }
+.bk .bar { position:absolute; inset:1px 0 1px auto; opacity:.18; z-index:0; } .bk td > span { position:relative; z-index:1; }
+.bk tr.ask .bar { background:var(--neg); } .bk tr.bid .bar { background:var(--pos); } .bk tr.ask td:first-child { color:var(--neg); } .bk tr.bid td:first-child { color:var(--pos); }
+.bk tr.mid td { text-align:center; border-top:1px solid var(--bd); border-bottom:1px solid var(--bd); padding:6px 8px; color:var(--mut); }
+.stats { display:flex; gap:28px; flex-wrap:wrap; margin-bottom:10px; } .stats div { display:flex; flex-direction:column; font-size:12px; color:var(--mut); } .stats b { font-size:17px; color:var(--fg); }

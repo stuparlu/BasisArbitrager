@@ -1,0 +1,73 @@
+"""Quotes, price history and the read queries that feed the collector, dashboard and charts. Returns plain dicts (read models, not table rows)."""
+import json
+
+from ..db import IntegrityError, tx
+from ._util import need, now
+
+_MARKET_COLS = """m.id, m.pair_id, m.exchange_id, e.name AS exchange, e.api_base, m.market_type, m.market_symbol, p.base_symbol, p.quote_symbol"""
+
+
+def watched_markets():
+    """Every enabled market (on an enabled exchange) of an enabled watchlist row, listed on that row's exchange_ids. One entry per market."""
+    with tx() as c:
+        wanted = set()
+        for w in c.execute("SELECT pair_id, exchange_ids FROM watchlist WHERE enabled=1"):
+            wanted.update((w["pair_id"], i) for i in json.loads(w["exchange_ids"]))
+        rows = c.execute(f"""SELECT {_MARKET_COLS} FROM pair_markets m JOIN pairs p ON p.id=m.pair_id JOIN exchanges e ON e.id=m.exchange_id
+                             WHERE m.enabled=1 AND e.enabled=1 ORDER BY m.id""").fetchall()
+    return [dict(r) for r in rows if (r["pair_id"], r["exchange_id"]) in wanted]
+
+
+def get_market(mid):
+    """One market with its pair and exchange info (same shape as watched_markets entries), or None."""
+    with tx() as c:
+        r = c.execute(f"""SELECT {_MARKET_COLS} FROM pair_markets m JOIN pairs p ON p.id=m.pair_id JOIN exchanges e ON e.id=m.exchange_id WHERE m.id=?""", (mid,)).fetchone()
+    return dict(r) if r else None
+
+
+def save_quote(market_id, bid=None, ask=None, price=None, bid_depth=None, ask_depth=None, ts=None):
+    """Overwrite the market's latest quote and append a history row stamped `ts` (the collector cycle time)."""
+    ts = ts or now()
+    with tx() as c:
+        try:
+            c.execute("""INSERT INTO latest_quotes(pair_market_id, bid, ask, price, bid_depth, ask_depth, fetched_at) VALUES(?,?,?,?,?,?,?)
+                         ON CONFLICT(pair_market_id) DO UPDATE SET bid=excluded.bid, ask=excluded.ask, price=excluded.price,
+                         bid_depth=excluded.bid_depth, ask_depth=excluded.ask_depth, fetched_at=excluded.fetched_at""", (market_id, bid, ask, price, bid_depth, ask_depth, now()))
+            c.execute("""INSERT INTO quote_history(pair_market_id, ts, bid, ask, price, bid_depth, ask_depth) VALUES(?,?,?,?,?,?,?)
+                         ON CONFLICT(pair_market_id, ts) DO UPDATE SET bid=excluded.bid, ask=excluded.ask, price=excluded.price,
+                         bid_depth=excluded.bid_depth, ask_depth=excluded.ask_depth""", (market_id, ts, bid, ask, price, bid_depth, ask_depth))
+        except IntegrityError: pass       # market was deleted while its quote was being fetched
+
+
+def prune_history(days):
+    with tx() as c: return c.execute("DELETE FROM quote_history WHERE ts < ?", (now() - int(days * 86400 * 1000),)).rowcount
+
+
+def market_history_rows(mid, minutes):
+    """ts/bid/ask/price rows of ONE market for the last `minutes` (only watched markets have history)."""
+    with tx() as c:
+        need(c, "pair_markets", mid, "market")
+        return [dict(r) for r in c.execute("SELECT ts, bid, ask, price FROM quote_history WHERE pair_market_id=? AND ts>=? ORDER BY ts", (mid, now() - minutes * 60_000))]
+
+
+def markets_with_quotes(pair_id):
+    """Enabled markets of a pair on enabled exchanges, each with its latest quote (quote columns are None before the first fetch)."""
+    with tx() as c:
+        return [dict(r) for r in c.execute("""SELECT m.*, e.name AS exchange, q.bid, q.ask, q.price, q.bid_depth, q.ask_depth, q.fetched_at FROM pair_markets m
+                                              JOIN exchanges e ON e.id=m.exchange_id LEFT JOIN latest_quotes q ON q.pair_market_id=m.id
+                                              WHERE m.pair_id=? AND m.enabled=1 AND e.enabled=1 ORDER BY m.id""", (pair_id,))]
+
+
+def pair_markets(pair_id):
+    """All markets of a pair (any enabled state) with exchange name, for chart legends."""
+    with tx() as c:
+        return [dict(r) for r in c.execute("""SELECT m.id, m.fee_taker_bps, m.enabled, e.name AS exchange, m.market_type, m.exchange_id
+                                              FROM pair_markets m JOIN exchanges e ON e.id=m.exchange_id WHERE m.pair_id=? ORDER BY m.id""", (pair_id,))]
+
+
+def history_rows(market_ids, minutes):
+    """quote_history rows of several markets for the last `minutes`, oldest first."""
+    if not market_ids: return []
+    with tx() as c:
+        q = f"SELECT pair_market_id, ts, bid, ask, price FROM quote_history WHERE ts >= ? AND pair_market_id IN ({','.join('?' * len(market_ids))}) ORDER BY ts"
+        return [dict(r) for r in c.execute(q, (now() - minutes * 60_000, *market_ids))]

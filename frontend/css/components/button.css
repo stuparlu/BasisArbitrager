@@ -1,0 +1,8 @@
+.btn { border:0; border-radius:6px; padding:7px 12px; font-weight:600; cursor:pointer; font-size:13px; }
+.btn--primary { background:var(--acc); color:#04121f; }
+.btn--secondary { background:var(--bd); color:var(--fg); }
+.btn--danger { background:var(--neg); color:#fff; }
+.btn--link { background:none; color:inherit; padding:0 2px; font-weight:400; }
+.btn--sm { padding:3px 8px; font-size:12px; margin-left:4px; }
+.btn--link.btn--sm { padding:0 2px; margin-left:2px; }
+.btn:disabled { opacity:.5; cursor:default; }

@@ -1,0 +1,9 @@
+:root { --bg:#0e1117; --side:#0a0d12; --card:#161b22; --bd:#2a3140; --fg:#e6edf3; --mut:#8b949e; --pos:#3fb950; --neg:#f85149; --acc:#58a6ff; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.4 system-ui,sans-serif; display:flex; min-height:100vh; }
+code { background:var(--bg); padding:1px 5px; border-radius:4px; font-size:12px; }
+h1 { font-size:20px; margin:0 0 14px; }
+h2 { font-size:13px; margin:0 0 8px; color:var(--mut); text-transform:uppercase; letter-spacing:.05em; }
+.mut { color:var(--mut); font-size:12px; }
+.pos { color:var(--pos); } .neg { color:var(--neg); }
+[hidden] { display:none !important; }

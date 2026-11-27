@@ -1,0 +1,3 @@
+.badge { display:inline-block; padding:1px 7px; border-radius:10px; font-size:11px; background:var(--bd); }
+.badge--ok { background:#12331c; color:var(--pos); }
+.badge--bad { background:#3a1618; color:var(--neg); }

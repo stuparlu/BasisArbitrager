@@ -1,0 +1,8 @@
+.table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+.table th, .table td { text-align:right; padding:5px 8px; border-bottom:1px solid var(--bd); vertical-align:middle; }
+.table th:first-child, .table td:first-child { text-align:left; }
+.table th { color:var(--mut); font-weight:500; font-size:12px; }
+.table td.l, .table th.l { text-align:left; }
+.table td.act { white-space:nowrap; }
+.table tr.alert-row td { background:#12331c; }
+.table tr.stale { opacity:.5; }

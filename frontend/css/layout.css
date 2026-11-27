@@ -1,0 +1,11 @@
+/* page layout helpers: main area, rows, toolbars, grids */
+main { flex:1; min-width:0; padding:20px 24px 60px; }
+.row { display:flex; gap:12px; flex-wrap:wrap; align-items:end; margin-bottom:8px; }
+.toolbar { display:flex; gap:10px; align-items:center; margin-bottom:12px; flex-wrap:wrap; }
+.grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(480px,1fr)); gap:12px; }
+.live-grid { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(380px,1fr); gap:12px; align-items:start; }
+.live-grid .stats { gap:16px 22px; } .live-grid .stats b { font-size:15px; }
+.scroll-x { overflow-x:auto; }
+.stale { opacity:.5; }
+@media (max-width: 1150px) { .live-grid { grid-template-columns:1fr; } }
+@media (max-width: 760px) { body { flex-direction:column; } }
