@@ -1,16 +1,19 @@
-"""Database access point. The engine is chosen by TRADE_HYDRA_DB_ENGINE (default 'sqlite'); the rest of the backend
-imports only tx / init / IntegrityError / DatabaseError from here and never a driver."""
+"""Database access point. The engine is chosen by the environment variable DB_CONNECTION_TYPE ('sqlite' (default) or 'postgres');
+the rest of the backend imports only tx / init / IntegrityError / DatabaseError from here and never a driver."""
 import os
 
 from .base import Database
 
 
 def _load() -> Database:
-    engine = os.environ.get("TRADE_HYDRA_DB_ENGINE", "sqlite").lower()
+    engine = os.environ.get("DB_CONNECTION_TYPE", "sqlite").strip().lower()
     if engine == "sqlite":
         from .sqlite import SqliteDatabase
         return SqliteDatabase()
-    raise RuntimeError(f"unsupported database engine '{engine}' (available: sqlite)")
+    if engine == "postgres":
+        from .postgres import PostgresDatabase
+        return PostgresDatabase()
+    raise RuntimeError(f"unsupported DB_CONNECTION_TYPE '{engine}' (available: sqlite, postgres)")
 
 
 database = _load()

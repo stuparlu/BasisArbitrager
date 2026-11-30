@@ -1,0 +1,52 @@
+# trade-hydra stack. Build the images first with data/docker/build.sh, backend/docker/build.sh, frontend/docker/build.sh (versions: <component>/docker/build.env).
+# Run: docker compose -f docker/docker-compose.yml up -d     UI + API: http://127.0.0.1:8765
+# Settings in docker/.env: DB_CONNECTION_TYPE = sqlite | postgres (backend) with the matching COMPOSE_PROFILES (starts the database service only for postgres), PORT, DOCKER_DIR.
+# Sockets (no TCP between containers): frontend -> backend over `websock`, backend -> postgres over `dbsock`.
+name: trade-hydra
+
+services:
+  database:                      # PostgreSQL only; with DB_CONNECTION_TYPE=sqlite this service is not started (profile)
+    image: trade-hydra-data:latest
+    profiles: [postgres]
+    restart: unless-stopped
+    volumes:
+      - db:/var/lib/trade-hydra
+      - dbsock:/run/hydra-db
+
+  backend:
+    image: trade-hydra-backend:latest
+    restart: unless-stopped
+    environment:
+      DB_CONNECTION_TYPE: ${DB_CONNECTION_TYPE}     # sqlite: arb.db in docker/database, no database container; postgres: connects to the database container over dbsock
+    depends_on:
+      database:
+        condition: service_healthy
+        required: false          # absent in sqlite mode
+    volumes:
+      - db:/var/lib/trade-hydra
+      - db_backups:/app/data/db_backups
+      - dbsock:/run/hydra-db
+      - websock:/run/hydra
+
+  frontend:
+    image: trade-hydra-frontend:latest
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    volumes:
+      - ./config/nginx/conf:/etc/nginx/conf:ro
+      - ./config/nginx/certs:/etc/nginx/certs:ro      # empty for now (future TLS)
+      - websock:/run/hydra
+    ports:
+      - "127.0.0.1:${PORT}:8080"
+
+volumes:
+  db:                            # bind-mounted to docker/database (arb.db for sqlite, pgdata/ for postgres)
+    driver: local
+    driver_opts: {type: none, o: bind, device: "${DOCKER_DIR}/database"}
+  db_backups:                    # bind-mounted to docker/db_backups (sqlite file copies made before a migration)
+    driver: local
+    driver_opts: {type: none, o: bind, device: "${DOCKER_DIR}/db_backups"}
+  websock:                       # nginx -> backend unix socket
+  dbsock:                        # backend -> postgres unix socket

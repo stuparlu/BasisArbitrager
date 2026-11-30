@@ -1,60 +1,29 @@
-import { api } from '../../api/index.js';
-import { Badge } from '../../components/badge.js';
-import { Button, setLabel, setVariant } from '../../components/button.js';
-import { Card, Note } from '../../components/card.js';
-import { DataTable } from '../../components/data-table.js';
-import { NumberField } from '../../components/fields/index.js';
-import { Form } from '../../components/form.js';
-import { StatsRow } from '../../components/stats.js';
-import { act, toast } from '../../components/toast.js';
-import { h, render } from '../../core/dom.js';
-import { lifecycle } from '../../core/lifecycle.js';
+import { Tabs } from '../../components/tabs.js';
+import { h } from '../../core/dom.js';
+import { createAccounts } from './views/accounts.js';
+import { createExchanges } from './views/exchanges.js';
+import { createGeneral } from './views/general.js';
+import { createUsers } from './views/users.js';
 
-/** Administration: collector control and retention, overview counts and exchange adapter status. Uses existing endpoints only. */
+export const DEFAULT_VIEW = 'general';
+
+/** Administration: overview + collector, users, exchanges, accounts & credentials. One tab per view; each view is {id, label, el, show(), hide()}. */
 export function createAdminPage() {
-  const life = lifecycle();
-  const status = h('p', {class: 'mut'}), overview = h('div'), adapters = h('div');
-  const toggle = Button({label: 'Start collecting', onClick: toggleCollector});
-  const interval = new NumberField({label: 'Interval (s)', min: 5, max: 3600}), days = new NumberField({label: 'Keep history (days)', min: 1, max: 90});
-  const settings = Form({onSubmit: save}, interval.el, days.el, Button({label: 'Save settings', variant: 'secondary', submit: true}));
-  const el = h('div', {}, h('h1', {text: 'Admin'}),
-    Card({title: 'Overview'}, overview),
-    Card({title: 'Collector'}, status, h('div', {class: 'toolbar'}, toggle), settings,
-      Note('The collector fetches quotes for every enabled watchlist row. History older than the retention period is pruned automatically.')),
-    Card({title: 'Exchange adapters'}, adapters, Note('An exchange needs an adapter in backend/engine/exchanges/ before pairs can use it.')));
+  let current = null;
+  const views = new Map([createGeneral(), createUsers(), createExchanges(), createAccounts()].map(v => [v.id, v]));
+  const tabs = Tabs({tabs: [...views.values()].map(v => ({id: v.id, label: v.label, href: `#admin/${v.id}`}))});
+  views.forEach(v => { v.el.hidden = true; });
+  const el = h('div', {}, h('h1', {text: 'Admin'}), tabs.el, [...views.values()].map(v => v.el));
 
-  async function loadState() {
-    const s = await api.state();
-    render(status, s.collecting ? h('span', {class: 'pos', text: `● collecting every ${s.interval_s}s`}) : h('span', {class: 'neg', text: '● collector is off'}),
-      ` · ${s.runs} runs${s.took_s != null ? `, last ${s.took_s}s` : ''}`);
-    setLabel(toggle, s.collecting ? 'Stop collecting' : 'Start collecting'); setVariant(toggle, s.collecting ? 'danger' : 'primary');
-    const editing = el.contains(document.activeElement) && document.activeElement instanceof HTMLInputElement;     // do not overwrite what the admin is typing
-    if (!editing) { interval.value = s.interval_s; days.value = s.history_days; }
-  }
-
-  async function loadOverview() {
-    const [users, exchanges, accounts, pairs] = await Promise.all([api.users.list(), api.exchanges.list(), api.accounts.list(null), api.pairs.list()]);
-    render(overview, StatsRow([
-      {label: 'Users', value: users.length}, {label: 'Exchanges', value: exchanges.length}, {label: 'Accounts', value: accounts.length}, {label: 'Pairs', value: pairs.length},
-      {label: 'Markets', value: pairs.reduce((n, p) => n + p.markets.length, 0)}]));
-    render(adapters, DataTable({rows: exchanges, empty: 'no exchanges', columns: [
-      {label: 'Exchange', key: 'name', align: 'left'}, {label: 'Kind', key: 'kind'},
-      {label: 'Adapter', render: e => Badge(e.fetcher ? 'ready' : 'missing', e.fetcher ? 'ok' : 'bad')},
-      {label: 'Enabled', render: e => e.enabled ? 'yes' : 'no'}, {label: 'Markets', key: 'markets_count'}]}));
-  }
-
-  async function toggleCollector() {
-    const on = toggle.textContent.startsWith('Start');
-    await act(() => api.settings({collecting: on}), on ? 'Collecting' : 'Stopped'); loadState();
-  }
-  async function save() {
-    if (await act(() => api.settings({interval_s: interval.number, history_days: days.number}), 'Settings saved')) loadState();
-  }
-
-  const fail = e => toast(e.message, 'bad');
   return {
     el,
-    show() { life.stop(); loadState().catch(fail); loadOverview().catch(fail); life.every(3000, () => { if (!document.hidden) loadState().catch(() => {}); }); },
-    hide() { life.stop(); },
+    /** sub: view id from the URL (unknown or empty falls back to the overview). Calling it again for the same view reloads it. */
+    show(sub) {
+      const view = views.get(sub) ?? views.get(DEFAULT_VIEW);
+      if (current && current !== view) { current.hide(); current.el.hidden = true; }
+      current = view; view.el.hidden = false; tabs.setActive(view.id);
+      view.show();
+    },
+    hide() { if (current) { current.hide(); current.el.hidden = true; current = null; } },
   };
 }

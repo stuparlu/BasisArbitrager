@@ -1,11 +1,14 @@
+import { Button } from './components/button.js';
 import { Sidebar } from './components/sidebar.js';
 import { h } from './core/dom.js';
 import { chooseUser, session } from './core/session.js';
 import { createAdminPage } from './pages/admin/index.js';
 import { createArbitragePage } from './pages/arbitrage/index.js';
 
-/** Old single-level URLs (#dashboard, #credentials, ...) still work: they open the matching Arbitrage tab. */
-const LEGACY = {dashboard: 'dashboard', watchlist: 'watchlist', history: 'history', pairs: 'pairs', live: 'live', exchanges: 'exchanges', users: 'users', credentials: 'accounts'};
+/** Old URLs still work: #dashboard, #credentials, #arbitrage/users ... open the view in the page it lives in now. */
+const LEGACY = {dashboard: ['arbitrage', 'dashboard'], watchlist: ['arbitrage', 'watchlist'], history: ['arbitrage', 'history'], pairs: ['arbitrage', 'pairs'], live: ['arbitrage', 'live'],
+  exchanges: ['admin', 'exchanges'], users: ['admin', 'users'], credentials: ['admin', 'accounts']};
+const MOVED_TO_ADMIN = new Set(['users', 'exchanges', 'accounts']);
 
 const NAV = [
   {id: 'arbitrage', label: 'Arbitrage', icon: '⇄', href: '#arbitrage'},
@@ -17,16 +20,16 @@ export async function startApp(root = document.body) {
 
   const pages = {arbitrage: createArbitragePage(), admin: createAdminPage()};
   const userName = h('b', {text: '–'});
-  const switchLink = h('a', {href: '#', text: 'switch', onClick: e => { e.preventDefault(); chooseUser(true); }});
-  const sidebar = Sidebar({brand: 'trade-hydra', subtitle: 'database v0.1', items: NAV, footer: ['Active user', h('br'), userName, ' ', switchLink]});
+  const switchUser = Button({label: 'Switch user', variant: 'secondary', size: 'sm', onClick: () => chooseUser(true)});
+  const sidebar = Sidebar({brand: 'trade-hydra', subtitle: 'database v0.1', items: NAV, footer: ['Active user', h('br'), userName, h('div', {class: 'sidebar__switch'}, switchUser)]});
   const main = h('main', {}, Object.values(pages).map(p => p.el));
   root.append(sidebar.el, main);
 
   let current = null;
   function route() {
     const [first, second] = (location.hash || '').replace(/^#\/?/, '').split('/');
-    const legacy = LEGACY[first];
-    const id = legacy ? 'arbitrage' : pages[first] ? first : 'arbitrage', sub = legacy ?? second;
+    const legacy = LEGACY[first] ?? (first === 'arbitrage' && MOVED_TO_ADMIN.has(second) ? ['admin', second] : null);
+    const id = legacy ? legacy[0] : pages[first] ? first : 'arbitrage', sub = legacy ? legacy[1] : second;
     if (current && current !== id) pages[current].hide();
     current = id; sidebar.setActive(id);
     Object.entries(pages).forEach(([k, p]) => { p.el.hidden = k !== id; });

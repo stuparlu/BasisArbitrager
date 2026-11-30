@@ -1,12 +1,12 @@
-"""SQLite engine: one file at data/database/arb.db, schema at data/migrations/sqlite/schema.sql.
-Env overrides TRADE_HYDRA_DB / TRADE_HYDRA_SCHEMA point tests at a scratch copy."""
-import os, sqlite3
+"""SQLite engine: one file (default data/database/arb.db), migrations in data/migrations/sqlite/.
+Env: TRADE_HYDRA_DB = database file, TRADE_HYDRA_MIGRATIONS = migrations root, TRADE_HYDRA_BACKUPS = backup folder (default data/db_backups)."""
+import os, shutil, sqlite3, time
 from contextlib import contextmanager
 from pathlib import Path
 
-from .base import Database
+from .base import ROOT, Database
 
-ROOT = Path(__file__).resolve().parents[2]
+_TABLE = "CREATE TABLE IF NOT EXISTS schema_migrations(version TEXT PRIMARY KEY, checksum TEXT NOT NULL, applied_at BIGINT NOT NULL)"
 
 
 class SqliteDatabase(Database):
@@ -15,8 +15,9 @@ class SqliteDatabase(Database):
     database_error = sqlite3.DatabaseError
 
     def __init__(self):
+        super().__init__()
         self.path = Path(os.environ.get("TRADE_HYDRA_DB") or ROOT / "data" / "database" / "arb.db")
-        self.schema = Path(os.environ.get("TRADE_HYDRA_SCHEMA") or ROOT / "data" / "migrations" / "sqlite" / "schema.sql")
+        self.backups = Path(os.environ.get("TRADE_HYDRA_BACKUPS") or ROOT / "data" / "db_backups")
 
     @contextmanager
     def tx(self):
@@ -27,7 +28,23 @@ class SqliteDatabase(Database):
         finally:
             c.close()
 
-    def init(self):
-        """CREATE ... IF NOT EXISTS only; use `python -m backend.db.apply_schema` to migrate an existing table."""
+    def applied(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self.tx() as c: c.executescript(self.schema.read_text())
+        with self.tx() as c:
+            c.execute(_TABLE)
+            return {r["version"]: r["checksum"] for r in c.execute("SELECT version, checksum FROM schema_migrations")}
+
+    def apply(self, version, checksum, sql):
+        c = sqlite3.connect(self.path, timeout=30, isolation_level=None)      # autocommit: the script carries its own BEGIN/COMMIT
+        try:
+            c.executescript(f"BEGIN;\n{sql}\n;\nINSERT INTO schema_migrations(version, checksum, applied_at) VALUES('{version}', '{checksum}', {int(time.time() * 1000)});\nCOMMIT;")
+        except Exception:
+            if c.in_transaction: c.execute("ROLLBACK")
+            raise
+        finally:
+            c.close()
+
+    def backup(self):
+        if self.path.exists() and self.path.stat().st_size:
+            self.backups.mkdir(parents=True, exist_ok=True)
+            shutil.copy(self.path, self.backups / f"{self.path.name}.{int(time.time())}.bak")

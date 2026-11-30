@@ -1,5 +1,6 @@
--- trade-hydra database schema. Edit this file, then apply with:
---   cd <project root> && /home/luka/.venvs/trade-hydra/bin/python -m backend.db.apply_schema
+-- trade-hydra SQLite schema, migration 0001. Applied once by the backend at start (or: python -m backend.db.migrate),
+-- recorded in schema_migrations. An applied migration is never edited: further changes go in 0002_*.sql, 0003_*.sql, ...
+-- The PostgreSQL twin lives in ../postgres/ and must stay equivalent.
 PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS users(

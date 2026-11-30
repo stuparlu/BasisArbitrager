@@ -1,12 +1,9 @@
 import { Tabs } from '../../components/tabs.js';
 import { h } from '../../core/dom.js';
-import { createAccounts } from './views/accounts.js';
 import { createDashboard } from './views/dashboard.js';
-import { createExchanges } from './views/exchanges.js';
 import { createHistory } from './views/history.js';
 import { createLive } from './views/live.js';
 import { createPairs } from './views/pairs.js';
-import { createUsers } from './views/users.js';
 import { createWatchlist } from './views/watchlist.js';
 
 export const DEFAULT_VIEW = 'dashboard';
@@ -18,7 +15,7 @@ export function createArbitragePage() {
     openLive(target) { liveTarget = target; location.hash = '#arbitrage/live'; },          // "View live" on a market
     takeLiveTarget() { const t = liveTarget; liveTarget = null; return t; },
   };
-  const views = new Map([createDashboard(), createWatchlist(), createHistory(), createPairs(ctx), createLive(ctx), createExchanges(), createUsers(), createAccounts()]
+  const views = new Map([createDashboard(), createWatchlist(), createHistory(), createPairs(ctx), createLive(ctx)]
     .map(v => [v.id, v]));
   const tabs = Tabs({tabs: [...views.values()].map(v => ({id: v.id, label: v.label, href: `#arbitrage/${v.id}`}))});
   views.forEach(v => { v.el.hidden = true; });

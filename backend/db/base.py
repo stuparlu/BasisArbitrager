@@ -1,7 +1,11 @@
 """Contract every database engine implements. Repositories only talk to this (tx, IntegrityError, DatabaseError),
-so adding an engine means adding one module here plus its schema in data/migrations/<engine>/schema.sql."""
+so adding an engine means adding one module here plus its migrations in data/migrations/<engine>/NNNN_name.sql."""
+import os
 from abc import ABC, abstractmethod
 from contextlib import AbstractContextManager
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
 
 
 class Database(ABC):
@@ -9,10 +13,26 @@ class Database(ABC):
     integrity_error: type[Exception]          # constraint / foreign-key / trigger failures
     database_error: type[Exception]           # any other driver error
 
-    @abstractmethod
-    def tx(self) -> AbstractContextManager:
-        """Context manager yielding a connection whose rows support row['col'] access; commits on success, always closes."""
+    def __init__(self):
+        self.migrations = Path(os.environ.get("TRADE_HYDRA_MIGRATIONS") or ROOT / "data" / "migrations") / self.name
 
     @abstractmethod
-    def init(self) -> None:
-        """Create the database and any missing tables from the engine's schema file."""
+    def tx(self) -> AbstractContextManager:
+        """Context manager yielding a connection with execute(sql, params) using '?' placeholders, rows that support
+        row['col'], row[0] and dict(row), cursor.lastrowid / rowcount; commits on success, always closes."""
+
+    @abstractmethod
+    def applied(self) -> dict[str, str]:
+        """{version: checksum} of the migrations already applied; creates the schema_migrations table when missing."""
+
+    @abstractmethod
+    def apply(self, version: str, checksum: str, sql: str) -> None:
+        """Run one migration script and record it in schema_migrations, atomically (all or nothing)."""
+
+    def backup(self) -> None:
+        """Called before pending migrations are applied. File databases copy the file; server databases do nothing."""
+
+    def init(self) -> list[str]:
+        """Apply every pending migration (idempotent). Returns the versions applied."""
+        from . import migrate
+        return migrate.run(self)

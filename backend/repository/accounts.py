@@ -63,9 +63,10 @@ def delete_credential(account_id, key):
     return get(account_id)
 
 
-def get_credentials(account_id=None, exchange="bybit", user_id=None):
+def get_credentials(account_id=None, exchange=None, user_id=None):
     """(account info + {key: value}) for an account id, or the first enabled account on `exchange` (optionally of one user). Internal use only:
     the only place secret values leave the database."""
+    if not account_id and not exchange: return None
     with tx() as c:
         q = "SELECT a.id, a.label, a.is_demo, a.user_id, e.name AS exchange, e.api_base FROM accounts a JOIN exchanges e ON e.id=a.exchange_id WHERE a.enabled=1 AND "
         a = (c.execute(q + "a.id=?", (account_id,)) if account_id else c.execute(q + "e.name=? AND (? IS NULL OR a.user_id=?) ORDER BY a.id", (exchange, user_id, user_id))).fetchone()

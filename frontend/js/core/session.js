@@ -20,7 +20,7 @@ export function setUser(id) {
 
 export async function refreshUsers() { session.users = await api.users.list(); emit(); return session.users; }
 
-/** Load the users and pick the active one: the saved choice, else ask. force = ask even when a choice is saved (the "switch" link):
+/** Load the users and pick the active one: the saved choice, else ask. force = ask even when a choice is saved (the "Switch user" button):
  *  then the dialog can be cancelled and the current user stays. Returns false when cancelled. */
 export async function chooseUser(force = false) {
   await refreshUsers();
