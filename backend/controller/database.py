@@ -1,12 +1,13 @@
 import tempfile
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 
 from ..service import database as service
+from .deps import admin
 
-router = APIRouter(prefix="/api/database")
+router = APIRouter(prefix="/api/database", dependencies=[Depends(admin)])
 
 
 @router.get("")

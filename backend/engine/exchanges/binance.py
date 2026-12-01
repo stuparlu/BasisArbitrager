@@ -1,5 +1,6 @@
 import requests
 
+from ...repository import settings
 from .base import Exchange
 from .http import get_json
 

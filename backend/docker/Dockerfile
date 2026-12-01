@@ -47,5 +47,5 @@ ENV PATH=/opt/venv/bin:$PATH \
 WORKDIR /app
 USER hydra
 HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 \
-  CMD ["python", "-c", "import socket as k; s = k.socket(k.AF_UNIX); s.settimeout(4); s.connect('/run/hydra/backend.sock'); s.sendall(b'GET /api/state HTTP/1.0\\r\\n\\r\\n'); assert s.recv(16).split()[1] == b'200'"]
+  CMD ["python", "-c", "import socket as k; s = k.socket(k.AF_UNIX); s.settimeout(4); s.connect('/run/hydra/backend.sock'); s.sendall(b'GET /api/health HTTP/1.0\\r\\n\\r\\n'); assert s.recv(16).split()[1] == b'200'"]
 CMD ["python", "-m", "uvicorn", "backend.app:app", "--uds", "/run/hydra/backend.sock"]

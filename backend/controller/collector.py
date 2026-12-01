@@ -1,9 +1,10 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from ..dto import CollectorSwitch
 from ..service import collector as service
+from .deps import admin_writes
 
-router = APIRouter(prefix="/api")
+router = APIRouter(prefix="/api", dependencies=[Depends(admin_writes)])
 
 
 @router.get("/state")

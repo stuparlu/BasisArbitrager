@@ -7,10 +7,14 @@ import { askConfirm } from '../../../components/dialog.js';
 import { CheckboxField, NumberField, SelectField, TextField } from '../../../components/fields/index.js';
 import { Form, FormRow } from '../../../components/form.js';
 import { act, toast } from '../../../components/toast.js';
+import { session } from '../../../core/session.js';
 import { h, render } from '../../../core/dom.js';
 
 const TYPES = ['spot', 'perp', 'dex'].map(t => ({value: t, label: t}));
 const SYMBOL_LABEL = 'Market symbol / token address';
+
+const adminOnly = el => { el.classList.add('admin-only'); return el; };                       // hidden for normal users (the server refuses these writes anyway)
+const locked = field => { if (!session.isAdmin) field.input.disabled = true; return field; };
 
 /** One repeatable line of the "add pair" form: exchange, market type, symbol, remove. */
 function marketRow(exchangeOptions, onRemove) {
@@ -36,7 +40,7 @@ export function createPairs(ctx) {
     h('div', {class: 'row'}, Button({label: '+ market', variant: 'secondary', onClick: addRow}), addBtn));
   const pairsHost = h('div'), detail = Card({hidden: true});
   const el = h('section', {}, h('h1', {text: 'Pairs & markets'}),
-    Card({title: 'Add pair'}, addForm, Note('No markets are added by default: click "+ market" for each one. Each market is checked against its exchange before saving (Jupiter: token mint + swap route; Bybit: symbol exists). On a DEX the market symbol is the token mint address.')),
+    Card({title: 'Add pair', class: 'admin-only'}, addForm, Note('No markets are added by default: click "+ market" for each one. Each market is checked against its exchange before saving (Jupiter: token mint + swap route; Bybit: symbol exists). On a DEX the market symbol is the token mint address.')),
     Card({title: 'Pairs'}, pairsHost), detail);
 
   function addRow() { const r = marketRow(exchangeOptions(), gone => { rows = rows.filter(x => x.el !== gone); }); rows.push(r); marketsHost.append(r.el); }
@@ -59,7 +63,7 @@ export function createPairs(ctx) {
       {label: 'Markets', render: p => p.markets.length}, {label: 'Watchers', key: 'watchers'},
       actionsColumn(p => [
         Button({label: 'Markets', variant: 'secondary', size: 'sm', onClick: () => { detailId = p.id; drawDetail(); detail.scrollIntoView({behavior: 'smooth', block: 'nearest'}); }}),
-        Button({label: 'Delete', variant: 'danger', size: 'sm', onClick: () => removePair(p)}),
+        adminOnly(Button({label: 'Delete', variant: 'danger', size: 'sm', onClick: () => removePair(p)})),
       ]),
     ]}));
   }
@@ -87,14 +91,14 @@ export function createPairs(ctx) {
       DataTable({rows: p.markets, empty: 'no markets', columns: [
         {label: 'ID', key: 'id'}, {label: 'Exchange', key: 'exchange', align: 'left'}, {label: 'Type', key: 'market_type'},
         {label: 'Symbol', align: 'left', render: m => h('code', {text: m.market_symbol})},
-        {label: 'Taker fee bps', render: m => new NumberField({min: 0, step: 0.5, value: m.fee_taker_bps}).onChange(e => saveMarket(m, {fee_taker_bps: +e.target.value}, 'Fee saved')).el},
-        {label: 'Enabled', render: m => new CheckboxField({checked: m.enabled}).onChange(e => saveMarket(m, {enabled: e.target.checked}, e.target.checked ? 'Market enabled' : 'Market paused')).el},
+        {label: 'Taker fee bps', render: m => locked(new NumberField({min: 0, step: 0.5, value: m.fee_taker_bps}).onChange(e => saveMarket(m, {fee_taker_bps: +e.target.value}, 'Fee saved'))).el},
+        {label: 'Enabled', render: m => locked(new CheckboxField({checked: m.enabled}).onChange(e => saveMarket(m, {enabled: e.target.checked}, e.target.checked ? 'Market enabled' : 'Market paused'))).el},
         actionsColumn(m => [
           Button({label: 'View live', variant: 'secondary', size: 'sm', onClick: () => ctx.openLive({pair: p.id, market: m.id})}),
-          Button({label: 'Remove', variant: 'danger', size: 'sm', onClick: () => removeMarket(m)}),
+          adminOnly(Button({label: 'Remove', variant: 'danger', size: 'sm', onClick: () => removeMarket(m)})),
         ]),
       ]}),
-      h('div', {class: 'form-row form-row--spaced'}, exchange.el, type.el, symbol.el, fee.el, Button({label: 'Add market', onClick: addMarket})));
+      h('div', {class: 'form-row form-row--spaced admin-only'}, exchange.el, type.el, symbol.el, fee.el, Button({label: 'Add market', onClick: addMarket})));
   }
 
   async function removeMarket(m) {

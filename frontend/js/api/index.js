@@ -1,15 +1,26 @@
 /* HTTP access to the backend. Pages call these; nothing else in the UI knows a URL. */
+let onUnauthorized = null;          // set by the app once logged in: a 401 later on (session ended) sends the user back to the login page
+
 async function request(path, opt) {
-  const r = await fetch('/api/' + path, opt);
+  const r = await fetch('/api/' + path, opt);                     // the session cookie travels with every same-origin request
   if (!r.ok) {
+    if (r.status === 401 && onUnauthorized && !path.startsWith('auth/')) onUnauthorized();
     let msg; try { msg = (await r.json()).detail; } catch { msg = r.statusText; }
-    throw new Error(typeof msg === 'string' ? msg : JSON.stringify(msg));
+    const e = new Error(typeof msg === 'string' ? msg : JSON.stringify(msg)); e.status = r.status;
+    throw e;
   }
   return r.json();
 }
 const send = (method, path, body) => request(path, {method, headers: {'Content-Type': 'application/json'}, body: body === undefined ? undefined : JSON.stringify(body)});
 
 export const api = {
+  onUnauthorized: fn => { onUnauthorized = fn; },
+  auth: {
+    login: (login, password) => send('POST', 'auth/login', {login, password}),
+    logout: () => send('POST', 'auth/logout'),
+    me: () => request('auth/me'),
+    changePassword: (current_password, new_password) => send('POST', 'auth/password', {current_password, new_password}),
+  },
   state: () => request('state'),
   collector: {set: collecting => send('POST', 'collector', {collecting})},
   settings: {
@@ -37,8 +48,10 @@ export const api = {
 
   users: {
     list: () => request('users'),
-    add: username => send('POST', 'users', {username}),
+    add: body => send('POST', 'users', body),                    // {username, email?, password?, is_admin?}
+    patch: (id, body) => send('PATCH', `users/${id}`, body),     // {username?, email?, is_admin?, is_active?}
     rename: (id, username) => send('PATCH', `users/${id}`, {username}),
+    setPassword: (id, new_password) => send('POST', `users/${id}/password`, {new_password}),
     remove: id => send('DELETE', `users/${id}`),
   },
   exchanges: {

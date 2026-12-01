@@ -1,34 +1,26 @@
-/* Who is using the app. The choice is kept per browser tab; pages read `session.activeId` and re-run when it changes. */
+/* Who is logged in. The server owns the session (HttpOnly cookie); this holds the user it reported. Pages read `session.activeId`
+ * (the logged-in user's id, used for watchlist/dashboard/reports/accounts) and `session.isAdmin`. There is no user switching any more. */
 import { api } from '../api/index.js';
-import { pickUser } from '../components/dialog.js';
 
-const KEY = 'hydra_user';
 const listeners = new Set();
 
 export const session = {
-  users: [],
-  activeId: null,
-  get user() { return this.users.find(u => u.id === this.activeId) ?? null; },
+  me: null,
+  users: [],                                           // administrators: every user; others: only themselves
+  get user() { return this.me; },
+  get activeId() { return this.me ? this.me.id : null; },
+  get isAdmin() { return !!this.me?.is_admin; },
   onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
 };
 
 function emit() { listeners.forEach(fn => fn(session)); }
 
-export function setUser(id) {
-  session.activeId = id; sessionStorage.setItem(KEY, String(id)); emit();
+/** Remember the logged-in user (null = logged out). Non-admins get body.non-admin, which hides controls the server would refuse (.admin-only). */
+export function setMe(u) {
+  session.me = u; document.body.classList.toggle('non-admin', !!u && !u.is_admin); emit();
 }
 
-export async function refreshUsers() { session.users = await api.users.list(); emit(); return session.users; }
-
-/** Load the users and pick the active one: the saved choice, else ask. force = ask even when a choice is saved (the "Switch user" button):
- *  then the dialog can be cancelled and the current user stays. Returns false when cancelled. */
-export async function chooseUser(force = false) {
-  await refreshUsers();
-  if (!session.users.length) { session.activeId = null; emit(); return true; }
-  const saved = +sessionStorage.getItem(KEY);
-  if (!force && session.users.some(u => u.id === saved)) { setUser(saved); return true; }
-  const keep = force && session.users.some(u => u.id === session.activeId);        // switching, and the current user still exists
-  const id = await pickUser(session.users, {cancelable: keep, current: session.activeId});
-  if (id == null) return false;
-  setUser(id); return true;
+export async function refreshUsers() {
+  session.users = session.isAdmin ? await api.users.list() : session.me ? [session.me] : [];
+  emit(); return session.users;
 }

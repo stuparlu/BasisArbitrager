@@ -14,7 +14,11 @@ def _stored():
     with _lock:
         if _cache is None:
             with tx() as c: rows = {r["key"]: r["value"] for r in c.execute("SELECT key, value FROM settings")}
-            _cache = {k: BY_KEY[k].parse(v) for k, v in rows.items() if k in BY_KEY}      # unknown or unparsable rows are ignored
+            _cache = {}
+            for k, v in rows.items():
+                if k not in BY_KEY: continue                                            # a setting that no longer exists
+                try: _cache[k] = BY_KEY[k].parse(v)
+                except ValueError: pass                                                 # hand-edited or out of range: the default is used instead
         return _cache
 
 

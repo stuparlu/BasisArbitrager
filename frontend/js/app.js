@@ -3,7 +3,8 @@ import { api } from './api/index.js';
 import { Sidebar } from './components/sidebar.js';
 import { h } from './core/dom.js';
 import { loadSettings } from './core/settings.js';
-import { chooseUser, session } from './core/session.js';
+import { refreshUsers, session, setMe } from './core/session.js';
+import { forcePasswordChange, showLogin } from './pages/login.js';
 import { createAdminPage } from './pages/admin/index.js';
 import { createArbitragePage } from './pages/arbitrage/index.js';
 import { createReportsPage } from './pages/reports/index.js';
@@ -13,21 +14,25 @@ const LEGACY = {dashboard: ['arbitrage', 'dashboard'], watchlist: ['arbitrage', 
   exchanges: ['admin', 'exchanges'], users: ['admin', 'users'], credentials: ['admin', 'accounts']};
 const MOVED_TO_ADMIN = new Set(['users', 'exchanges', 'accounts']);
 
-const NAV = [
+const nav = isAdmin => [
   {id: 'arbitrage', label: 'Arbitrage', icon: '⇄', href: '#arbitrage'},
   {id: 'reports', label: 'Reports', icon: '▤', href: '#reports'},
-  {id: 'admin', label: 'Admin', icon: '⚙', href: '#admin'},
+  {id: 'admin', label: isAdmin ? 'Admin' : 'Account', icon: '⚙', href: '#admin'},          // a normal user gets their accounts and password here, nothing else
 ];
 
 export async function startApp(root = document.body) {
+  let me = await api.auth.me().catch(() => null);               // the session cookie, if it is still alive
+  if (!me) me = await showLogin(root);
+  if (me.must_change_password) me = await forcePasswordChange(root);
+  setMe(me); api.onUnauthorized(() => location.reload());       // the session ended later on: back to the login page
+  await refreshUsers();
   await loadSettings();
   const version = await api.info().then(i => i.version, () => null);          // image version baked in at docker build time ('dev' outside docker)
-  await chooseUser();
 
-  const pages = {arbitrage: createArbitragePage(), reports: createReportsPage(), admin: createAdminPage()};
-  const userName = h('b', {text: '–'});
-  const switchUser = Button({label: 'Switch user', variant: 'secondary', size: 'sm', onClick: () => chooseUser(true)});
-  const sidebar = Sidebar({brand: 'trade-hydra', subtitle: version ? (/^\d/.test(version) ? `v${version}` : version) : '', items: NAV, footer: ['Active user', h('br'), userName, h('div', {class: 'sidebar__switch'}, switchUser)]});
+  const pages = {arbitrage: createArbitragePage(), reports: createReportsPage(), admin: createAdminPage({isAdmin: session.isAdmin})};
+  const userName = h('b', {text: `${me.username}${me.is_admin ? ' (admin)' : ''}`});
+  const logout = Button({label: 'Log out', variant: 'secondary', size: 'sm', onClick: async () => { await api.auth.logout().catch(() => {}); location.hash = ''; location.reload(); }});
+  const sidebar = Sidebar({brand: 'trade-hydra', subtitle: version ? (/^\d/.test(version) ? `v${version}` : version) : '', items: nav(session.isAdmin), footer: ['Logged in as', h('br'), userName, h('div', {class: 'sidebar__switch'}, logout)]});
   const main = h('main', {}, Object.values(pages).map(p => p.el));
   root.append(sidebar.el, main);
 
@@ -43,12 +48,6 @@ export async function startApp(root = document.body) {
     pages[id].show(sub);
   }
 
-  let shownUser = session.activeId;
-  session.onChange(() => {
-    userName.textContent = session.user ? `${session.user.username} (id ${session.user.id})` : session.users.length ? '–' : 'none';
-    if (session.activeId !== shownUser) { shownUser = session.activeId; route(); }          // another user: every view reloads for them
-  });
-  userName.textContent = session.user ? `${session.user.username} (id ${session.user.id})` : 'none';
   window.addEventListener('hashchange', route);
   route();
 }

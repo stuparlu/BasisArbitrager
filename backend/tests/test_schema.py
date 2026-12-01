@@ -1,0 +1,199 @@
+"""Schema: migrations, enums, constraints, and every trigger/cascade the services rely on."""
+import pytest
+
+from backend import db
+from backend.db import migrate, tx
+from . import helpers as H
+
+VERSIONS = ["0001_initial", "0002_enums_mappings", "0003_settings", "0004_reports", "0005_auth"]
+Bad = db.DatabaseError            # IntegrityError (sqlite, constraint) and DataError (postgres enum) both derive from it
+
+
+def one(sql, *a):
+    with tx() as c: return c.execute(sql, a).fetchone()[0]
+
+
+def run(sql, *a):
+    """Execute and return the rows (empty for statements without a result), all inside the transaction."""
+    with tx() as c:
+        cur = c.execute(sql, a)
+        try: return cur.fetchall()
+        except Exception: return []
+
+
+# ---- migrations
+def test_all_migrations_applied_and_idempotent():
+    assert [v for v, s in migrate.status(db.database)] == VERSIONS
+    assert {s for _, s in migrate.status(db.database)} == {"applied"}
+    assert migrate.run(db.database) == []                              # nothing pending
+    assert sorted(db.applied()) == VERSIONS
+
+
+def test_changed_migration_is_reported(monkeypatch):
+    monkeypatch.setattr(migrate, "checksum", lambda text: "different")
+    assert {s for _, s in migrate.status(db.database)} == {"CHANGED"}
+
+
+def test_bad_migration_name_is_refused(tmp_path, monkeypatch):
+    (tmp_path / "oops.sql").write_text("select 1")
+    monkeypatch.setattr(db.database, "migrations", tmp_path)
+    with pytest.raises(RuntimeError, match="bad migration name"): migrate.files(db.database)
+
+
+def test_duplicate_migration_number_is_refused(tmp_path, monkeypatch):
+    (tmp_path / "0001_a.sql").write_text("select 1"); (tmp_path / "0001_b.sql").write_text("select 1")
+    monkeypatch.setattr(db.database, "migrations", tmp_path)
+    with pytest.raises(RuntimeError, match="duplicate migration number"): migrate.files(db.database)
+
+
+# ---- enums and plain constraints
+def test_exchange_kind_enum():
+    with pytest.raises(Bad): run("INSERT INTO exchanges(name, kind, api_base, created_at) VALUES('x','foo','u',1)")
+    H.exchange("ok", "dex")
+
+
+def test_market_type_enum():
+    e = H.exchange()
+    p = H.pair("AAA", "BBB")
+    with pytest.raises(Bad):
+        run("INSERT INTO pair_markets(pair_id, exchange_id, market_type, market_symbol, created_at) VALUES(?,?,?,?,1)", p.id, e.id, "future", "X")
+
+
+def test_unique_rules():
+    e = H.exchange("bybit")
+    with pytest.raises(Bad): run("INSERT INTO exchanges(name, kind, api_base, created_at) VALUES('bybit','cex','u',1)")
+    p = H.pair("BTC", "USDT", [(e.id, "spot", "BTCUSDT", 1)])
+    with pytest.raises(ValueError, match="duplicate"): H.pair("BTC", "USDT")      # same base/quote
+    with pytest.raises(Bad): run("INSERT INTO pair_markets(pair_id, exchange_id, market_type, market_symbol, created_at) VALUES(?,?,?,?,1)", p.id, e.id, "spot", "OTHER")
+    run("INSERT INTO pair_markets(pair_id, exchange_id, market_type, market_symbol, created_at) VALUES(?,?,?,?,1)", p.id, e.id, "perp", "BTCPERP")   # spot + perp may share an exchange
+    with pytest.raises(Bad): run("INSERT INTO users(username, created_at) VALUES('admin', 1)")
+
+
+def test_pair_base_and_quote_must_differ():
+    with pytest.raises(Bad): run("INSERT INTO pairs(base_symbol, quote_symbol, created_at) VALUES('BTC','BTC',1)")
+
+
+def test_negative_fee_rejected():
+    e = H.exchange(); p = H.pair("AAA", "BBB")
+    with pytest.raises(Bad): run("INSERT INTO pair_markets(pair_id, exchange_id, market_type, market_symbol, fee_taker_bps, created_at) VALUES(?,?,?,?,?,1)", p.id, e.id, "spot", "X", -1)
+
+
+def test_quote_checks():
+    w = H.world()
+    ok = "INSERT INTO latest_quotes(pair_market_id, bid, ask, price, bid_depth, ask_depth, fetched_at) VALUES(?,?,?,?,?,?,1)"
+    with pytest.raises(Bad): run(ok, w["m_a"], 101, 100, None, None, None)          # crossed book
+    with pytest.raises(Bad): run(ok, w["m_a"], None, None, None, None, None)        # no price at all
+    with pytest.raises(Bad): run(ok, w["m_a"], 100, 101, None, -1, None)            # negative depth
+    run(ok, w["m_a"], 100, 101, 100.5, 1, 2)
+    with pytest.raises(Bad): run("INSERT INTO quote_history(pair_market_id, ts, bid, ask) VALUES(?,1,101,100)", w["m_a"])
+    run("INSERT INTO quote_history(pair_market_id, ts, bid, ask) VALUES(?,1,100,101)", w["m_a"])
+    with pytest.raises(Bad): run("INSERT INTO quote_history(pair_market_id, ts, bid, ask) VALUES(?,1,100,101)", w["m_a"])    # (market, ts) is the key
+
+
+def test_credential_must_name_the_accounts_exchange():
+    a, b = H.exchange("bybit"), H.exchange("binance")
+    run("INSERT INTO accounts(user_id, exchange_id, label, created_at) VALUES(1,?,?,1)", a.id, "main")
+    acc = one("SELECT id FROM accounts")
+    with pytest.raises(Bad): run("INSERT INTO exchange_credentials(account_id, exchange_id, credential_key, credential_value, created_at) VALUES(?,?,?,?,1)", acc, b.id, "api_key", "v")
+    run("INSERT INTO exchange_credentials(account_id, exchange_id, credential_key, credential_value, created_at) VALUES(?,?,?,?,1)", acc, a.id, "api_key", "v")
+    with pytest.raises(Bad): run("INSERT INTO exchange_credentials(account_id, exchange_id, credential_key, credential_value, created_at) VALUES(?,?,?,?,1)", acc, a.id, "api_key", "v2")
+
+
+def test_settings_key_must_not_be_empty():
+    with pytest.raises(Bad): run("INSERT INTO settings(key, value) VALUES('', 'x')")
+
+
+# ---- exchange_pair_mapping is derived from pair_markets
+def mapping(pair_id): return [r[0] for r in run("SELECT exchange_id FROM exchange_pair_mapping WHERE pair_id=? ORDER BY exchange_id", pair_id)]
+
+
+def test_mapping_follows_pair_markets():
+    a, b = H.exchange("bybit"), H.exchange("binance")
+    p = H.pair("BTC", "USDT", [(a.id, "spot", "BTCUSDT", 1), (a.id, "perp", "BTCPERP", 1), (b.id, "spot", "BTCUSDT", 1)])
+    assert mapping(p.id) == [a.id, b.id]                                  # spot + perp on bybit count once
+    perp = [m for m in p.markets if m.market_type == "perp"][0]
+    run("DELETE FROM pair_markets WHERE id=?", perp.id)
+    assert mapping(p.id) == [a.id, b.id]                                  # bybit still has its spot market
+    run("DELETE FROM pair_markets WHERE exchange_id=? AND pair_id=?", a.id, p.id)
+    assert mapping(p.id) == [b.id]
+
+
+def test_mapping_follows_a_market_moved_to_another_exchange():
+    a, b = H.exchange("bybit"), H.exchange("binance")
+    p = H.pair("BTC", "USDT", [(a.id, "spot", "BTCUSDT", 1)])
+    run("UPDATE pair_markets SET exchange_id=? WHERE pair_id=?", b.id, p.id)
+    assert mapping(p.id) == [b.id]
+
+
+def test_mapping_is_unique_per_pair_and_exchange():
+    w = H.world()
+    with pytest.raises(Bad): run("INSERT INTO exchange_pair_mapping(pair_id, exchange_id) VALUES(?,?)", w["pair"], w["ex_a"])
+
+
+# ---- watchlist_exchanges
+def links(watch_id): return [r[0] for r in run("SELECT exchange_id FROM watchlist_exchanges WHERE watchlist_id=? ORDER BY exchange_id", watch_id)]
+
+
+def test_watchlist_link_needs_a_market_on_that_exchange():
+    w = H.world(); c = H.exchange("okx"); wl = H.watch(w["pair"], [w["ex_a"]])
+    with pytest.raises(Bad): run("INSERT INTO watchlist_exchanges(watchlist_id, pair_id, exchange_id) VALUES(?,?,?)", wl.id, w["pair"], c.id)
+    other = H.pair("ETH", "USDT", [(w["ex_a"], "spot", "ETHUSDT", 1)])
+    with pytest.raises(Bad): run("INSERT INTO watchlist_exchanges(watchlist_id, pair_id, exchange_id) VALUES(?,?,?)", wl.id, other.id, w["ex_a"])    # pair must match the watch
+
+
+def test_deleting_a_market_prunes_links_and_empty_watches():
+    w = H.world(); wl = H.watch(w["pair"], [w["ex_a"], w["ex_b"]])
+    assert links(wl.id) == [w["ex_a"], w["ex_b"]]
+    run("DELETE FROM pair_markets WHERE id=?", w["m_a"])
+    assert links(wl.id) == [w["ex_b"]] and one("SELECT COUNT(*) FROM watchlist") == 1
+    run("DELETE FROM pair_markets WHERE id=?", w["m_b"])
+    assert one("SELECT COUNT(*) FROM watchlist") == 0                      # a watch without exchanges is removed
+
+
+def test_deleting_an_exchange_prunes_links():
+    w = H.world(); wl = H.watch(w["pair"], [w["ex_a"], w["ex_b"]])
+    run("DELETE FROM exchanges WHERE id=?", w["ex_a"])
+    assert links(wl.id) == [w["ex_b"]]
+
+
+def test_deleting_the_watch_or_pair_removes_links():
+    w = H.world(); wl = H.watch(w["pair"], [w["ex_a"]])
+    run("DELETE FROM watchlist WHERE id=?", wl.id); assert one("SELECT COUNT(*) FROM watchlist_exchanges") == 0
+    H.watch(w["pair"], [w["ex_a"], w["ex_b"]])
+    run("DELETE FROM pairs WHERE id=?", w["pair"])
+    assert one("SELECT COUNT(*) FROM watchlist_exchanges") == 0 and one("SELECT COUNT(*) FROM watchlist") == 0 and one("SELECT COUNT(*) FROM exchange_pair_mapping") == 0
+
+
+# ---- cascades and touch trigger
+def test_market_delete_removes_its_quotes():
+    w = H.world(); H.history(w["m_a"], [(1, 100, 101)])
+    run("INSERT INTO latest_quotes(pair_market_id, bid, ask, fetched_at) VALUES(?,100,101,1)", w["m_a"])
+    run("DELETE FROM pair_markets WHERE id=?", w["m_a"])
+    assert one("SELECT COUNT(*) FROM quote_history") == 0 and one("SELECT COUNT(*) FROM latest_quotes") == 0
+
+
+def test_user_delete_cascades_to_everything_they_own():
+    w = H.world(); run("INSERT INTO users(username, created_at) VALUES('bob', 1)"); bob = one("SELECT id FROM users WHERE username='bob'")
+    H.watch(w["pair"], [w["ex_a"]], user_id=bob)
+    run("INSERT INTO accounts(user_id, exchange_id, label, created_at) VALUES(?,?,?,1)", bob, w["ex_a"], "x")
+    run("INSERT INTO reports(user_id, name, period_from, period_to, created_at) VALUES(?,?,1,2,3)", bob, "r")
+    run("DELETE FROM users WHERE id=?", bob)
+    assert [one(f"SELECT COUNT(*) FROM {t}") for t in ("watchlist", "watchlist_exchanges", "accounts", "reports")] == [0, 0, 0, 0]
+
+
+def test_pair_markets_updated_at_is_touched():
+    w = H.world()
+    run("UPDATE pair_markets SET updated_at=1 WHERE id=?", w["m_a"])                       # an explicit value is kept ...
+    assert one("SELECT updated_at FROM pair_markets WHERE id=?", w["m_a"]) == 1
+    run("UPDATE pair_markets SET fee_taker_bps=5 WHERE id=?", w["m_a"])                    # ... any other update refreshes it
+    assert one("SELECT updated_at FROM pair_markets WHERE id=?", w["m_a"]) > 10**12
+
+
+def test_report_pair_keeps_its_label_when_the_pair_is_deleted():
+    w = H.world()
+    run("INSERT INTO reports(user_id, name, period_from, period_to, created_at) VALUES(1,'r',1,2,3)")
+    rid = one("SELECT id FROM reports")
+    run("INSERT INTO report_pairs(report_id, pair_id, pair, samples, hits, max_net_bps, avg_net_bps, first_seen, last_seen, available_s, longest_s, windows, best_route) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        rid, w["pair"], "BTC/USDT", 5, 2, 1.0, 1.0, 1, 2, 1.0, 1.0, 1, "r")
+    run("DELETE FROM pairs WHERE id=?", w["pair"])
+    assert one("SELECT pair_id FROM report_pairs") is None and one("SELECT pair FROM report_pairs") == "BTC/USDT"

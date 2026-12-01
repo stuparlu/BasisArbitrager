@@ -1,9 +1,10 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from ..dto import SettingsPatch
 from ..service import settings as service
+from .deps import admin_writes
 
-router = APIRouter(prefix="/api/settings")
+router = APIRouter(prefix="/api/settings", dependencies=[Depends(admin_writes)])
 
 
 @router.get("")

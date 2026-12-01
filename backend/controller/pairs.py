@@ -1,10 +1,11 @@
 """Pairs and their markets (every market is validated against its exchange before saving)."""
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from ..dto import MarketNew, PairNew
 from ..service import pairs as service
+from .deps import admin_writes
 
-router = APIRouter(prefix="/api/pairs")
+router = APIRouter(prefix="/api/pairs", dependencies=[Depends(admin_writes)])
 
 
 @router.get("")

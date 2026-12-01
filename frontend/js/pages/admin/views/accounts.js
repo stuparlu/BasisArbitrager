@@ -8,7 +8,7 @@ import { CheckboxField, PasswordField, SelectField, TextField } from '../../../c
 import { Form, FormRow } from '../../../components/form.js';
 import { act, toast } from '../../../components/toast.js';
 import { h, render } from '../../../core/dom.js';
-import { session } from '../../../core/session.js';
+import { refreshUsers, session } from '../../../core/session.js';
 
 /** One key/value line of the credentials form. The value box is a password field and is never prefilled. */
 function credentialRow() {
@@ -21,7 +21,7 @@ function credentialRow() {
 export function createAccounts() {
   let accounts = [], users = [], exchanges = [], credId = null, credRows = [];
   const scope = h('span', {class: 'mut'}), tableHost = h('div'), credCard = Card({hidden: true});
-  const showAll = new CheckboxField({label: 'show accounts of all users'}).onChange(() => load());
+  const showAll = new CheckboxField({label: 'show accounts of all users', class: 'admin-only'}).onChange(() => load());
   const user = new SelectField({label: 'User'}), exchange = new SelectField({label: 'Exchange'});
   const label = new TextField({label: 'Label', placeholder: 'demo'}), demo = new CheckboxField({label: 'demo account'});
   const el = h('section', {}, h('h1', {text: 'Accounts & credentials'}),
@@ -32,7 +32,7 @@ export function createAccounts() {
 
   async function load() {
     const all = showAll.value;
-    [accounts, users, exchanges] = await Promise.all([api.accounts.list(all || session.activeId == null ? null : session.activeId), api.users.list(), api.exchanges.list()]);
+    [accounts, users, exchanges] = await Promise.all([api.accounts.list(all || session.activeId == null ? null : session.activeId), refreshUsers(), api.exchanges.list()]);
     scope.textContent = all ? '(all users)' : session.user ? `(user ${session.user.username})` : '';
     drawTable();
     user.setOptions(users.map(u => ({value: u.id, label: u.username})), {keep: false}); if (session.activeId != null) user.value = session.activeId;

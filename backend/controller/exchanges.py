@@ -1,9 +1,10 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from ..dto import ExchangeNew, ExchangePatch
 from ..service import exchanges as service
+from .deps import admin_writes
 
-router = APIRouter(prefix="/api/exchanges")
+router = APIRouter(prefix="/api/exchanges", dependencies=[Depends(admin_writes)])
 
 
 @router.get("")

@@ -26,7 +26,7 @@ export function createGeneral() {
     Card({title: 'Collector'}, status, h('div', {class: 'toolbar'}, toggle),
       Note('The collector fetches quotes for every enabled watchlist row. Interval and history retention are set in Admin > Settings.')),
     Card({title: 'Database'}, dbStatus, h('div', {class: 'toolbar'}, cleanBtn, backupBtn, loadBtn, fileInput),
-      Note('Clean up resets the database to the state of a first start: no exchanges, accounts, pairs, watchlists, settings, reports or prices, only the user admin. Backup downloads everything, API credentials included in plain text, so keep the file private. Load replaces the whole database with a backup file made by the same app version.')),
+      Note('Clean up resets the database to the state of a first start: no exchanges, accounts, pairs, watchlists, settings, reports or prices, only the user admin. Backup downloads everything, API credentials included in plain text, and password hashes, so keep the file private. Sessions are not included. Load replaces the whole database with a backup file made by the same app version.')),
     Card({title: 'Exchange adapters'}, adapters, Note('An exchange needs an adapter in backend/engine/exchanges/ before pairs can use it.')));
 
   async function loadState() {
@@ -53,14 +53,17 @@ export function createGeneral() {
   }
   async function cleanUp() {
     const r = (await api.database.info()).rows, n = k => (r[k] ?? 0).toLocaleString();
-    const msg = `Reset the database to the state of a first start?\n\nThis deletes ALL of it: ${n('exchanges')} exchange(s), ${n('accounts')} account(s) with their credentials, ${n('pairs')} pair(s) with ${n('pair_markets')} market(s), ${n('watchlist')} watchlist row(s), ${n('reports')} report(s), ${n('quote_history')} price history row(s), all saved settings, and every user except 'admin' (which is created again if missing).\n\nThis cannot be undone. Make a Backup first if you may need any of it.`;
+    const msg = `Reset the database to the state of a first start?\n\nThis deletes ALL of it: ${n('exchanges')} exchange(s), ${n('accounts')} account(s) with their credentials, ${n('pairs')} pair(s) with ${n('pair_markets')} market(s), ${n('watchlist')} watchlist row(s), ${n('reports')} report(s), ${n('quote_history')} price history row(s), all saved settings, and every user except 'admin' (which is created again with a new password: ADMIN_PASSWORD from the environment, else a random one shown once). Everybody is logged out.\n\nThis cannot be undone. Make a Backup first if you may need any of it.`;
     if (!await askConfirm(msg, 'Delete everything')) return;
     const ok = await whileBusy(cleanBtn, () => act(() => api.database.cleanup(), 'Database reset'), 'Cleaning…');
-    if (ok) { await loadSettings(); setTimeout(() => location.reload(), 1200); }
+    if (ok) {
+      if (ok.admin_password) await askConfirm(`Everybody is logged out. The administrator 'admin' has a new one-time password. Write it down, it is not shown again:\n\n${ok.admin_password}\n\nIt must be changed at the next login.`, 'I wrote it down');
+      await loadSettings(); setTimeout(() => location.reload(), ok.admin_password ? 0 : 1200);
+    }
   }
   function backup() {
     const a = h('a', {href: api.database.backupUrl}); document.body.append(a); a.click(); a.remove();
-    toast('Backup download started. The file contains API credentials in plain text.');
+    toast('Backup download started. The file contains API credentials in plain text and password hashes.');
   }
   async function loadFile() {
     const file = fileInput.files[0]; fileInput.value = ''; if (!file) return;

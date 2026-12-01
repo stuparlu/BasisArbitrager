@@ -9,6 +9,7 @@ services:
     image: trade-hydra-data:latest
     profiles: [postgres]
     restart: unless-stopped
+    networks: [hydra]
     volumes:
       - db:/var/lib/trade-hydra
       - dbsock:/run/hydra-db
@@ -16,8 +17,10 @@ services:
   backend:
     image: trade-hydra-backend:latest
     restart: unless-stopped
+    networks: [hydra]
     environment:
       DB_CONNECTION_TYPE: ${DB_CONNECTION_TYPE}     # sqlite: arb.db in docker/database, no database container; postgres: connects to the database container over dbsock
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}          # optional: first password of the administrator (only used while no admin has one; must be changed at first login). Empty = a random one is written once to the backend log
     depends_on:
       database:
         condition: service_healthy
@@ -31,6 +34,7 @@ services:
   frontend:
     image: trade-hydra-frontend:latest
     restart: unless-stopped
+    networks: [hydra]
     depends_on:
       backend:
         condition: service_healthy
@@ -40,6 +44,11 @@ services:
       - websock:/run/hydra
     ports:
       - "127.0.0.1:${PORT}:8080"
+
+networks:
+  hydra:                         # the stack's own bridge network (no TCP is used between containers, see the sockets above)
+    name: trade-hydra-net
+    driver: bridge
 
 volumes:
   db:                            # bind-mounted to docker/database/data (arb.db for sqlite, pgdata/ for postgres)

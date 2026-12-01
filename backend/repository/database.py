@@ -6,9 +6,10 @@ from ..db import DatabaseError, applied, engine, size, tx, vacuum
 from . import bootstrap
 from ._util import readable
 
-TABLES = ["users", "exchanges", "accounts", "exchange_credentials", "pairs", "pair_markets", "watchlist", "watchlist_exchanges", "settings",
+TABLES = ["users", "user_auth", "exchanges", "accounts", "exchange_credentials", "pairs", "pair_markets", "watchlist", "watchlist_exchanges", "settings",
           "reports", "report_pairs", "report_routes", "report_windows", "latest_quotes", "quote_history"]
-PK = {"watchlist_exchanges": ("watchlist_id", "exchange_id"), "settings": ("key",), "latest_quotes": ("pair_market_id",), "quote_history": ("pair_market_id", "ts")}
+EPHEMERAL = ["sessions", "login_attempts"]       # emptied by reset/load, never backed up (a restored backup logs everybody out)
+PK = {"user_auth": ("user_id",), "watchlist_exchanges": ("watchlist_id", "exchange_id"), "settings": ("key",), "latest_quotes": ("pair_market_id",), "quote_history": ("pair_market_id", "ts")}
 BATCH = {"quote_history": 5000}
 _NAME = re.compile(r"^[a-z_][a-z0-9_]*$")
 
@@ -23,15 +24,15 @@ def reset():
     bootstrap.seed_defaults creates). schema_migrations is kept. One transaction for the data, VACUUM afterwards."""
     before = size()
     with tx() as c:
-        for t in reversed(TABLES): c.execute(f"DELETE FROM {t}")
+        for t in EPHEMERAL + TABLES[::-1]: c.execute(f"DELETE FROM {t}")
         c.execute("DELETE FROM exchange_pair_mapping")
         if engine == "postgres":
-            for t in TABLES:
+            for t in TABLES + EPHEMERAL:
                 if t not in PK: c.execute(f"SELECT setval(pg_get_serial_sequence('{t}', 'id'), 1, false)")
         else: c.execute("DELETE FROM sqlite_sequence")
-    bootstrap.seed_defaults()
+    password = bootstrap.seed_defaults()
     vacuum()
-    return dict(size_before=before, size_after=size())
+    return dict(size_before=before, size_after=size(), admin_password=password)
 
 
 def migrations(): return sorted(applied())
@@ -62,7 +63,7 @@ def replace_all(items):
 
 def _replace_all(items):
     with tx() as c:
-        for t in reversed(TABLES): c.execute(f"DELETE FROM {t}")
+        for t in EPHEMERAL + TABLES[::-1]: c.execute(f"DELETE FROM {t}")
         c.execute("DELETE FROM exchange_pair_mapping")
         for t, cols, rows in items:
             if t not in TABLES or not all(_NAME.match(x) for x in cols): raise ValueError(f"unexpected table or column in the backup: {t}")

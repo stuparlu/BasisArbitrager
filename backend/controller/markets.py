@@ -1,9 +1,10 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from ..dto import MarketPatch
 from ..service import books, history, pairs as service
+from .deps import admin_writes
 
-router = APIRouter(prefix="/api/markets")
+router = APIRouter(prefix="/api/markets", dependencies=[Depends(admin_writes)])
 
 
 @router.patch("/{mid}")

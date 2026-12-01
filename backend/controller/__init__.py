@@ -1,4 +1,5 @@
-"""HTTP layer: routers only parse the request (dto), call one service function and return its result."""
-from . import accounts, collector, database, exchanges, markets, pairs, reports, settings, system, users, watchlist
+"""HTTP layer: routers only parse the request (dto), call one service function and return its result. Authentication is declared per
+router in deps.py (user / admin_writes / admin); auth.router holds the only public route (login)."""
+from . import accounts, auth, collector, database, exchanges, markets, pairs, reports, settings, system, users, watchlist
 
-ROUTERS = [collector.router, users.router, exchanges.router, accounts.router, pairs.router, markets.router, watchlist.router, settings.router, reports.router, database.router, system.router]
+ROUTERS = [auth.router, collector.router, users.router, exchanges.router, accounts.router, pairs.router, markets.router, watchlist.router, settings.router, reports.router, database.router, system.router, system.public]
