@@ -26,6 +26,6 @@ class Binance(Exchange):
 
     def validate(self, ex, market_type, symbol, quote):
         if market_type != "spot": raise ValueError("binance markets are 'spot' only")
-        r = requests.get(f"{ex.api_base}/api/v3/ticker/bookTicker", params=dict(symbol=symbol), timeout=15)
+        r = requests.get(f"{ex.api_base}/api/v3/ticker/bookTicker", params=dict(symbol=symbol), timeout=settings.value("http.timeout_s"))
         if r.status_code in (400, 404): raise ValueError(f"Binance has no spot symbol {symbol}")
         r.raise_for_status()

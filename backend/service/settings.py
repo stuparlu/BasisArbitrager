@@ -1,0 +1,23 @@
+"""Admin-tweakable settings: the registry (entity.setting) + the stored overrides (repository.settings)."""
+from ..entity import BY_KEY, SETTINGS
+from ..repository import settings as repo
+
+
+def list_settings():
+    over = repo.overridden()
+    return [dict(key=s.key, group=s.group, label=s.label, help=s.help, type=s.type, unit=s.unit, min=s.min, max=s.max, default=s.public(s.default),
+                 value=s.public(over.get(s.key, s.default)), is_default=s.key not in over) for s in SETTINGS]
+
+
+def update(values):
+    """values: {key: value}. Everything is validated first; nothing is written when one entry is bad."""
+    if not isinstance(values, dict) or not values: raise ValueError("values must be a non-empty object {key: value}")
+    unknown = [k for k in values if k not in BY_KEY]
+    if unknown: raise LookupError(f"unknown setting: {unknown[0]}")
+    repo.set_many({k: BY_KEY[k].parse(v) for k, v in values.items()})
+    return list_settings()
+
+
+def reset(key):
+    if key not in BY_KEY: raise LookupError(f"unknown setting: {key}")
+    repo.reset(key); return list_settings()

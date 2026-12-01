@@ -1,0 +1,112 @@
+"""Registry of every tweakable setting: key, group, type, default and allowed range. The database (table `settings`) stores only the
+values the admin changed; everything else uses the default here. Add a setting = add a line here (no migration needed)."""
+from dataclasses import dataclass
+
+
+_B58 = set("123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz")      # Solana addresses
+
+
+@dataclass(frozen=True)
+class Setting:
+    key: str
+    group: str
+    label: str
+    type: str               # 'int' | 'float' | 'bool' | 'list' (comma separated positive numbers) | 'assets' (SYMBOL=mint:decimals,...)
+    default: object
+    min: float | None = None
+    max: float | None = None
+    unit: str = ""
+    help: str = ""
+
+    def parse(self, raw):
+        """Text/number from the API or the database -> typed value, or ValueError naming the key."""
+        k = self.key
+        if self.type == "bool":
+            if isinstance(raw, bool): return raw
+            if str(raw).strip().lower() in ("1", "true", "yes", "on"): return True
+            if str(raw).strip().lower() in ("0", "false", "no", "off"): return False
+            raise ValueError(f"{k} must be true or false")
+        if self.type == "assets":
+            try:
+                items = raw.items() if isinstance(raw, dict) else [x.strip().split("=", 1) for x in str(raw).split(",") if x.strip()]
+                out = {}
+                for sym, rest in items:
+                    mint, dec = (rest if isinstance(rest, (list, tuple)) else str(rest).rsplit(":", 1))
+                    sym, mint, dec = str(sym).strip().upper(), str(mint).strip(), int(dec)
+                    if not sym or not mint or not 0 <= dec <= 18 or not 32 <= len(mint) <= 44 or set(mint) - _B58: raise ValueError
+                    out[sym] = (mint, dec)
+                if not out: raise ValueError
+                return out
+            except (TypeError, ValueError):
+                raise ValueError(f"{k} must look like USDC=<mint address>:6,USDT=<mint address>:6 (symbol=mint:decimals)")
+        try:
+            if self.type == "list":
+                v = [float(x) for x in (raw if isinstance(raw, list) else str(raw).split(",")) if str(x).strip() != ""]
+                if not v or any(x <= 0 for x in v): raise ValueError
+                v = [int(x) if x == int(x) else x for x in v]
+                if self.max is not None and any(x > self.max for x in v): raise ValueError
+                return v
+            if isinstance(raw, bool): raise ValueError
+            f = float(raw)
+            if f != f or f in (float("inf"), float("-inf")): raise ValueError
+            if self.type == "int":
+                if f != int(f): raise ValueError
+                v = int(f)
+            else: v = f
+        except (TypeError, ValueError):
+            raise ValueError(f"{k} must be {'a whole number' if self.type == 'int' else 'a list of positive numbers, e.g. 100,500,1000' if self.type == 'list' else 'a number'}")
+        if (self.min is not None and v < self.min) or (self.max is not None and v > self.max):
+            raise ValueError(f"{k} must be between {self.min:g} and {self.max:g}")
+        return v
+
+    def dump(self, v):
+        """Typed value -> the text stored in the database."""
+        if self.type == "list": return ",".join(f"{x:g}" for x in v)
+        if self.type == "assets": return ",".join(f"{sym}={m}:{d}" for sym, (m, d) in v.items())
+        if self.type == "bool": return "1" if v else "0"
+        return repr(v)
+
+    def public(self, v):
+        """Typed value -> what the API returns (assets as their text form, everything else as is)."""
+        return self.dump(v) if self.type == "assets" else v
+
+
+def _s(*a, **k): return Setting(*a, **k)
+
+
+SETTINGS = [
+    _s("collector.enabled", "Collector", "Collecting", "bool", False, help="Collector on/off. Survives restarts: when on, the backend starts collecting by itself after a restart."),
+    _s("collector.workers", "Collector", "Parallel fetches", "int", 1, 1, 16, "threads", "Markets fetched at the same time in one cycle (1 = one after another). Higher is faster but sends bursts to the exchanges."),
+    _s("collector.interval_s", "Collector", "Cycle interval", "int", 10, 5, 3600, "s", "Pause between collector cycles (real period = interval + fetch time)."),
+    _s("collector.history_days", "Collector", "Keep history", "int", 7, 1, 90, "days", "Quote history older than this is pruned."),
+    _s("collector.prune_every_s", "Collector", "Prune every", "int", 600, 60, 86400, "s", "How often old history is deleted."),
+    _s("ui.poll_s", "Frontend polling", "Dashboard / history / overview refresh", "int", 3, 1, 60, "s", "Polling period of the dashboard, history and overview pages."),
+    _s("ui.live_poll_s", "Frontend polling", "Live order book refresh", "int", 3, 1, 60, "s", "Order-book refresh on the Live market page."),
+    _s("ui.live_dex_poll_s", "Frontend polling", "Live DEX ladder refresh", "int", 15, 3, 300, "s", "DEX price ladders cost many swap quotes, so they refresh slower."),
+    _s("ui.chart_refetch_s", "Frontend polling", "Live chart history refetch", "int", 5, 1, 300, "s", "Minimum time between stored-history fetches for the Live market chart."),
+    _s("ui.live_ticks_max", "Frontend polling", "Live chart ticks kept", "int", 600, 50, 5000, "points", "Browser-side ticks kept per market on the Live market chart."),
+    _s("book.ttl_orderbook_s", "Live books", "Order-book cache", "float", 2.0, 0, 60, "s", "Several viewers share one upstream order-book call within this time."),
+    _s("book.ttl_quotes_s", "Live books", "DEX ladder cache", "float", 10.0, 0, 300, "s", "Same for DEX swap-quote ladders."),
+    _s("book.max_depth", "Live books", "Max order-book depth", "int", 50, 1, 200, "levels", "Upper limit of the depth parameter."),
+    _s("book.cache_entries", "Live books", "Cache entries", "int", 200, 10, 10000, "entries", "The live-book cache is emptied when it grows past this."),
+    _s("history.max_minutes", "History", "Max chart window", "int", 10080, 10, 525600, "min", "Upper limit of the minutes parameter of history charts."),
+    _s("history.default_points", "History", "Default chart points", "int", 600, 20, 20000, "points", "Points returned when a chart does not ask for a number."),
+    _s("history.max_points", "History", "Max chart points", "int", 2000, 100, 20000, "points", "Upper limit of the points parameter (downsampling keeps spikes)."),
+    _s("reports.max_windows", "Reports", "Windows kept per pair", "int", 100, 10, 5000, "windows", "A report keeps the longest availability windows of each pair up to this number (the totals still count all of them)."),
+    _s("fee.default_dex_bps", "Default taker fees", "DEX market", "float", 0.0, 0, 1000, "bps", "Used when a market is added without a fee."),
+    _s("fee.default_spot_bps", "Default taker fees", "Spot market", "float", 10.0, 0, 1000, "bps", "Used when a market is added without a fee."),
+    _s("fee.default_perp_bps", "Default taker fees", "Perp market", "float", 5.5, 0, 1000, "bps", "Used when a market is added without a fee."),
+    _s("http.timeout_s", "HTTP", "Request timeout", "int", 15, 2, 120, "s", "Timeout of every exchange API call."),
+    _s("http.max_attempts", "HTTP", "Attempts on 429", "int", 4, 1, 10, "", "Tries per GET when the exchange answers 429 (too many requests)."),
+    _s("http.backoff_s", "HTTP", "Backoff step", "float", 2.0, 0, 30, "s", "Wait after the n-th 429 is n times this."),
+    _s("jupiter.quote_usd", "Jupiter", "Quote size", "float", 500.0, 10, 1000000, "USD", "Swap size used for the bid/ask of the dashboard."),
+    _s("jupiter.validate_usd", "Jupiter", "Validation size", "float", 100.0, 1, 1000000, "USD", "Swap size probed when a Jupiter market is added."),
+    _s("jupiter.quote_assets", "Jupiter", "Quote assets", "assets", {"USDC": ("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", 6), "USDT": ("Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", 6)}, None, None, "", "Quote assets Jupiter pairs may use: SYMBOL=mint address:decimals, comma separated."),
+    _s("jupiter.ladder_usd", "Jupiter", "Ladder sizes", "list", [100, 500, 1000, 5000, 10000, 25000], None, 10000000, "USD", "Trade sizes of the Live market DEX ladder, comma separated."),
+    _s("jupiter.slippage_bps", "Jupiter", "Slippage", "int", 50, 0, 5000, "bps", "Slippage tolerance sent with each quote."),
+    _s("jupiter.fetch_pause_s", "Jupiter", "Pause between dashboard quotes", "float", 0.2, 0, 10, "s", "Keeps the keyless API from answering 429."),
+    _s("jupiter.ladder_pause_s", "Jupiter", "Pause between ladder quotes", "float", 0.15, 0, 10, "s", "Same, for the live ladder."),
+    _s("jupiter.max_attempts", "Jupiter", "Attempts per quote", "int", 3, 1, 10, "", "Tries on 429 or 5xx."),
+    _s("jupiter.retry_backoff_s", "Jupiter", "Retry backoff step", "float", 1.0, 0, 30, "s", "Wait after the n-th failed try is n times this."),
+]
+BY_KEY = {s.key: s for s in SETTINGS}

@@ -8,6 +8,7 @@ import { act, toast } from '../../../components/toast.js';
 import { h, render } from '../../../core/dom.js';
 import { fmt } from '../../../core/format.js';
 import { lifecycle } from '../../../core/lifecycle.js';
+import { ms } from '../../../core/settings.js';
 import { session } from '../../../core/session.js';
 
 const ageSeconds = (m, now) => m.fetched_at ? Math.round((now - m.fetched_at) / 1000) : null;
@@ -54,14 +55,14 @@ export function createDashboard() {
   }
   async function toggleCollect() {
     const on = collectBtn.textContent.startsWith('Start');
-    await act(() => api.settings({collecting: on, interval_s: interval.number}), on ? 'Collecting' : 'Stopped'); load();
+    await act(() => (async () => { if (interval.number != null) await api.settings.patch({'collector.interval_s': interval.number}); return api.collector.set(on); })(), on ? 'Collecting' : 'Stopped'); load();
   }
-  function saveInterval() { return act(() => api.settings({interval_s: interval.number}), 'Interval saved'); }
+  function saveInterval() { return act(() => api.settings.patch({'collector.interval_s': interval.number}), 'Interval saved'); }
   const poll = () => { if (!document.hidden) load().catch(() => {}); };
 
   return {
     id: 'dashboard', label: 'Dashboard', el,
-    show() { life.stop(); load().catch(e => toast(e.message, 'bad')); life.every(3000, poll); },
+    show() { life.stop(); load().catch(e => toast(e.message, 'bad')); life.every(() => ms('ui.poll_s'), poll); },
     hide() { life.stop(); },
   };
 }

@@ -27,4 +27,4 @@ def get_dashboard(user_id: int): return dashboard.dashboard(user_id)
 
 
 @router.get("/history")
-def get_history(watch_id: int, minutes: int = 60, points: int = 600): return history.history(watch_id, minutes, points)
+def get_history(watch_id: int, minutes: int = 60, points: int | None = None): return history.history(watch_id, minutes, points)

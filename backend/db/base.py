@@ -32,6 +32,13 @@ class Database(ABC):
     def backup(self) -> None:
         """Called before pending migrations are applied. File databases copy the file; server databases do nothing."""
 
+    def vacuum(self) -> None:
+        """Give freed space back / refresh statistics. Must run outside a transaction."""
+
+    def size(self) -> int | None:
+        """Database size in bytes, when the engine can tell."""
+        return None
+
     def init(self) -> list[str]:
         """Apply every pending migration (idempotent). Returns the versions applied."""
         from . import migrate

@@ -2,6 +2,7 @@
 from .account import AccountNew, AccountPatch, CredsBody
 from .exchange import ExchangeNew, ExchangePatch
 from .pair import MarketNew, MarketPatch, PairNew
-from .settings import Settings
-from .user import NameBody
+from .report import ReportNew
+from .settings import CollectorSwitch, SettingsPatch
+from .user import UsernameBody
 from .watch import WatchNew, WatchPatch

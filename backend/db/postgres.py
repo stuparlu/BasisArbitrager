@@ -81,6 +81,16 @@ class PostgresDatabase(Database):
                 self._ids = {r[0] for r in c.execute("SELECT table_name FROM information_schema.columns WHERE table_schema = current_schema() AND column_name = 'id'")}
         return self._ids
 
+    def vacuum(self):
+        c = self._connect()
+        try:
+            c.autocommit = True
+            c.execute("VACUUM (ANALYZE)")
+        finally: c.close()
+
+    def size(self):
+        with self.tx() as c: return int(c.execute("SELECT pg_database_size(current_database())").fetchone()[0])
+
     @contextmanager
     def tx(self):
         raw = self._connect()

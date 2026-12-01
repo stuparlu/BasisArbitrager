@@ -2,12 +2,10 @@ import time
 
 import requests
 
+from ...repository import settings
 from .base import Exchange
 from .http import get_json
 
-STABLES = {"USDC": ("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", 6), "USDT": ("Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", 6)}   # quote symbol -> (mint, decimals)
-PROBE_USD = 500                      # a DEX has no order book: bid/ask come from swap quotes of this size
-LADDER_USD = [100, 500, 1000, 5000, 10000, 25000]
 
 
 class Jupiter(Exchange):
@@ -19,11 +17,11 @@ class Jupiter(Exchange):
 
     def _quote(self, base, inm, outm, amount):
         """None = no route (HTTP 4xx other than 429: retrying will not help). 429/5xx are retried."""
-        for i in range(3):
-            r = requests.get(f"{base}/swap/v1/quote", params=dict(inputMint=inm, outputMint=outm, amount=amount, slippageBps=50), timeout=15)
+        for i in range(settings.value("jupiter.max_attempts")):
+            r = requests.get(f"{base}/swap/v1/quote", params=dict(inputMint=inm, outputMint=outm, amount=amount, slippageBps=settings.value("jupiter.slippage_bps")), timeout=settings.value("http.timeout_s"))
             if r.status_code == 200: return r.json()
             if r.status_code != 429 and r.status_code < 500: return None
-            time.sleep(1 + i)
+            time.sleep(settings.value("jupiter.retry_backoff_s") * (i + 1))
         return None
 
     def _token_decimals(self, api_base, mint):
@@ -35,16 +33,18 @@ class Jupiter(Exchange):
 
     @staticmethod
     def _need_stable(quote):
-        if quote not in STABLES: raise ValueError(f"jupiter quotes only support {list(STABLES)}")
+        stables = settings.value("jupiter.quote_assets")
+        if quote not in stables: raise ValueError(f"jupiter quotes only support {list(stables)}")
 
     def fetch(self, m):
         self._need_stable(m["quote_symbol"])
         base, bm = m["api_base"], m["market_symbol"]
-        qm, qd = STABLES[m["quote_symbol"]]; bd = self._token_decimals(base, bm)
+        qm, qd = settings.value("jupiter.quote_assets")[m["quote_symbol"]]; bd = self._token_decimals(base, bm)
         ref = get_json(f"{base}/price/v3", ids=bm)[bm]["usdPrice"]
-        qs = self._quote(base, bm, qm, int(PROBE_USD / ref * 10 ** bd))      # sell base -> quote  = bid
-        time.sleep(0.2)
-        qb = self._quote(base, qm, bm, int(PROBE_USD * 10 ** qd))            # buy base with quote = ask
+        usd = settings.value("jupiter.quote_usd")             # a DEX has no order book: bid/ask come from swap quotes of this size
+        qs = self._quote(base, bm, qm, int(usd / ref * 10 ** bd))      # sell base -> quote  = bid
+        time.sleep(settings.value("jupiter.fetch_pause_s"))
+        qb = self._quote(base, qm, bm, int(usd * 10 ** qd))            # buy base with quote = ask
         if not qs or not qb: raise RuntimeError("no swap route")
         bid = (int(qs["outAmount"]) / 10 ** qd) / (int(qs["inAmount"]) / 10 ** bd)
         ask = (int(qb["inAmount"]) / 10 ** qd) / (int(qb["outAmount"]) / 10 ** bd)
@@ -54,11 +54,11 @@ class Jupiter(Exchange):
         """What each trade size would actually get (swap quotes): the DEX's price-level ladder."""
         self._need_stable(m["quote_symbol"])
         base, bm = m["api_base"], m["market_symbol"]
-        qm, qd = STABLES[m["quote_symbol"]]; bd = self._token_decimals(base, bm)
+        qm, qd = settings.value("jupiter.quote_assets")[m["quote_symbol"]]; bd = self._token_decimals(base, bm)
         ref = get_json(f"{base}/price/v3", ids=bm)[bm]["usdPrice"]; levels = []
-        for usd in LADDER_USD:
-            qs = self._quote(base, bm, qm, int(usd / ref * 10 ** bd)); time.sleep(0.15)       # sell base -> quote
-            qb = self._quote(base, qm, bm, int(usd * 10 ** qd)); time.sleep(0.15)             # buy base with quote
+        for usd in settings.value("jupiter.ladder_usd"):
+            qs = self._quote(base, bm, qm, int(usd / ref * 10 ** bd)); time.sleep(settings.value("jupiter.ladder_pause_s"))       # sell base -> quote
+            qb = self._quote(base, qm, bm, int(usd * 10 ** qd)); time.sleep(settings.value("jupiter.ladder_pause_s"))             # buy base with quote
             if not qs and not qb: break                                                       # no route at this size, none at larger ones
             lv = dict(usd=usd, sell_px=None, buy_px=None, sell_qty=None, buy_qty=None)
             if qs: lv.update(sell_px=(int(qs["outAmount"]) / 10 ** qd) / (int(qs["inAmount"]) / 10 ** bd), sell_qty=int(qs["inAmount"]) / 10 ** bd)
@@ -69,9 +69,10 @@ class Jupiter(Exchange):
 
     def validate(self, ex, market_type, symbol, quote):
         if market_type != "dex": raise ValueError("jupiter only has dex markets")
-        if quote not in STABLES: raise ValueError(f"jupiter pairs must be quoted in {list(STABLES)}")
+        stables = settings.value("jupiter.quote_assets")
+        if quote not in stables: raise ValueError(f"jupiter pairs must be quoted in {list(stables)}")
         self._token_decimals(ex.api_base, symbol)
         if symbol not in get_json(f"{ex.api_base}/price/v3", ids=symbol): raise ValueError("Jupiter has no price for that mint")
-        qmint, qdec = STABLES[quote]
-        if not self._quote(ex.api_base, qmint, symbol, 100 * 10 ** qdec):          # a price without a swap route is useless
+        qmint, qdec = stables[quote]
+        if not self._quote(ex.api_base, qmint, symbol, int(settings.value("jupiter.validate_usd") * 10 ** qdec)):          # a price without a swap route is useless
             raise ValueError("Jupiter has a price for that token but no swap route (too illiquid to quote)")

@@ -11,15 +11,34 @@ const send = (method, path, body) => request(path, {method, headers: {'Content-T
 
 export const api = {
   state: () => request('state'),
-  settings: body => send('POST', 'settings', body),
+  collector: {set: collecting => send('POST', 'collector', {collecting})},
+  settings: {
+    list: () => request('settings'),
+    patch: values => send('PATCH', 'settings', {values}),
+    reset: key => send('DELETE', `settings/${encodeURIComponent(key)}`),
+  },
   refresh: () => send('POST', 'refresh'),
   dashboard: userId => request(`dashboard?user_id=${userId}`),
   history: (watchId, minutes) => request(`history?watch_id=${watchId}&minutes=${minutes}`),
 
+  info: () => request('info'),
+  database: {
+    info: () => request('database'),
+    cleanup: () => send('POST', 'database/cleanup'),
+    backupUrl: '/api/database/backup',
+    load: file => request('database/load', {method: 'POST', headers: {'Content-Type': 'application/octet-stream'}, body: file}),
+  },
+  reports: {
+    list: userId => request(userId == null ? 'reports' : `reports?user_id=${userId}`),
+    create: body => send('POST', 'reports', body),
+    get: id => request(`reports/${id}`),
+    remove: id => send('DELETE', `reports/${id}`),
+  },
+
   users: {
     list: () => request('users'),
-    add: name => send('POST', 'users', {name}),
-    rename: (id, name) => send('PATCH', `users/${id}`, {name}),
+    add: username => send('POST', 'users', {username}),
+    rename: (id, username) => send('PATCH', `users/${id}`, {username}),
     remove: id => send('DELETE', `users/${id}`),
   },
   exchanges: {

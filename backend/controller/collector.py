@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from ..dto import Settings
+from ..dto import CollectorSwitch
 from ..service import collector as service
 
 router = APIRouter(prefix="/api")
@@ -10,8 +10,8 @@ router = APIRouter(prefix="/api")
 def get_state(): return service.get_state()
 
 
-@router.post("/settings")
-def settings(s: Settings): return service.update_settings(s.collecting, s.interval_s, s.history_days)
+@router.post("/collector")
+def switch(s: CollectorSwitch): return service.switch(s.collecting)
 
 
 @router.post("/refresh")

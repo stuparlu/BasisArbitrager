@@ -3,14 +3,15 @@ import { h } from '../../core/dom.js';
 import { createAccounts } from './views/accounts.js';
 import { createExchanges } from './views/exchanges.js';
 import { createGeneral } from './views/general.js';
+import { createSettings } from './views/settings.js';
 import { createUsers } from './views/users.js';
 
 export const DEFAULT_VIEW = 'general';
 
-/** Administration: overview + collector, users, exchanges, accounts & credentials. One tab per view; each view is {id, label, el, show(), hide()}. */
+/** Administration: overview + collector, users, exchanges, accounts & credentials, settings. One tab per view; each view is {id, label, el, show(), hide()}. */
 export function createAdminPage() {
   let current = null;
-  const views = new Map([createGeneral(), createUsers(), createExchanges(), createAccounts()].map(v => [v.id, v]));
+  const views = new Map([createGeneral(), createUsers(), createExchanges(), createAccounts(), createSettings()].map(v => [v.id, v]));
   const tabs = Tabs({tabs: [...views.values()].map(v => ({id: v.id, label: v.label, href: `#admin/${v.id}`}))});
   views.forEach(v => { v.el.hidden = true; });
   const el = h('div', {}, h('h1', {text: 'Admin'}), tabs.el, [...views.values()].map(v => v.el));

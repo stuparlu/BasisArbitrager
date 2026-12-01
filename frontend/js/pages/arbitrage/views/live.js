@@ -8,6 +8,7 @@ import { toast } from '../../../components/toast.js';
 import { h, render } from '../../../core/dom.js';
 import { shortSymbol } from '../../../core/format.js';
 import { lifecycle } from '../../../core/lifecycle.js';
+import { ms, setting } from '../../../core/settings.js';
 
 const opts = values => values.map(v => ({value: v, label: String(v)}));
 const RANGES = [[15, '15 min'], [60, '1 hour'], [360, '6 hours'], [1440, '24 hours']].map(([value, label]) => ({value, label}));
@@ -26,7 +27,7 @@ export function createLive(ctx) {
   const info = h('span', {class: 'mut'}), src = h('span', {class: 'mut'}), note = h('p', {class: 'mut'}), body = h('div', {class: 'scroll-x'});
   const chart = LineChart({tall: true});
   const el = h('section', {}, h('h1', {text: 'Live market'}),
-    h('div', {class: 'toolbar'}, pair.el, market.el, depth.el, range.el, auto.el, Button({label: 'Reload', variant: 'secondary', onClick: () => fetchLive()}), info),
+    h('div', {class: 'toolbar toolbar--end'}, pair.el, market.el, depth.el, range.el, auto.el, Button({label: 'Reload', variant: 'secondary', onClick: () => fetchLive()}), info),
     h('div', {class: 'live-grid'},
       Card({title: ['Price ', src]}, chart.el, note),
       Card({title: 'Order book'}, body)));
@@ -61,9 +62,9 @@ export function createLive(ctx) {
       const b = await api.markets.book(mid, depth.value);
       if (my !== seq) return;                                        // a newer selection was made meanwhile
       kind = b.kind; last = Date.now(); render(body, OrderBook(b));
-      (ticks[mid] ||= []).push([b.ts, b.summary.bid, b.summary.ask, b.summary.mid]); if (ticks[mid].length > 600) ticks[mid].shift();
+      (ticks[mid] ||= []).push([b.ts, b.summary.bid, b.summary.ask, b.summary.mid]); if (ticks[mid].length > setting('ui.live_ticks_max')) ticks[mid].shift();
       drawChart();
-      info.textContent = `updated ${new Date(b.ts).toLocaleTimeString()}${b.cached ? ' (cached)' : ''} · refreshes every ${b.kind === 'quotes' ? 15 : 3}s`;
+      info.textContent = `updated ${new Date(b.ts).toLocaleTimeString()}${b.cached ? ' (cached)' : ''} · refreshes every ${(b.kind === 'quotes' ? ms('ui.live_dex_poll_s') : ms('ui.live_poll_s')) / 1000}s`;
     } catch (e) { if (my === seq) { render(body, h('p', {class: 'neg', text: e.message})); info.textContent = ''; } }
     finally { busy--; }
   }
@@ -72,7 +73,7 @@ export function createLive(ctx) {
     const mid = market.value; if (!mid) return;
     const key = mid + '|' + range.value, now = Date.now();
     if (key !== chartKey) { chartKey = key; stored = null; chartAt = 0; }
-    if (now - chartAt > 5000) {                                      // stored history only changes when the collector runs: refetch at most every 5 s
+    if (now - chartAt > ms('ui.chart_refetch_s')) {                                      // stored history only changes when the collector runs: refetch at most every ui.chart_refetch_s
       chartAt = now;
       try { const hist = await api.markets.history(mid, range.value); if (key === chartKey) stored = hist; } catch (e) { /* keep the ticks */ }
     }
@@ -88,7 +89,7 @@ export function createLive(ctx) {
     id: 'live', label: 'Live market', el,
     show() {
       life.stop(); load().catch(fail);
-      life.every(1000, () => { if (!document.hidden && auto.value && market.value && !busy && Date.now() - last >= (kind === 'quotes' ? 15000 : 3000)) fetchLive(); });
+      life.every(1000, () => { if (!document.hidden && auto.value && market.value && !busy && Date.now() - last >= (kind === 'quotes' ? ms('ui.live_dex_poll_s') : ms('ui.live_poll_s'))) fetchLive(); });
       life.on(window, 'resize', () => drawChart());
     },
     hide() { life.stop(); },

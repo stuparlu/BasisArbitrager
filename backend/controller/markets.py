@@ -15,7 +15,7 @@ def delete_market(mid: int): return service.delete_market(mid)
 
 
 @router.get("/{mid}/history")
-def market_history(mid: int, minutes: int = 60, points: int = 600): return history.market_history(mid, minutes, points)
+def market_history(mid: int, minutes: int = 60, points: int | None = None): return history.market_history(mid, minutes, points)
 
 
 @router.get("/{mid}/book")

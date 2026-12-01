@@ -33,9 +33,9 @@ export function createAccounts() {
   async function load() {
     const all = showAll.value;
     [accounts, users, exchanges] = await Promise.all([api.accounts.list(all || session.activeId == null ? null : session.activeId), api.users.list(), api.exchanges.list()]);
-    scope.textContent = all ? '(all users)' : session.user ? `(user ${session.user.name})` : '';
+    scope.textContent = all ? '(all users)' : session.user ? `(user ${session.user.username})` : '';
     drawTable();
-    user.setOptions(users.map(u => ({value: u.id, label: u.name})), {keep: false}); if (session.activeId != null) user.value = session.activeId;
+    user.setOptions(users.map(u => ({value: u.id, label: u.username})), {keep: false}); if (session.activeId != null) user.value = session.activeId;
     exchange.setOptions(exchanges.map(e => ({value: e.id, label: e.name})));
     drawCredForm();
   }

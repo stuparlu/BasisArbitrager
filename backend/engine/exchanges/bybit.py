@@ -2,6 +2,7 @@ import hashlib, hmac, time
 
 import requests
 
+from ...repository import settings
 from .base import Exchange
 from .http import get_json
 
@@ -36,7 +37,7 @@ class Bybit(Exchange):
         ts, recv, qs = str(int(time.time() * 1000)), "5000", "accountType=UNIFIED"
         sign = hmac.new(secret.encode(), (ts + key + recv + qs).encode(), hashlib.sha256).hexdigest()
         try:
-            r = requests.get(f"{base}/v5/account/wallet-balance?{qs}", timeout=15,
+            r = requests.get(f"{base}/v5/account/wallet-balance?{qs}", timeout=settings.value("http.timeout_s"),
                              headers={"X-BAPI-API-KEY": key, "X-BAPI-TIMESTAMP": ts, "X-BAPI-RECV-WINDOW": recv, "X-BAPI-SIGN": sign}).json()
             if r.get("retCode") != 0: return False, f"Bybit error {r.get('retCode')}: {r.get('retMsg')}"[:200]
             return True, f"connected ({'demo' if is_demo else 'live'}), equity {float(r['result']['list'][0]['totalEquity']):,.2f}"

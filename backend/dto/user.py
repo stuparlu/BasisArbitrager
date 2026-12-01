@@ -1,5 +1,5 @@
 from pydantic import BaseModel
 
 
-class NameBody(BaseModel):
-    name: str
+class UsernameBody(BaseModel):
+    username: str

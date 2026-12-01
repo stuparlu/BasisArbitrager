@@ -26,6 +26,7 @@ RUN rm -rf app/backend/docker app/backend/logs \
 FROM debian:${DEBIAN_TAG} AS runtime
 ARG APP_UID=1000
 ARG APP_GID=1000
+ARG VERSION=dev
 RUN apt-get update \
  && apt-get install -y --no-install-recommends python3 \
  && rm -rf /var/lib/apt/lists/* \
@@ -41,7 +42,8 @@ ENV PATH=/opt/venv/bin:$PATH \
     TRADE_HYDRA_DB=/var/lib/trade-hydra/arb.db \
     DB_SOCKET_DIR=/run/hydra-db \
     DB_NAME=trade_hydra \
-    DB_USER=hydra
+    DB_USER=hydra \
+    TRADE_HYDRA_VERSION=${VERSION}
 WORKDIR /app
 USER hydra
 HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 \

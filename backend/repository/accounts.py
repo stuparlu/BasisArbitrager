@@ -2,7 +2,7 @@ from ..db import IntegrityError, tx
 from ..entity import Account
 from ._util import need, now
 
-_SQL = """SELECT a.id, a.user_id, a.exchange_id, a.label, a.is_demo, a.enabled, u.name AS user, e.name AS exchange
+_SQL = """SELECT a.id, a.user_id, a.exchange_id, a.label, a.is_demo, a.enabled, u.username AS user, e.name AS exchange
           FROM accounts a JOIN users u ON u.id=a.user_id JOIN exchanges e ON e.id=a.exchange_id"""
 
 

@@ -3,7 +3,6 @@ from dataclasses import dataclass, field
 from .base import Entity
 
 MARKET_TYPES = ("spot", "perp", "dex")
-DEFAULT_FEE = {"dex": 0.0, "spot": 10.0, "perp": 5.5}     # taker fee in bps, used when none is given
 
 
 @dataclass

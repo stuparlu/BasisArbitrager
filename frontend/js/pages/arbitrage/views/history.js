@@ -7,6 +7,7 @@ import { toast } from '../../../components/toast.js';
 import { h, render } from '../../../core/dom.js';
 import { fmt } from '../../../core/format.js';
 import { lifecycle } from '../../../core/lifecycle.js';
+import { ms } from '../../../core/settings.js';
 import { session } from '../../../core/session.js';
 
 const RANGES = [[15, '15 min'], [60, '1 hour'], [360, '6 hours'], [1440, '24 hours'], [4320, '3 days'], [10080, '7 days']].map(([value, label]) => ({value, label}));
@@ -24,7 +25,7 @@ export function createHistory() {
   const priceLegend = h('div'), gapLegend = h('div');
   const price = LineChart(), gapChart = LineChart();
   const el = h('section', {}, h('h1', {text: 'History'}),
-    h('div', {class: 'toolbar'}, watch.el, range.el, auto.el, Button({label: 'Reload', variant: 'secondary', onClick: () => draw().catch(fail)}), live, info),
+    h('div', {class: 'toolbar toolbar--end'}, watch.el, range.el, auto.el, Button({label: 'Reload', variant: 'secondary', onClick: () => draw().catch(fail)}), live, info),
     Card({title: 'Price (mid)'}, priceLegend, price.el),
     Card({title: 'Net gap after fees (bps)'}, gapLegend, gapChart.el,
       h('p', {class: 'mut', text: "One line per buy/sell route; dashed line = this watch's min gap, grey line = 0. Fees are the current fees on each market. Only collector cycles that ran are shown, so gaps in the line mean the collector was off."})));
@@ -54,7 +55,7 @@ export function createHistory() {
       : 'No history in this range. Start the collector on the Dashboard page; one point is saved per cycle.';
   }
 
-  async function poll() {                                             // cheap state check every 3 s; redraw only when a new collector cycle has landed
+  async function poll() {                                             // cheap state check every ui.poll_s; redraw only when a new collector cycle has landed
     if (document.hidden) return;
     try {
       const s = await api.state();
@@ -65,7 +66,7 @@ export function createHistory() {
 
   return {
     id: 'history', label: 'History', el,
-    show() { life.stop(); load().catch(fail); life.every(3000, poll); life.on(window, 'resize', () => draw().catch(() => {})); },
+    show() { life.stop(); load().catch(fail); life.every(() => ms('ui.poll_s'), poll); life.on(window, 'resize', () => draw().catch(() => {})); },
     hide() { life.stop(); },
   };
 }

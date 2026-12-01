@@ -1,5 +1,6 @@
 from .account import Account
 from .exchange import Exchange
-from .pair import DEFAULT_FEE, MARKET_TYPES, Pair, PairMarket
+from .pair import MARKET_TYPES, Pair, PairMarket
+from .setting import BY_KEY, SETTINGS, Setting
 from .user import User
 from .watch import Watch

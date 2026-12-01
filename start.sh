@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# trade-hydra server control. Usage: ./start.sh {start|stop|restart|status} [port]
+# trade-hydra server control. Usage: ./start.sh {start|stop|restart|status} [port]   (port: argument, else env TRADE_HYDRA_PORT, else 8765)
 # Serves API + frontend on http://127.0.0.1:<port> (default 8765). PID and log live in backend/logs/.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 VENV="${TRADE_HYDRA_VENV:-/home/luka/.venvs/trade-hydra}"
-CMD="${1:-}"; PORT="${2:-8765}"
+CMD="${1:-}"; PORT="${2:-${TRADE_HYDRA_PORT:-8765}}"
 RUN=backend/logs; PID="$RUN/server.pid"; LOG="$RUN/server.log"
 mkdir -p "$RUN"
 

@@ -42,11 +42,13 @@ services:
       - "127.0.0.1:${PORT}:8080"
 
 volumes:
-  db:                            # bind-mounted to docker/database (arb.db for sqlite, pgdata/ for postgres)
+  db:                            # bind-mounted to docker/database/data (arb.db for sqlite, pgdata/ for postgres)
     driver: local
-    driver_opts: {type: none, o: bind, device: "${DOCKER_DIR}/database"}
-  db_backups:                    # bind-mounted to docker/db_backups (sqlite file copies made before a migration)
+    driver_opts: {type: none, o: bind, device: "${DOCKER_DIR}/database/data"}
+  db_backups:                    # bind-mounted to docker/database/backups (sqlite file copies made before a migration)
     driver: local
-    driver_opts: {type: none, o: bind, device: "${DOCKER_DIR}/db_backups"}
+    driver_opts: {type: none, o: bind, device: "${DOCKER_DIR}/database/backups"}
   websock:                       # nginx -> backend unix socket
-  dbsock:                        # backend -> postgres unix socket
+  dbsock:                        # backend -> postgres unix socket, bind-mounted to docker/database/socket (host tools can connect too)
+    driver: local
+    driver_opts: {type: none, o: bind, device: "${DOCKER_DIR}/database/socket"}

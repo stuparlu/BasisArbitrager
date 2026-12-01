@@ -1,14 +1,16 @@
 """Chart data read from the stored quote_history."""
 from dataclasses import asdict
 
-from ..repository import pairs, quotes, watchlist
+from ..repository import pairs, quotes, settings, watchlist
 from .dashboard import route_net
 
 
-def _window(minutes, points): return max(1, min(int(minutes), 10080)), max(20, min(int(points), 2000))
+def _window(minutes, points):
+    points = settings.value("history.default_points") if points is None else points
+    return max(1, min(int(minutes), settings.value("history.max_minutes"))), max(20, min(int(points), settings.value("history.max_points")))
 
 
-def market_history(mid, minutes=60, points=600):
+def market_history(mid, minutes=60, points=None):
     """Stored bid/ask/mid of ONE market over time (only watched markets have rows), downsampled to <= points."""
     minutes, points = _window(minutes, points)
     rows = quotes.market_history_rows(mid, minutes); total = len(rows)
@@ -18,7 +20,7 @@ def market_history(mid, minutes=60, points=600):
     return dict(ts=[r["ts"] for r in rows], bid=[r["bid"] for r in rows], ask=[r["ask"] for r in rows], mid=mids, raw_points=total)
 
 
-def history(watch_id, minutes=60, points=600):
+def history(watch_id, minutes=60, points=None):
     """Mid price per market and net gap per buy/sell route over time for one watchlist row, downsampled to <= `points`
     (each bucket keeps the moment with the best net gap, so spikes survive). Fees are the CURRENT ones."""
     minutes, points = _window(minutes, points)

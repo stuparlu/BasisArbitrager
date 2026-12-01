@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from ..dto import NameBody
+from ..dto import UsernameBody
 from ..service import users as service
 
 router = APIRouter(prefix="/api/users")
@@ -11,11 +11,11 @@ def users(): return service.list_users()
 
 
 @router.post("")
-def add_user(b: NameBody): return service.add_user(b.name)
+def add_user(b: UsernameBody): return service.add_user(b.username)
 
 
 @router.patch("/{uid}")
-def rename_user(uid: int, b: NameBody): return service.rename_user(uid, b.name)
+def rename_user(uid: int, b: UsernameBody): return service.rename_user(uid, b.username)
 
 
 @router.delete("/{uid}")

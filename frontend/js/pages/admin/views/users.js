@@ -12,7 +12,7 @@ import { chooseUser, refreshUsers, session, setUser } from '../../../core/sessio
 
 /** Users of the app (who owns watchlists and accounts). */
 export function createUsers() {
-  const tableHost = h('div'), name = new TextField({label: 'Name', placeholder: 'name'});
+  const tableHost = h('div'), name = new TextField({label: 'Username', placeholder: 'username'});
   const el = h('section', {}, h('h1', {text: 'Users'}), Card({title: 'Users'}, tableHost),
     Card({title: 'Add user'}, Form({onSubmit: add}, name.el, Button({label: 'Add user', submit: true}))));
 
@@ -21,7 +21,7 @@ export function createUsers() {
   function draw() {
     render(tableHost, DataTable({rows: session.users, empty: 'no users', columns: [
       {label: 'ID', key: 'id'},
-      {label: 'Name', align: 'left', render: u => [u.name, u.id === session.activeId ? [' ', Badge('active', 'ok')] : null]},
+      {label: 'Username', align: 'left', render: u => [u.username, u.id === session.activeId ? [' ', Badge('active', 'ok')] : null]},
       {label: 'Accounts', key: 'accounts_count'}, {label: 'Watching', key: 'watchlist_count'},
       {label: 'Created', render: u => new Date(u.created_at).toLocaleDateString()},
       actionsColumn(u => [
@@ -32,12 +32,12 @@ export function createUsers() {
   }
 
   async function rename(u) {
-    const n = await askInput('New name:', u.name, 'Rename user');
+    const n = await askInput('New username:', u.username, 'Rename user');
     if (n != null && await act(() => api.users.rename(u.id, n), 'Renamed')) { await load(); if (u.id === session.activeId) setUser(u.id); }
   }
   async function remove(u) {
-    if (!await askConfirm(`Delete user "${u.name}"?\n\nThis also deletes ${u.accounts_count} account(s) with their credentials and ${u.watchlist_count} watchlist row(s). This cannot be undone.`, 'Delete user')) return;
-    if (await act(() => api.users.remove(u.id), `${u.name} deleted`)) { if (u.id === session.activeId) await chooseUser(true); load(); }
+    if (!await askConfirm(`Delete user "${u.username}"?\n\nThis also deletes ${u.accounts_count} account(s) with their credentials and ${u.watchlist_count} watchlist row(s). This cannot be undone.`, 'Delete user')) return;
+    if (await act(() => api.users.remove(u.id), `${u.username} deleted`)) { if (u.id === session.activeId) await chooseUser(true); load(); }
   }
   async function add() { if (await act(() => api.users.add(name.value), 'User added')) { name.clear(); load(); } }
 

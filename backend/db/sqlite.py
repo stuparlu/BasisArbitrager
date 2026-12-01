@@ -44,6 +44,13 @@ class SqliteDatabase(Database):
         finally:
             c.close()
 
+    def vacuum(self):
+        c = sqlite3.connect(self.path, timeout=60, isolation_level=None)
+        try: c.execute("VACUUM")
+        finally: c.close()
+
+    def size(self): return self.path.stat().st_size if self.path.exists() else 0
+
     def backup(self):
         if self.path.exists() and self.path.stat().st_size:
             self.backups.mkdir(parents=True, exist_ok=True)

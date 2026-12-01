@@ -34,7 +34,7 @@ export function createWatchlist() {
 
   async function load() {
     [watches, pairs, exchanges] = await Promise.all([api.watchlist.list(session.activeId), api.pairs.list(), api.exchanges.list()]);
-    scope.textContent = session.user ? `(${session.user.name})` : '';
+    scope.textContent = session.user ? `(${session.user.username})` : '';
     editing.clear(); drawTable();
     const watched = new Set(watches.map(w => w.pair_id)), avail = pairs.filter(p => !watched.has(p.id));
     pair.setOptions(avail.map(p => ({value: p.id, label: p.name})));

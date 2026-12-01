@@ -37,10 +37,9 @@ docker/config/nginx/certs/*
 !docker/config/nginx/certs/.gitkeep
 
 # bind-mounted database and backups (contents never committed)
-docker/database/*
-docker/db_backups/*
-!docker/database/.gitkeep
-!docker/db_backups/.gitkeep
+docker/database/*/*
+!docker/database/*/.gitkeep
 
 # --- init/: one-off data loader with credentials (never committed)
 init/
+socat.sh

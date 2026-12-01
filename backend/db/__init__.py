@@ -19,5 +19,9 @@ def _load() -> Database:
 database = _load()
 tx = database.tx
 init = database.init
+vacuum = database.vacuum
+size = database.size
+engine = database.name
+applied = database.applied
 IntegrityError = database.integrity_error
 DatabaseError = database.database_error

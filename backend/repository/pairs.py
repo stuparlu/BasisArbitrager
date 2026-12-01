@@ -1,5 +1,3 @@
-import json
-
 from ..db import IntegrityError, tx
 from ..entity import Pair, PairMarket
 from ._util import need, now, readable
@@ -12,7 +10,7 @@ def _markets(c, pair_id):
 
 
 def _pair(c, p):
-    return Pair.from_row(p, name=f"{p['base_symbol']}/{p['quote_symbol']}", supported_exchanges=json.loads(p["supported_exchanges"]), markets=_markets(c, p["id"]),
+    return Pair.from_row(p, name=f"{p['base_symbol']}/{p['quote_symbol']}", supported_exchanges=[r[0] for r in c.execute("SELECT exchange_id FROM exchange_pair_mapping WHERE pair_id=? ORDER BY exchange_id", (p["id"],))], markets=_markets(c, p["id"]),
                          watchers=c.execute("SELECT COUNT(*) FROM watchlist WHERE pair_id=?", (p["id"],)).fetchone()[0])
 
 

@@ -2,6 +2,10 @@
 main { flex:1; min-width:0; padding:20px 24px 60px; }
 .row { display:flex; gap:12px; flex-wrap:wrap; align-items:end; margin-bottom:8px; }
 .toolbar { display:flex; gap:10px; align-items:center; margin-bottom:12px; flex-wrap:wrap; }
+.toolbar--end { align-items:flex-end; }                      /* labelled fields (caption above) next to a button or check box: line up on the bottom edge */
+.toolbar--end .field--inline { padding-bottom:0; height:29px; }      /* same 29px row as selects, inputs and buttons, so centres line up */
+.toolbar--end > span.mut { height:29px; display:flex; align-items:center; }
+.toolbar > span:empty { display:none; }
 .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(480px,1fr)); gap:12px; }
 .live-grid { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(380px,1fr); gap:12px; align-items:start; }
 .live-grid .stats { gap:16px 22px; } .live-grid .stats b { font-size:15px; }

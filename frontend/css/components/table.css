@@ -6,3 +6,19 @@
 .table td.act { white-space:nowrap; }
 .table tr.alert-row td { background:#12331c; }
 .table tr.stale { opacity:.5; }
+
+.table-wrap { overflow-x:auto; max-width:100%; }
+.card > .table-wrap + .toolbar { margin-top:14px; margin-bottom:0; }
+.settings-value { display:flex; align-items:center; gap:8px; white-space:nowrap; }
+.settings-value .field { margin:0; }
+.settings-value .field--inline { padding-bottom:0; }
+/* Settings: every group table uses the same column widths so Value / Default / Allowed line up from card to card. */
+.settings-table { table-layout:fixed; min-width:820px; }
+.settings-table th:nth-child(2), .settings-table td:nth-child(2) { width:260px; }
+.settings-table th:nth-child(3), .settings-table td:nth-child(3) { width:130px; }
+.settings-table th:nth-child(4), .settings-table td:nth-child(4) { width:130px; }
+.settings-table th:nth-child(5), .settings-table td:nth-child(5) { width:90px; }
+.settings-table td:nth-child(3) { overflow:hidden; }
+.settings-table .ellipsis { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.settings-value--text .field { flex:1; min-width:0; }
+.settings-value--text input { width:100%; min-width:0; }

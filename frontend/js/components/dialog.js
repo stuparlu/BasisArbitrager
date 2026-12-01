@@ -36,7 +36,7 @@ export const askInput = (label, value = '', title = 'Edit') => dialog({title, me
  *  Escape, a click on the backdrop and Enter work like in the other dialogs. */
 export function pickUser(users, {cancelable = false, current = null} = {}) {
   return new Promise(resolve => {
-    const field = new SelectField({label: 'User', options: users.map(u => ({value: u.id, label: `${u.name} (id ${u.id})`}))});
+    const field = new SelectField({label: 'User', options: users.map(u => ({value: u.id, label: `${u.username} (id ${u.id})`}))});
     field.value = users.some(u => u.id === current) ? current : users[0].id;          // default: current user, else the first user
     const done = v => { box.remove(); resolve(v); };
     const go = () => done(field.number);

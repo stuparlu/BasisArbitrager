@@ -1,5 +1,4 @@
 """Quotes, price history and the read queries that feed the collector, dashboard and charts. Returns plain dicts (read models, not table rows)."""
-import json
 
 from ..db import IntegrityError, tx
 from ._util import need, now
@@ -8,11 +7,10 @@ _MARKET_COLS = """m.id, m.pair_id, m.exchange_id, e.name AS exchange, e.api_base
 
 
 def watched_markets():
-    """Every enabled market (on an enabled exchange) of an enabled watchlist row, listed on that row's exchange_ids. One entry per market."""
+    """Every enabled market (on an enabled exchange) of an enabled watchlist row, listed in its watchlist_exchanges rows. One entry per market."""
     with tx() as c:
-        wanted = set()
-        for w in c.execute("SELECT pair_id, exchange_ids FROM watchlist WHERE enabled=1"):
-            wanted.update((w["pair_id"], i) for i in json.loads(w["exchange_ids"]))
+        wanted = {(r["pair_id"], r["exchange_id"]) for r in c.execute(
+            "SELECT DISTINCT we.pair_id, we.exchange_id FROM watchlist_exchanges we JOIN watchlist w ON w.id=we.watchlist_id WHERE w.enabled=1")}
         rows = c.execute(f"""SELECT {_MARKET_COLS} FROM pair_markets m JOIN pairs p ON p.id=m.pair_id JOIN exchanges e ON e.id=m.exchange_id
                              WHERE m.enabled=1 AND e.enabled=1 ORDER BY m.id""").fetchall()
     return [dict(r) for r in rows if (r["pair_id"], r["exchange_id"]) in wanted]
@@ -71,3 +69,11 @@ def history_rows(market_ids, minutes):
     with tx() as c:
         q = f"SELECT pair_market_id, ts, bid, ask, price FROM quote_history WHERE ts >= ? AND pair_market_id IN ({','.join('?' * len(market_ids))}) ORDER BY ts"
         return [dict(r) for r in c.execute(q, (now() - minutes * 60_000, *market_ids))]
+
+
+def history_rows_between(market_ids, from_ts, to_ts):
+    """quote_history rows of several markets between two unix-ms timestamps (inclusive), oldest first."""
+    if not market_ids: return []
+    with tx() as c:
+        q = f"SELECT pair_market_id, ts, bid, ask, price FROM quote_history WHERE ts >= ? AND ts <= ? AND pair_market_id IN ({','.join('?' * len(market_ids))}) ORDER BY ts"
+        return [dict(r) for r in c.execute(q, (from_ts, to_ts, *market_ids))]

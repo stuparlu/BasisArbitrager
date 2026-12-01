@@ -1,5 +1,6 @@
 from ..engine import exchanges as adapters
-from ..entity import DEFAULT_FEE, MARKET_TYPES
+from ..entity import MARKET_TYPES
+from ..repository import settings
 from ..repository import exchanges as exchange_repo, pairs as repo
 from . import validation as v
 
@@ -20,7 +21,7 @@ def _check_market(m, quote):
     except (ValueError, LookupError): raise
     except Exception as e: raise RuntimeError(f"could not validate {ex.name} {symbol}: {type(e).__name__}: {e}")
     fee = m.get("fee_taker_bps")
-    return dict(m, market_symbol=symbol, fee_taker_bps=DEFAULT_FEE[m["market_type"]] if fee is None else float(fee))
+    return dict(m, market_symbol=symbol, fee_taker_bps=settings.value(f"fee.default_{m['market_type']}_bps") if fee is None else float(fee))
 
 
 def add_pair(base, quote, markets=()):

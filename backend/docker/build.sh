@@ -15,6 +15,7 @@ docker buildx build \
   --build-arg "DEBIAN_TAG=$DEBIAN_TAG" \
   --build-arg "APP_UID=$APP_UID" \
   --build-arg "APP_GID=$APP_GID" \
+  --build-arg "VERSION=$VERSION" \
   --tag "$NAME:$VERSION" \
   --tag "$NAME:latest" \
   --output "type=docker,dest=$TAR" \

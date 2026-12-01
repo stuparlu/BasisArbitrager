@@ -16,18 +16,18 @@ def get(uid):
         return User.from_row(r) if r else None
 
 
-def add(name):
+def add(username):
     with tx() as c:
-        try: i = c.execute("INSERT INTO users(name, created_at) VALUES(?,?)", (name, now())).lastrowid
-        except IntegrityError: raise ValueError(f"user '{name}' already exists")
+        try: i = c.execute("INSERT INTO users(username, created_at) VALUES(?,?)", (username, now())).lastrowid
+        except IntegrityError: raise ValueError(f"user '{username}' already exists")
     return get(i)
 
 
-def rename(uid, name):
+def rename(uid, username):
     with tx() as c:
         need(c, "users", uid, "user")
-        try: c.execute("UPDATE users SET name=? WHERE id=?", (name, uid))
-        except IntegrityError: raise ValueError(f"user '{name}' already exists")
+        try: c.execute("UPDATE users SET username=? WHERE id=?", (username, uid))
+        except IntegrityError: raise ValueError(f"user '{username}' already exists")
 
 
 def delete(uid):
