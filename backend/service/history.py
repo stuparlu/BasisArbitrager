@@ -1,5 +1,6 @@
 """Chart data read from the stored quote_history."""
 from dataclasses import asdict
+import time
 
 from ..repository import pairs, quotes, settings, watchlist
 from .dashboard import route_net
@@ -20,16 +21,26 @@ def market_history(mid, minutes=60, points=None):
     return dict(ts=[r["ts"] for r in rows], bid=[r["bid"] for r in rows], ask=[r["ask"] for r in rows], mid=mids, raw_points=total)
 
 
-def history(watch_id, minutes=60, points=None):
+def history(watch_id, minutes=60, points=None, from_ts=None, to_ts=None):
     """Mid price per market and net gap per buy/sell route over time for one watchlist row, downsampled to <= `points`
-    (each bucket keeps the moment with the best net gap, so spikes survive). Fees are the CURRENT ones."""
+    (each bucket keeps the moment with the best net gap, so spikes survive). Fees are the CURRENT ones.
+    Window: the last `minutes` (capped by history.max_minutes), or an explicit from_ts..to_ts in unix ms (not capped, so the
+    whole retention can be shown; `to_ts` in the future is clamped to now). Also returns `bounds` (oldest/newest stored row)."""
+    if (from_ts is None) != (to_ts is None): raise ValueError("give both from_ts and to_ts, or minutes")
     minutes, points = _window(minutes, points)
     w = watchlist.get(watch_id)
     if not w: raise LookupError(f"watch {watch_id} not found")
     ms = [m for m in quotes.pair_markets(w.pair_id) if m["exchange_id"] in w.exchange_ids]
     for m in ms: m["label"] = f"{m['exchange']} {m['market_type']}"
+    ids = [m["id"] for m in ms]; now_ms = int(time.time() * 1000)
+    if from_ts is None: frm, to = now_ms - minutes * 60_000, now_ms; rows = quotes.history_rows(ids, minutes)
+    else:
+        frm, to = int(from_ts), min(int(to_ts), now_ms)
+        if to <= frm: raise ValueError("the window must end after it starts")
+        rows = quotes.history_rows_between(ids, frm, to)
+    first, last = quotes.history_bounds(ids)
     by_ts = {}
-    for r in quotes.history_rows([m["id"] for m in ms], minutes): by_ts.setdefault(r["ts"], {})[r["pair_market_id"]] = r
+    for r in rows: by_ts.setdefault(r["ts"], {})[r["pair_market_id"]] = r
     fee = {m["id"]: m["fee_taker_bps"] for m in ms}; name = {m["id"]: m["label"] for m in ms}
     pts = []
     for ts in sorted(by_ts):
@@ -50,4 +61,5 @@ def history(watch_id, minutes=60, points=None):
                  max_net=max(vals) if vals else None, min_net=min(vals) if vals else None,
                  pct_above=round(100 * sum(v >= w.min_gap_bps for v in vals) / len(vals), 1) if vals else None)
     return dict(watch=asdict(w), markets=[{"id": m["id"], "label": m["label"], "fee_taker_bps": m["fee_taker_bps"], "enabled": bool(m["enabled"])} for m in ms], ts=[p[0] for p in pts], prices=prices,
-                routes={n: [p[2].get(n) for p in pts] for n in names}, best=best, min_gap_bps=w.min_gap_bps, stats=stats)
+                routes={n: [p[2].get(n) for p in pts] for n in names}, best=best, min_gap_bps=w.min_gap_bps, stats=stats,
+                bounds=dict(first_ts=first, last_ts=last), window=dict(from_ts=frm, to_ts=to))

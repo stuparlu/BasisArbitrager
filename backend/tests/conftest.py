@@ -10,9 +10,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 if os.environ.get("DB_CONNECTION_TYPE", "sqlite") == "sqlite":
     _tmp = tempfile.mkdtemp(prefix="th-tests-")
-    os.environ["TRADE_HYDRA_DB"] = f"{_tmp}/test.db"
-    os.environ["TRADE_HYDRA_BACKUPS"] = f"{_tmp}/bak"
-os.environ.pop("TRADE_HYDRA_VERSION", None)
+    os.environ["BASISARBITRAGER_DB"] = f"{_tmp}/test.db"
+    os.environ["BASISARBITRAGER_BACKUPS"] = f"{_tmp}/bak"
+os.environ.pop("BASISARBITRAGER_VERSION", None)
 ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"] = "test-admin-password"        # seeds the administrator after every reset (no random password in the log)
 
 import pytest

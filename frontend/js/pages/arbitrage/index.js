@@ -1,3 +1,4 @@
+import { CollectorStatus } from '../../components/collector-status.js';
 import { Tabs } from '../../components/tabs.js';
 import { h } from '../../core/dom.js';
 import { createDashboard } from './views/dashboard.js';
@@ -19,7 +20,8 @@ export function createArbitragePage() {
     .map(v => [v.id, v]));
   const tabs = Tabs({tabs: [...views.values()].map(v => ({id: v.id, label: v.label, href: `#arbitrage/${v.id}`}))});
   views.forEach(v => { v.el.hidden = true; });
-  const el = h('div', {}, h('h1', {text: 'Arbitrage'}), tabs.el, [...views.values()].map(v => v.el));
+  const status = CollectorStatus();                                                         // collector on/off, visible on every tab
+  const el = h('div', {}, h('div', {class: 'page-head'}, h('h1', {text: 'Arbitrage'}), status.el), tabs.el, [...views.values()].map(v => v.el));
 
   return {
     el,
@@ -28,8 +30,8 @@ export function createArbitragePage() {
       const view = views.get(sub) ?? views.get(DEFAULT_VIEW);
       if (current && current !== view) { current.hide(); current.el.hidden = true; }
       current = view; view.el.hidden = false; tabs.setActive(view.id);
-      view.show();
+      status.start(); view.show();
     },
-    hide() { if (current) { current.hide(); current.el.hidden = true; current = null; } },
+    hide() { status.stop(); if (current) { current.hide(); current.el.hidden = true; current = null; } },
   };
 }

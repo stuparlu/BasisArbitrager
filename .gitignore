@@ -1,6 +1,3 @@
-# --- secrets
-docker/.env
-
 # --- database: contents are never committed (credentials are stored in plain text); the folders stay via .gitkeep
 data/database/*
 data/db_backups/*
@@ -31,15 +28,5 @@ node_modules/
 *.swp
 .DS_Store
 
-
-# TLS material mounted into nginx (keep the folder, never commit keys)
-docker/config/nginx/certs/*
-!docker/config/nginx/certs/.gitkeep
-
-# bind-mounted database and backups (contents never committed)
-docker/database/*/*
-!docker/database/*/.gitkeep
-
 # --- init/: one-off data loader with credentials (never committed)
 init/
-socat.sh

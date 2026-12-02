@@ -32,6 +32,6 @@ def get_dashboard(user_id: int, me=Depends(user)): return dashboard.dashboard(al
 
 
 @router.get("/history")
-def get_history(watch_id: int, minutes: int = 60, points: int | None = None, me=Depends(user)):
+def get_history(watch_id: int, minutes: int = 60, points: int | None = None, from_ts: int | None = None, to_ts: int | None = None, me=Depends(user)):
     allowed(access.watch, me, watch_id)
-    return history.history(watch_id, minutes, points)
+    return history.history(watch_id, minutes, points, from_ts, to_ts)

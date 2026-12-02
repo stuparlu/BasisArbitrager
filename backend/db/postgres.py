@@ -1,5 +1,5 @@
 """PostgreSQL engine over a UNIX SOCKET (no TCP), migrations in data/migrations/postgres/.
-Env: DB_SOCKET_DIR (default /run/hydra-db), DB_PORT (5432, only names the socket file), DB_NAME (trade_hydra), DB_USER (hydra, peer auth).
+Env: DB_SOCKET_DIR (default /run/basisarbitrager-db), DB_PORT (5432, only names the socket file), DB_NAME (basisarbitrager), DB_USER (basisarbitrager, peer auth).
 The repositories are written with sqlite-style '?' placeholders and sqlite-style rows; this module adapts both so the SQL stays shared."""
 import os, re, time
 from contextlib import contextmanager
@@ -65,8 +65,8 @@ class PostgresDatabase(Database):
 
     def __init__(self):
         super().__init__()
-        self.conninfo = dict(host=os.environ.get("DB_SOCKET_DIR", "/run/hydra-db"), port=int(os.environ.get("DB_PORT", "5432")),
-                             dbname=os.environ.get("DB_NAME", "trade_hydra"), user=os.environ.get("DB_USER", "hydra"), connect_timeout=10)
+        self.conninfo = dict(host=os.environ.get("DB_SOCKET_DIR", "/run/basisarbitrager-db"), port=int(os.environ.get("DB_PORT", "5432")),
+                             dbname=os.environ.get("DB_NAME", "basisarbitrager"), user=os.environ.get("DB_USER", "basisarbitrager"), connect_timeout=10)
         self._ids = None
 
     def _connect(self):

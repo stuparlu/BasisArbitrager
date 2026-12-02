@@ -8,4 +8,4 @@
 .sidebar__foot { margin-top:auto; font-size:12px; color:var(--mut); padding:8px; }
 .sidebar__foot b { color:var(--fg); font-size:14px; }
 .sidebar__switch { margin-top:8px; } .sidebar__switch .btn { margin-left:0; }
-@media (max-width: 760px) { .sidebar { width:100%; height:auto; position:static; } .sidebar__nav { display:flex; flex-wrap:wrap; } }
+@media (max-width: 900px) { .sidebar { width:100%; height:auto; position:static; border-right:0; border-bottom:1px solid var(--bd); } .sidebar__nav { display:flex; flex-wrap:wrap; } .sidebar__brand { padding-bottom:8px; } }

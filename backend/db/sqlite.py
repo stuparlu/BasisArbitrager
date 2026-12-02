@@ -1,5 +1,5 @@
 """SQLite engine: one file (default data/database/arb.db), migrations in data/migrations/sqlite/.
-Env: TRADE_HYDRA_DB = database file, TRADE_HYDRA_MIGRATIONS = migrations root, TRADE_HYDRA_BACKUPS = backup folder (default data/db_backups)."""
+Env: BASISARBITRAGER_DB = database file, BASISARBITRAGER_MIGRATIONS = migrations root, BASISARBITRAGER_BACKUPS = backup folder (default data/db_backups)."""
 import os, shutil, sqlite3, time
 from contextlib import contextmanager
 from pathlib import Path
@@ -16,8 +16,8 @@ class SqliteDatabase(Database):
 
     def __init__(self):
         super().__init__()
-        self.path = Path(os.environ.get("TRADE_HYDRA_DB") or ROOT / "data" / "database" / "arb.db")
-        self.backups = Path(os.environ.get("TRADE_HYDRA_BACKUPS") or ROOT / "data" / "db_backups")
+        self.path = Path(os.environ.get("BASISARBITRAGER_DB") or ROOT / "data" / "database" / "arb.db")
+        self.backups = Path(os.environ.get("BASISARBITRAGER_BACKUPS") or ROOT / "data" / "db_backups")
 
     @contextmanager
     def tx(self):

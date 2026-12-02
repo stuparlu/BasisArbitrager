@@ -8,7 +8,8 @@ export function DataTable({columns, rows, empty = '', rowClass = null, class: cl
     ? rows.map(r => h('tr', {class: rowClass?.(r), 'data-id': r.id}, columns.map(c =>
         h('td', {class: [c.align === 'left' && 'l', c.class, c.cellClass?.(r)]}, c.render ? c.render(r) : r[c.key]))))
     : [h('tr', {}, h('td', {class: 'mut l', colSpan: columns.length, text: empty}))];
-  return h('table', {class: ['table', cls]}, h('thead', {}, head), h('tbody', {}, body));
+  // the wrapper scrolls horizontally on narrow screens; callers must NOT add their own .table-wrap
+  return h('div', {class: 'table-wrap'}, h('table', {class: ['table', cls]}, h('thead', {}, head), h('tbody', {}, body)));
 }
 
 /** Column for row actions (buttons). */

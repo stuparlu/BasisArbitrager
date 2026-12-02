@@ -13,7 +13,10 @@ select.input:focus { background-image:url("data:image/svg+xml,%3Csvg xmlns='http
 select.input option { background:var(--card); color:var(--fg); }
 select.input:disabled, .input:disabled { opacity:.5; cursor:default; }
 .input--num { width:80px; } .input--mid { width:200px; } .input--sym { width:300px; } .input--wide { width:340px; } .input--full { width:100%; }
+.input--mid, .input--sym, .input--wide { max-width:100%; }
+.field { max-width:100%; }
 .field input[type=checkbox] { width:auto; }
 .form-row { display:flex; gap:8px; align-items:end; margin-bottom:6px; }
 .form-row--spaced { margin-top:10px; }
 .chips { display:flex; flex-wrap:wrap; gap:4px; }
+input[type=datetime-local].input { height:29px; padding-top:0; padding-bottom:0; }       /* same 29px row as selects and buttons */

@@ -44,7 +44,7 @@ def test_stats_counts_rows_and_reports_size(client, full):
 
 def test_info_endpoint(client, monkeypatch):
     assert client.get("/api/info") == (200, {"version": "dev", "engine": db.engine})
-    monkeypatch.setenv("TRADE_HYDRA_VERSION", "1.2.3")
+    monkeypatch.setenv("BASISARBITRAGER_VERSION", "1.2.3")
     assert client.get("/api/info")[1]["version"] == "1.2.3"
 
 
@@ -87,10 +87,10 @@ def test_reset_is_repeatable_and_recreates_admin():
 # ---- backup
 def test_backup_is_a_complete_gzip_jsonl_stream(client, full):
     o = client.raw("GET", "/api/database/backup")
-    assert o["status"] == 200 and o["headers"]["content-type"] == "application/gzip" and o["headers"]["content-disposition"].startswith('attachment; filename="trade-hydra-')
+    assert o["status"] == 200 and o["headers"]["content-type"] == "application/gzip" and o["headers"]["content-disposition"].startswith('attachment; filename="basisarbitrager-')
     lines = [json.loads(x) for x in gzip.decompress(o["body"]).decode().splitlines()]
     head, end = lines[0], lines[-1]
-    assert (head["app"], head["format"], head["engine"], len(head["migrations"])) == ("trade-hydra", 1, db.engine, 5)
+    assert (head["app"], head["format"], head["engine"], len(head["migrations"])) == ("basisarbitrager", 1, db.engine, 5)
     tables = [x["t"] for x in lines[1:-1]]; assert tables == sorted(tables, key=dbrepo.TABLES.index)           # parents first
     assert end["end"] is True and end["rows"]["quote_history"] == 60 and "exchange_pair_mapping" not in end["rows"] and "schema_migrations" not in end["rows"]
     assert sum(len(x["r"]) for x in lines[1:-1] if x["t"] == "quote_history") == 60
@@ -151,7 +151,7 @@ def test_load_refuses_bad_files(good):
     refused(rebuild(ls[:-2]), "incomplete", before)                                                    # no end marker
     refused(rebuild(ls + [b'{"x":1}']), "after the end marker", before)
     head = json.loads(ls[0])
-    refused(rebuild([json.dumps(dict(head, app="other")).encode()] + ls[1:]), "not a trade-hydra backup", before)
+    refused(rebuild([json.dumps(dict(head, app="other")).encode()] + ls[1:]), "not a basisarbitrager backup", before)
     refused(rebuild([json.dumps(dict(head, format=99)).encode()] + ls[1:]), "supported format", before)
     refused(rebuild([json.dumps(dict(head, migrations=["0001_initial"])).encode()] + ls[1:]), "schema", before)
     refused(rebuild([ls[0], b"not json"] + ls[2:]), "not valid JSON", before)
@@ -174,3 +174,9 @@ def test_load_refuses_tampered_tables(good):
 def test_load_http_errors_are_bad_requests(client, good):
     o = client.raw("POST", "/api/database/load", b"junk"); assert o["status"] == 400 and "not a valid .gz" in json.loads(o["body"])["detail"]
     o = client.raw("POST", "/api/database/load", b""); assert o["status"] == 400
+
+
+def test_load_accepts_a_backup_made_before_the_rename(client, full):
+    ls = lines_of(b"".join(service.backup_stream()))
+    old = rebuild([json.dumps(dict(json.loads(ls[0]), app="trade-hydra")).encode()] + ls[1:])          # format marker of the old project name
+    assert service.load(io.BytesIO(old))["loaded"]["quote_history"] == 60

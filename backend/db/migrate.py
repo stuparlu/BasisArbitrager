@@ -4,7 +4,7 @@ transaction, and recorded in the schema_migrations table (version, checksum, app
 CLI (project root): python -m backend.db.migrate [status|up]   (engine from DB_CONNECTION_TYPE)"""
 import hashlib, logging, re, sys
 
-log = logging.getLogger("trade-hydra.migrate")
+log = logging.getLogger("basisarbitrager.migrate")
 _NAME = re.compile(r"^\d{4}_[A-Za-z0-9_]+$")
 
 

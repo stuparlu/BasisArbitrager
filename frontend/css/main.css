@@ -1,4 +1,4 @@
-/* trade-hydra UI. One stylesheet per concern; components own their own file. */
+/* BasisArbitrager UI. One stylesheet per concern; components own their own file. */
 @import "base.css";
 @import "layout.css";
 @import "components/sidebar.css";

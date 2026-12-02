@@ -77,3 +77,11 @@ def history_rows_between(market_ids, from_ts, to_ts):
     with tx() as c:
         q = f"SELECT pair_market_id, ts, bid, ask, price FROM quote_history WHERE ts >= ? AND ts <= ? AND pair_market_id IN ({','.join('?' * len(market_ids))}) ORDER BY ts"
         return [dict(r) for r in c.execute(q, (from_ts, to_ts, *market_ids))]
+
+
+def history_bounds(market_ids):
+    """(oldest ts, newest ts) stored for these markets, (None, None) when there is no history."""
+    if not market_ids: return None, None
+    with tx() as c:
+        r = c.execute(f"SELECT MIN(ts) AS a, MAX(ts) AS b FROM quote_history WHERE pair_market_id IN ({','.join('?' * len(market_ids))})", tuple(market_ids)).fetchone()
+        return r["a"], r["b"]

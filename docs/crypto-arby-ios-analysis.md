@@ -122,9 +122,9 @@ CrossArbitrageOpportunity                       orderIDs: [String]
 7. `Cryptocurrencies.findPair` force-unwraps; an unknown symbol crashes the app. `DatabaseManager` fetches call `fatalError` on failure.
 8. No fee, slippage or transfer-time model in either detector, and the cross executor sends both orders without checking that one succeeded before the other (leg risk).
 
-## 7. How it relates to trade-hydra (this folder)
+## 7. How it relates to BasisArbitrager (this folder)
 
-| | Crypto Arby (iOS) | trade-hydra (Python) |
+| | Crypto Arby (iOS) | BasisArbitrager (Python) |
 |---|---|---|
 | Venues | Binance, Bybit, Bitfinex, Hive DEX/pools | Jupiter (Solana) vs Bybit spot/perp |
 | Detection | Top-of-book bid/ask vs a % threshold | Book-walked executable price at several USD sizes, **minus fees** |
@@ -133,4 +133,4 @@ CrossArbitrageOpportunity                       orderIDs: [String]
 | Trading | Auto-trade built in (testnet for Binance/Bybit) | Read-only, no order placement |
 | Pair model | Fixed list of 18 | `pairs` table: add any Jupiter mint ↔ Bybit symbols |
 
-Ideas from the app that trade-hydra could reuse: the rising-edge alert (notify once per episode), per-watcher auto-trade switch that disables itself after a failure, and the triangular-chain evaluator.
+Ideas from the app that BasisArbitrager could reuse: the rising-edge alert (notify once per episode), per-watcher auto-trade switch that disables itself after a failure, and the triangular-chain evaluator.

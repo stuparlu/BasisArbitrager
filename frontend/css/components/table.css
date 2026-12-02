@@ -22,3 +22,8 @@
 .settings-table .ellipsis { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .settings-value--text .field { flex:1; min-width:0; }
 .settings-value--text input { width:100%; min-width:0; }
+/* a check box (or any inline field) inside a table cell: no bottom-alignment padding, sits on the text's centre line and follows the cell's text-align (so it lines up under its header) */
+.table td .field { display:flex; justify-content:flex-end; margin:0; }                  /* block-level: the cell centres it vertically exactly; right-aligned like the header */
+.table td.l .field, .table td:first-child .field { justify-content:flex-start; }
+.table td .field--inline { padding-bottom:0; }
+.table td input[type=checkbox] { margin:0; }

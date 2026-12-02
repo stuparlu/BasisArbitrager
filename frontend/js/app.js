@@ -32,7 +32,7 @@ export async function startApp(root = document.body) {
   const pages = {arbitrage: createArbitragePage(), reports: createReportsPage(), admin: createAdminPage({isAdmin: session.isAdmin})};
   const userName = h('b', {text: `${me.username}${me.is_admin ? ' (admin)' : ''}`});
   const logout = Button({label: 'Log out', variant: 'secondary', size: 'sm', onClick: async () => { await api.auth.logout().catch(() => {}); location.hash = ''; location.reload(); }});
-  const sidebar = Sidebar({brand: 'trade-hydra', subtitle: version ? (/^\d/.test(version) ? `v${version}` : version) : '', items: nav(session.isAdmin), footer: ['Logged in as', h('br'), userName, h('div', {class: 'sidebar__switch'}, logout)]});
+  const sidebar = Sidebar({brand: 'BasisArbitrager', subtitle: version ? (/^\d/.test(version) ? `v${version}` : version) : '', items: nav(session.isAdmin), footer: ['Logged in as', h('br'), userName, h('div', {class: 'sidebar__switch'}, logout)]});
   const main = h('main', {}, Object.values(pages).map(p => p.el));
   root.append(sidebar.el, main);
 

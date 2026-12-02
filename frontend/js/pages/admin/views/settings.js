@@ -33,7 +33,7 @@ export function createSettings() {
       {label: 'Default', align: 'left', render: s => TEXT.has(s.type) ? h('span', {class: 'ellipsis', title: fmt(s.default), text: fmt(s.default)}) : fmt(s.default)},
       {label: 'Allowed', align: 'left', render: s => range(s)},
       {label: '', align: 'left', render: s => Button({label: 'Reset', variant: 'secondary', size: 'sm', disabled: s.is_default, onClick: () => reset(s)})}]});
-    return Card({title: name}, h('div', {class: 'table-wrap'}, table), h('div', {class: 'toolbar'}, Button({label: `Save ${name.toLowerCase()}`, onClick: () => save(rows)})));
+    return Card({title: name}, table, h('div', {class: 'toolbar'}, Button({label: `Save ${name.toLowerCase()}`, onClick: () => save(rows)})));
   }
 
   async function save(rows) {

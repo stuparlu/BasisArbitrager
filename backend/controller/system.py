@@ -10,8 +10,8 @@ router = APIRouter(prefix="/api", dependencies=[Depends(user)])
 
 @router.get("/info")
 def info():
-    """What is running: image version (env TRADE_HYDRA_VERSION, set at docker build time from build.env; 'dev' outside docker) and database engine."""
-    return {"version": os.environ.get("TRADE_HYDRA_VERSION", "dev"), "engine": engine}
+    """What is running: image version (env BASISARBITRAGER_VERSION, set at docker build time from build.env; 'dev' outside docker) and database engine."""
+    return {"version": os.environ.get("BASISARBITRAGER_VERSION", "dev"), "engine": engine}
 
 
 public = APIRouter(prefix="/api")

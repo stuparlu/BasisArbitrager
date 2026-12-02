@@ -14,7 +14,7 @@ class Database(ABC):
     database_error: type[Exception]           # any other driver error
 
     def __init__(self):
-        self.migrations = Path(os.environ.get("TRADE_HYDRA_MIGRATIONS") or ROOT / "data" / "migrations") / self.name
+        self.migrations = Path(os.environ.get("BASISARBITRAGER_MIGRATIONS") or ROOT / "data" / "migrations") / self.name
 
     @abstractmethod
     def tx(self) -> AbstractContextManager:

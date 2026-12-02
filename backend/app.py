@@ -1,4 +1,4 @@
-"""FastAPI backend for trade-hydra. Start with ./start.sh (project root); UI at /, JSON API at /api/*, docs at /docs.
+"""FastAPI backend for BasisArbitrager. Start with ./start.sh (project root); UI at /, JSON API at /api/*, docs at /docs.
 Layers: controller (HTTP) -> service (rules) -> repository (SQL, via db) ; engine = collector + exchange adapters. Read-only toward exchanges."""
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -23,7 +23,7 @@ async def lifespan(app):
     collector.stop()
 
 
-app = FastAPI(title="trade-hydra", lifespan=lifespan)
+app = FastAPI(title="BasisArbitrager", lifespan=lifespan)
 
 # domain errors raised by services/repositories -> HTTP status
 @app.exception_handler(LookupError)

@@ -30,7 +30,8 @@ export const api = {
   },
   refresh: () => send('POST', 'refresh'),
   dashboard: userId => request(`dashboard?user_id=${userId}`),
-  history: (watchId, minutes) => request(`history?watch_id=${watchId}&minutes=${minutes}`),
+  /** `range` = minutes (last N minutes) or {from, to} in unix ms (any window, up to all stored data). */
+  history: (watchId, range) => request(`history?watch_id=${watchId}&` + (typeof range === 'object' ? `from_ts=${Math.round(range.from)}&to_ts=${Math.round(range.to)}` : `minutes=${range}`)),
 
   info: () => request('info'),
   database: {

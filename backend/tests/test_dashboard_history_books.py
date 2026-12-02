@@ -172,3 +172,53 @@ def test_book_errors(client, fakes, book_world, monkeypatch):
     s, r = client.get(f"/api/markets/{m}/book"); assert s == 502 and "ConnectionError: down" in r["detail"]
     monkeypatch.delitem(exchanges.ADAPTERS, "bybit")
     assert client.get(f"/api/markets/{m}/book")[0] == 400
+
+
+# ---- explicit window (from_ts..to_ts), bounds, snapshot counter
+def _planted(n=600, step=60_000):
+    """n rows, one per `step` ms, the newest at now; a spike of +80 bps net at row n//2."""
+    w = H.world((10.0, 10.0)); wl = H.watch(w["pair"], [w["ex_a"], w["ex_b"]]); now = H.now_ms(); rows = []
+    for i in range(n):
+        ts = now - (n - 1 - i) * step; bid_b = 101.0 if i == n // 2 else 100.05
+        rows += [(w["m_a"], ts, 99.9, 100.0), (w["m_b"], ts, bid_b, bid_b + 0.1)]
+    H.history_many(rows); return wl, now
+
+
+def test_history_window_counts_rows_inside_and_reports_bounds(client):
+    wl, now = _planted(600)
+    full = client.get(f"/api/history?watch_id={wl.id}&from_ts={now - 700 * 60_000}&to_ts={now + 99999}")[1]
+    assert full["stats"]["raw_points"] == 600 and full["bounds"] == dict(first_ts=now - 599 * 60_000, last_ts=now)
+    assert full["window"]["to_ts"] <= H.now_ms() + 5 and full["window"]["from_ts"] == now - 700 * 60_000       # a future to_ts is clamped to now
+    part = client.get(f"/api/history?watch_id={wl.id}&from_ts={now - 59 * 60_000}&to_ts={now}")[1]
+    assert part["stats"]["raw_points"] == 60 and len(part["ts"]) == 60 and part["ts"][0] >= now - 59 * 60_000
+    narrower = client.get(f"/api/history?watch_id={wl.id}&from_ts={now - 9 * 60_000}&to_ts={now}")[1]
+    assert narrower["stats"]["raw_points"] < part["stats"]["raw_points"] < full["stats"]["raw_points"]            # zoom out counts more snapshots, zoom in fewer
+
+
+def test_history_zoom_gets_finer_data_than_the_same_points_cap_over_a_wide_window(client):
+    wl, now = _planted(600)
+    wide = client.get(f"/api/history?watch_id={wl.id}&from_ts={now - 700 * 60_000}&to_ts={now}&points=100")[1]
+    assert wide["stats"]["raw_points"] == 600 and len(wide["ts"]) <= 101 and wide["stats"]["max_net"] == pytest.approx(80.0, abs=0.01)   # spike survives zoom-out
+    zoomed = client.get(f"/api/history?watch_id={wl.id}&from_ts={now - 80 * 60_000}&to_ts={now}&points=100")[1]
+    assert len(zoomed["ts"]) == 81 and zoomed["stats"]["raw_points"] == 81                                       # zoomed in: every raw snapshot
+
+
+def test_history_window_is_not_capped_by_max_minutes_but_the_minutes_shortcut_is(client):
+    wl, now = _planted(600)
+    settings_service.update({"history.max_minutes": 30})
+    assert client.get(f"/api/history?watch_id={wl.id}&minutes=600")[1]["stats"]["raw_points"] <= 31
+    assert client.get(f"/api/history?watch_id={wl.id}&from_ts={now - 700 * 60_000}&to_ts={now}")[1]["stats"]["raw_points"] == 600
+
+
+def test_history_window_validation(client):
+    wl, now = _planted(5)
+    for q in (f"from_ts={now}&to_ts={now}", f"from_ts={now}&to_ts={now - 1000}", f"from_ts={now}", f"to_ts={now}"):
+        assert client.get(f"/api/history?watch_id={wl.id}&{q}")[0] == 400, q
+    assert client.get(f"/api/history?watch_id={wl.id}&from_ts=abc&to_ts=1")[0] == 422
+    assert client.get(f"/api/history?watch_id={wl.id}&from_ts={now - 5 * 60_000}&to_ts={now}")[0] == 200
+
+
+def test_history_bounds_without_data_and_with_minutes_only(client):
+    w = H.world(); wl = H.watch(w["pair"], [w["ex_a"]])
+    h = client.get(f"/api/history?watch_id={wl.id}")[1]
+    assert h["bounds"] == dict(first_ts=None, last_ts=None) and h["window"]["to_ts"] - h["window"]["from_ts"] == 60 * 60_000

@@ -81,7 +81,7 @@ export function createReportsPage() {
     const total = open.pairs.length;
     render(detail, Card({title: open.name, meta: span(open)},
       StatsRow([{label: 'Pairs with arbitrage', value: `${total} of ${open.pairs_checked}`, tone: total ? 'pos' : null}, {label: 'Samples', value: open.samples}, {label: 'Threshold', value: `${fmt(open.min_net_bps)} bps net`}]),
-      h('div', {class: 'toolbar'}, sortField.el), h('div', {class: 'table-wrap'}, table), pairDetail(),
+      h('div', {class: 'toolbar'}, sortField.el), table, pairDetail(),
       Note('Time available = hits x the collector cycle seen in that period. A streak ends when a route drops below the threshold or samples are more than 2.5 cycles apart. Fees are the ones at the time the report was made.')));
   }
 
@@ -95,7 +95,7 @@ export function createReportsPage() {
       {label: 'From', render: w => fmtDateTime(w.start_ts), align: 'left'}, {label: 'To', render: w => fmtDateTime(w.end_ts)}, {label: 'Lasted', render: w => fmtDur(w.duration_s)},
       {label: 'Largest net', render: w => `${fmt(w.max_net_bps)} bps`}, {label: 'Best route', render: w => w.best_route, align: 'left'}]});
     return Card({title: p.pair, meta: p.windows > p.window_list.length ? `showing the ${p.window_list.length} longest of ${p.windows} windows` : `${p.windows} window(s)`, class: 'card--inner'},
-      h('h3', {text: 'Routes'}), h('div', {class: 'table-wrap'}, routes), h('h3', {text: 'When it was available'}), h('div', {class: 'table-wrap'}, wins));
+      h('h3', {text: 'Routes'}), routes, h('h3', {text: 'When it was available'}), wins);
   }
 
   return {

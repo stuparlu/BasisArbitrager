@@ -22,7 +22,7 @@ export function showLogin(root = document.body) {
         box.remove(); resolve(user);
       } catch (e) { password.value = ''; error.textContent = e.message; error.hidden = false; password.focus(); }
     }
-    const box = h('div', {class: 'login'}, Card({title: 'trade-hydra'}, Form({onSubmit: submit, layout: 'col', class: 'login__form'}, login.el, password.el, error, btn),
+    const box = h('div', {class: 'login'}, Card({title: 'BasisArbitrager'}, Form({onSubmit: submit, layout: 'col', class: 'login__form'}, login.el, password.el, error, btn),
       Note('Ask an administrator for an account.')));
     root.append(box); login.focus();
   });
