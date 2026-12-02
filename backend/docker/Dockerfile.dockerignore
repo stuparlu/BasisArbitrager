@@ -1,0 +1,7 @@
+*
+!backend/
+!data/migrations/
+**/__pycache__
+backend/logs
+backend/tests
+backend/requirements-dev.txt

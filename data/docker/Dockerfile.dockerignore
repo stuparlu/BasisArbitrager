@@ -1,0 +1,4 @@
+*
+!data/migrations/postgres/
+!data/docker/entrypoint.sh
+!data/docker/check-migrations.sh
