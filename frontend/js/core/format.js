@@ -1,5 +1,11 @@
 export const fmt = (v, d = 2) => v == null ? '–' : Number(v).toLocaleString(undefined, {minimumFractionDigits: d, maximumFractionDigits: d});
-export const fmtPx = v => { if (v == null) return '–'; const d = v >= 100 ? 2 : v >= 1 ? 4 : 6; return Number(v).toLocaleString(undefined, {minimumFractionDigits: d, maximumFractionDigits: d}); };
+/** Price with 5 significant digits below 1 (2 decimals from 100, 4 from 1), so 0.00000001 never shows as 0.00. Exponent form below 1e-12. */
+export const fmtPx = v => {
+  if (v == null) return '–'; v = Number(v); if (v === 0) return '0';
+  const a = Math.abs(v); if (a < 1e-12) return v.toExponential(2);
+  const d = a >= 100 ? 2 : a >= 1 ? 4 : Math.min(12, Math.ceil(-Math.log10(a)) + 4);
+  return v.toLocaleString(undefined, {minimumFractionDigits: d, maximumFractionDigits: d});
+};
 export const fmtQty = v => v == null ? '–' : Number(v).toLocaleString(undefined, {maximumFractionDigits: v >= 100 ? 2 : v >= 1 ? 4 : 6});
 
 /** Axis label: date + time for spans over 30 hours, seconds only for spans under an hour. */

@@ -9,7 +9,7 @@ const L = 66, R = 12, T = 8, B = 24;                                  // plot ma
 export const Legend = names => h('div', {class: 'legend'}, names.map((n, k) => h('span', {}, h('i', {style: {background: COLORS[k % COLORS.length]}}), n)));
 
 /** Canvas line chart with grid, reference lines and a hover tooltip. Returns {el, draw(ts, series, refs, digits), setView(v), setLimits(lim)}.
- *  draw only after `el` is in a visible page (it measures its size). series: [{name, values}], refs: [{y, color, dash?}].
+ *  draw only after `el` is in a visible page (it measures its size). series: [{name, values}], refs: [{y, color, dash?}]; `digits` = decimals (number) or a formatter `v -> string`.
  *  Zoomable mode (`interactive`): wheel = zoom around the cursor, drag = pan, two fingers = pinch, double click = `onReset()`.
  *  The chart owns no state: a gesture only calls `onView({from, to})` with the new view; the owner then calls `setView` (and refetches data).
  *  The view {from, to} (unix ms) is the visible x range (null = all data); the y axis fits the points inside it. `setLimits({min, max})` bounds gestures. */
@@ -24,6 +24,7 @@ export function LineChart({tall = false, interactive = false, onView = null, onR
 
   function draw(ts, series, refs = [], digits = 2) {
     last = {ts, series, refs, digits};
+    const label = typeof digits === 'function' ? digits : v => fmt(v, digits);
     const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
     cv.width = W * dpr; cv.height = H * dpr;
     const g = cv.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, W, H);
@@ -38,7 +39,7 @@ export function LineChart({tall = false, interactive = false, onView = null, onR
     const span = Math.max(t1 - t0, 1), single = !view && ts.length === 1;
     const X = t => single ? L + (W - L - R) / 2 : L + (t - t0) / span * (W - L - R), Y = v => T + (hi - v) / (hi - lo) * (H - T - B);
     g.textAlign = 'right'; g.strokeStyle = '#2a3140'; g.lineWidth = 1;
-    for (let i = 0; i <= 4; i++) { const v = lo + (hi - lo) * i / 4, y = Y(v); g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke(); g.fillText(v.toLocaleString(undefined, {minimumFractionDigits: digits, maximumFractionDigits: digits}), L - 6, y); }
+    for (let i = 0; i <= 4; i++) { const v = lo + (hi - lo) * i / 4, y = Y(v); g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke(); g.fillText(label(v), L - 6, y); }
     g.textAlign = 'center'; for (let i = 0; i <= 4; i++) { const t = t0 + span * i / 4; g.fillText(fmtTime(t, span), Math.min(Math.max(X(t), L + 36), W - R - 44), H - 8); }
     g.save(); g.beginPath(); g.rect(L, 0, W - L - R, H - B + 4); g.clip();         // lines of points outside the view must not spill over the axes
     refs.forEach(r => { g.strokeStyle = r.color; g.setLineDash(r.dash || []); g.beginPath(); g.moveTo(L, Y(r.y)); g.lineTo(W - R, Y(r.y)); g.stroke(); g.setLineDash([]); });
@@ -53,7 +54,7 @@ export function LineChart({tall = false, interactive = false, onView = null, onR
       if (dragging) return;
       const x = e.offsetX; let best = -1, bd = 1e12; ts.forEach((t, i) => { if (!inView[i]) return; const d = Math.abs(X(t) - x); if (d < bd) { bd = d; best = i; } });
       if (best < 0) { tip.hidden = true; return; }
-      tip.innerHTML = `<b>${esc(new Date(ts[best]).toLocaleString())}</b>` + series.map((s, k) => `<div><i style="background:${COLORS[k % COLORS.length]};display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px"></i>${esc(s.name)}: ${s.values[best] == null ? '–' : fmt(s.values[best], digits)}</div>`).join('');
+      tip.innerHTML = `<b>${esc(new Date(ts[best]).toLocaleString())}</b>` + series.map((s, k) => `<div><i style="background:${COLORS[k % COLORS.length]};display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px"></i>${esc(s.name)}: ${s.values[best] == null ? '–' : label(s.values[best])}</div>`).join('');
       tip.hidden = false; const tx = X(ts[best]); tip.style.left = (tx > W / 2 ? tx - tip.offsetWidth - 10 : tx + 10) + 'px'; tip.style.top = '10px';
     };
     cv.onmouseleave = () => { tip.hidden = true; };

@@ -6,7 +6,7 @@ import { DataTable } from '../../../components/data-table.js';
 import { NumberField } from '../../../components/fields/index.js';
 import { act, toast } from '../../../components/toast.js';
 import { h, render } from '../../../core/dom.js';
-import { fmt } from '../../../core/format.js';
+import { fmt, fmtPx } from '../../../core/format.js';
 import { lifecycle } from '../../../core/lifecycle.js';
 import { ms } from '../../../core/settings.js';
 import { session } from '../../../core/session.js';
@@ -17,7 +17,7 @@ const marketTable = (w, now) => DataTable({
   rows: w.markets, empty: 'no enabled markets on the watched exchanges',
   rowClass: m => { const age = ageSeconds(m, now); return age == null || age > 60 ? 'stale' : ''; },       // no quote yet, or the collector is not refreshing it
   columns: [
-    {label: 'Market', key: 'label', align: 'left'}, {label: 'Bid', render: m => fmt(m.bid)}, {label: 'Ask', render: m => fmt(m.ask)},
+    {label: 'Market', key: 'label', align: 'left'}, {label: 'Bid', render: m => fmtPx(m.bid)}, {label: 'Ask', render: m => fmtPx(m.ask)},
     {label: 'Bid size', render: m => fmt(m.bid_depth, 4)}, {label: 'Ask size', render: m => fmt(m.ask_depth, 4)}, {label: 'Fee bps', render: m => fmt(m.fee_taker_bps, 1)},
     {label: 'Age', render: m => ageSeconds(m, now) == null ? 'no data' : ageSeconds(m, now) + 's'},
   ]});

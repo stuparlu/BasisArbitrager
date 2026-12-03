@@ -6,7 +6,7 @@ import { CheckboxField, SelectField } from '../../../components/fields/index.js'
 import { OrderBook } from '../../../components/order-book.js';
 import { toast } from '../../../components/toast.js';
 import { h, render } from '../../../core/dom.js';
-import { shortSymbol } from '../../../core/format.js';
+import { fmtPx, shortSymbol } from '../../../core/format.js';
 import { lifecycle } from '../../../core/lifecycle.js';
 import { ms, setting } from '../../../core/settings.js';
 
@@ -79,8 +79,7 @@ export function createLive(ctx) {
     }
     const useStored = stored && stored.ts.length >= 2;
     const ts = useStored ? stored.ts : (ticks[mid] || []).map(t => t[0]), mids = useStored ? stored.mid : (ticks[mid] || []).map(t => t[3]);
-    const top = Math.max(...mids.filter(v => v != null), 0);
-    chart.draw(ts, [{name: 'mid', values: mids}], [], top >= 100 ? 2 : top >= 1 ? 4 : 6);
+    chart.draw(ts, [{name: 'mid', values: mids}], [], fmtPx);
     src.textContent = useStored ? '· stored history (mid)' : '· live ticks since you opened this view (mid)';
     note.textContent = useStored ? `${stored.raw_points} stored snapshots in this range.` : 'No stored history for this market. Put its pair on the watchlist with this exchange and start the collector to keep history; until then the chart fills in from live polling.';
   }

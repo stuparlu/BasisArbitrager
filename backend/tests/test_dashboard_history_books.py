@@ -25,6 +25,11 @@ def test_route_net_falls_back_to_price_and_gives_none_without_one():
     assert dashboard.route_net(mk(ask=0, price=None), mk(bid=1.0)) is None
 
 
+def test_route_net_keeps_tiny_btc_prices():
+    g, n = dashboard.route_net(mk(ask=1e-8, fee_taker_bps=10), mk(bid=1.01e-8, fee_taker_bps=5))
+    assert (round(g, 6), round(n, 6)) == (100.0, 85.0)                      # a 1e-8 BTC price is a real price, not a missing one
+
+
 def priced_world(min_gap=0.0):
     w = H.world((10.0, 10.0)); H.watch(w["pair"], [w["ex_a"], w["ex_b"]], min_gap=min_gap)
     quotes.save_quote(w["m_a"], ts=1000, bid=99.9, ask=100.0, bid_depth=3.0, ask_depth=2.0)
