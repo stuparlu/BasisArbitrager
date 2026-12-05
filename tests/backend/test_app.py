@@ -11,6 +11,7 @@ ROUTES = {   # who may call it: public | session (logged in, may still owe a pas
     ("GET", "/"): "public",
     ("GET", "/api/state"): "user",
     ("POST", "/api/collector"): "admin",
+    ("POST", "/api/feeds"): "admin",
     ("POST", "/api/refresh"): "admin",
     ("GET", "/api/info"): "user",
     ("GET", "/api/health"): "public",

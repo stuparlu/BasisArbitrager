@@ -57,7 +57,7 @@ UI (SwiftUI)  View ── ViewModel (ObservableObject) ── Model (struct)
 
 Three stores:
 
-### 3a. Core Data (`DataModels.xcdatamodel`, SQLite under the hood)
+### 3a. Core Data (`DataModels.xcdatamodel`)
 
 No relationships or foreign keys. Two abstract parents, four concrete children, two standalone watcher entities. Array attributes are `Transformable` (`NSSecureUnarchiveFromData`).
 
@@ -128,8 +128,8 @@ CrossArbitrageOpportunity                       orderIDs: [String]
 |---|---|---|
 | Venues | Binance, Bybit, Bitfinex, Hive DEX/pools | Jupiter (Solana) vs Bybit spot/perp |
 | Detection | Top-of-book bid/ask vs a % threshold | Book-walked executable price at several USD sizes, **minus fees** |
-| Scheduling | 30 s timer in the app | Backend collector, 10 s default, SQLite history |
-| Storage | Core Data events + Keychain | SQLite `pairs → snapshots → quotes` (time series) |
+| Scheduling | 30 s timer in the app | Backend collector, 10 s default, PostgreSQL history |
+| Storage | Core Data events + Keychain | PostgreSQL `pairs → snapshots → quotes` (time series) |
 | Trading | Auto-trade built in (testnet for Binance/Bybit) | Read-only, no order placement |
 | Pair model | Fixed list of 18 | `pairs` table: add any Jupiter mint ↔ Bybit symbols |
 

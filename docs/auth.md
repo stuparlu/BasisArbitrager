@@ -10,7 +10,7 @@ Status: **built** (migration `0005_auth`; tests in `backend/tests/test_auth.py`;
 - No password-reset by email. An admin sets a new password for a user.
 - Only the `admin` flag decides who may manage users. There are no other roles.
 
-## Data model (migration `0005_auth`, BOTH `sqlite/` and `postgres/`)
+## Data model (migration `0005_auth`, `data/migrations/postgres/`)
 
 `users` is **unchanged** (`id, username, created_at`). Login data lives in new tables:
 
@@ -35,7 +35,7 @@ Rules:
 - The migration gives every existing user a `user_auth` row; `admin` gets `is_admin=1` and a NULL hash until first-start setup (below). `seed_defaults()` repeats this on every start for users without a row (e.g. loaded by `init/`).
 - The backend must keep at least one active admin: refuse to delete, deactivate or demote the last one.
 - Deleting a user cascades to `user_auth` and sessions (the delete confirm says so).
-- Do not hand-edit applied migrations. Run the sqlite and postgres equivalence scenario after the migration.
+- Do not hand-edit applied migrations. Run the test suite (`docker compose up tests`) after the migration.
 
 ## Password hashing
 
@@ -108,12 +108,19 @@ Errors:
 ## Frontend
 
 - New page `pages/login.js`: login field (username or email), password, a Button to sign in, an inline error. No "register" and no "forgot password" link. A small text says "Ask an admin for an account".
-- `api/` layer: on **401** go to the login page. Keep polling stopped while logged out.
+- `api/` layer: on **401** go to the login page. The live socket stops with the page (a 4401 close reloads it to the login).
 - Forced password change: when `must_change_password` is true, show a modal that cannot be dismissed until the password changes.
 - The sidebar shows the username and a **Logout** Button. The `pickUser` modal and its Button are removed.
 - Admin > Users page (already exists): add email, admin and active toggles, **Create user** (username, email, password), **Set password**, delete. Delete confirms use `askConfirm` and name the cascade (watchlists, accounts, credentials, reports, sessions). Forms start empty.
 - Admin-only sidebar entries are hidden for normal users. Hiding is cosmetic: the server enforces it.
 - No native `alert/confirm/prompt`.
+
+## Live connection (`/api/ws`)
+
+- One websocket per browser tab, authenticated by the same `th_session` cookie. A websocket route cannot use the HTTP router dependencies, so `controller/ws.py` is public at the router level and `service/live.authenticate` does the checks itself: valid session, password change not pending, and the `Origin` header equal to `Host` (or the first `X-Forwarded-Host`; a request without Origin is accepted: only browsers can be tricked into sending the cookie).
+- The socket is accepted first and then closed with a code the page can read: **4401** not logged in or session ended (the page reloads to the login), **4403** forbidden (bad origin, password change pending; no retry).
+- While open the session is re-checked every `ws.recheck_s` (30 s). Logout, own password change (other sessions), admin password reset, deactivation and deletion close the user's sockets at once (`hub.drop_*`); expiry and a backup load are caught by the re-check.
+- Per subscription: `dashboard` needs ownership (`access.scope`: a normal user only their own id, an administrator any); `state`, `book` and `changed` are readable by every logged-in user, like their REST twins.
 
 ## init/ and backups
 
@@ -121,7 +128,7 @@ Errors:
 - Admin > Database **Clean up** resets to the first-start state: only `admin`, and the first-start password rule above applies again.
 - The gzip JSON-lines Backup includes `password_hash` (needed for restore) and excludes `sessions` and `login_attempts`. Say this in the backup button's text, and treat the file as a secret.
 
-## Tests (pytest, sqlite AND postgres)
+## Tests (pytest, scratch postgres, `docker compose up tests`)
 
 - Create user as admin, log in by username, log in by email (case-insensitive), wrong password gives 401.
 - Unknown user and wrong password return the same response body.

@@ -23,12 +23,13 @@ def add(name, kind, api_base):
     return get(i)
 
 
-def update(eid, enabled=None, api_base=None, kind=None):
+def update(eid, enabled=None, api_base=None, kind=None, stream_enabled=None):
     with tx() as c:
         need(c, "exchanges", eid, "exchange")
         if enabled is not None: c.execute("UPDATE exchanges SET enabled=? WHERE id=?", (int(bool(enabled)), eid))
         if api_base is not None: c.execute("UPDATE exchanges SET api_base=? WHERE id=?", (api_base, eid))
         if kind is not None: c.execute("UPDATE exchanges SET kind=? WHERE id=?", (kind, eid))
+        if stream_enabled is not None: c.execute("UPDATE exchanges SET stream_enabled=? WHERE id=?", (int(bool(stream_enabled)), eid))
     return get(eid)
 
 

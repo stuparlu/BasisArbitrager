@@ -101,7 +101,7 @@ def test_list_settings_shape():
 
 
 def test_update_validates_everything_before_writing():
-    service.update({"collector.interval_s": 20, "ui.poll_s": 5})
+    service.update({"collector.interval_s": 20, "ui.live_ticks_max": 100})
     with pytest.raises(ValueError): service.update({"collector.interval_s": 30, "collector.history_days": 999})
     assert repo.value("collector.interval_s") == 20                           # the bad batch changed nothing
     with pytest.raises(LookupError, match="unknown setting"): service.update({"nope": 1})
@@ -112,8 +112,8 @@ def test_update_validates_everything_before_writing():
 
 
 def test_service_reset():
-    service.update({"ui.poll_s": 9})
-    assert {x["key"]: x for x in service.reset("ui.poll_s")}["ui.poll_s"]["is_default"] is True
+    service.update({"ui.live_ticks_max": 900})
+    assert {x["key"]: x for x in service.reset("ui.live_ticks_max")}["ui.live_ticks_max"]["is_default"] is True
     with pytest.raises(LookupError): service.reset("nope")
 
 

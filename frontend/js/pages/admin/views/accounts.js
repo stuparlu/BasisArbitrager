@@ -8,6 +8,7 @@ import { CheckboxField, PasswordField, SelectField, TextField } from '../../../c
 import { Form, FormRow } from '../../../components/form.js';
 import { act, toast } from '../../../components/toast.js';
 import { h, render } from '../../../core/dom.js';
+import { lifecycle } from '../../../core/lifecycle.js';
 import { refreshUsers, session } from '../../../core/session.js';
 
 /** One key/value line of the credentials form. The value box is a password field and is never prefilled. */
@@ -30,6 +31,7 @@ export function createAccounts() {
     credCard,
     Card({title: 'Add account'}, Form({onSubmit: add}, user.el, exchange.el, label.el, demo.el, Button({label: 'Add account', submit: true}))));
 
+  const life = lifecycle();
   async function load() {
     const all = showAll.value;
     [accounts, users, exchanges] = await Promise.all([api.accounts.list(all || session.activeId == null ? null : session.activeId), refreshUsers(), api.exchanges.list()]);
@@ -89,5 +91,5 @@ export function createAccounts() {
     if (r) { label.clear(); demo.value = false; if (r.user_id !== session.activeId) showAll.value = true; credId = r.id; load(); }
   }
 
-  return {id: 'accounts', label: 'Accounts & credentials', el, show() { load().catch(e => toast(e.message, 'bad')); }, hide() {}};
+  return {id: 'accounts', label: 'Accounts & credentials', el, show() { life.stop(); load().catch(e => toast(e.message, 'bad')); life.changed(['accounts', 'exchanges', 'users'], () => load().catch(() => {})); }, hide() { life.stop(); }};
 }

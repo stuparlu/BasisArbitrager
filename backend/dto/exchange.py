@@ -6,4 +6,4 @@ class ExchangeNew(BaseModel):
 
 
 class ExchangePatch(BaseModel):
-    enabled: bool | None = None; api_base: str | None = None; kind: str | None = None
+    enabled: bool | None = None; api_base: str | None = None; kind: str | None = None; stream_enabled: bool | None = None

@@ -74,17 +74,29 @@ class Setting:
 def _s(*a, **k): return Setting(*a, **k)
 
 
+def _feed(ex, label, streams, batch, pause, ping, age, markets, books):
+    """Limits of one exchange's websocket feed. They are the exchange's rules (look them up in its API docs), so they are settings: when the exchange changes a limit nobody edits code."""
+    g = f"Feed: {label}"
+    return [
+        _s(f"feed.{ex}.max_streams", g, "Streams per connection", "int", streams, 1, 100000, "", f"{label} allows this many topics on one connection; more are spread over extra connections."),
+        _s(f"feed.{ex}.subscribe_batch", g, "Topics per subscribe message", "int", batch, 1, 1000, "", "Topics sent in one subscribe or unsubscribe message."),
+        _s(f"feed.{ex}.pause_s", g, "Pause between messages", "float", pause, 0, 10, "s", "Wait between two messages sent to the exchange (it limits incoming messages per second)."),
+        _s(f"feed.{ex}.ping_s", g, "Ping every", "int", ping, 5, 600, "s", "Keep-alive period; a connection that does not answer is closed and reopened."),
+        _s(f"feed.{ex}.max_age_s", g, "Reconnect after", "int", age, 0, 604800, "s", "Open a fresh connection after this long, before the exchange cuts the old one (0 = never)."),
+        _s(f"feed.{ex}.max_markets", g, "Max markets streamed", "int", markets, 0, 100000, "", "Markets of this exchange that may stream (lowest market id first); the rest keep using REST. 0 = none."),
+        _s(f"feed.{ex}.max_books", g, "Max live books streamed", "int", books, 0, 1000, "", "Live market order books of this exchange that may stream at the same time (one connection each); the rest are fetched over REST. 0 = none."),
+    ]
+
+
 SETTINGS = [
     _s("collector.enabled", "Collector", "Collecting", "bool", False, help="Collector on/off. Survives restarts: when on, the backend starts collecting by itself after a restart."),
     _s("collector.workers", "Collector", "Parallel fetches", "int", 1, 1, 16, "threads", "Markets fetched at the same time in one cycle (1 = one after another). Higher is faster but sends bursts to the exchanges."),
     _s("collector.interval_s", "Collector", "Cycle interval", "int", 10, 5, 3600, "s", "Pause between collector cycles (real period = interval + fetch time)."),
     _s("collector.history_days", "Collector", "Keep history", "int", 7, 1, 90, "days", "Quote history older than this is pruned."),
     _s("collector.prune_every_s", "Collector", "Prune every", "int", 600, 60, 86400, "s", "How often old history is deleted."),
-    _s("ui.poll_s", "Frontend polling", "Dashboard / history / overview refresh", "int", 3, 1, 60, "s", "Polling period of the dashboard, history and overview pages."),
-    _s("ui.live_poll_s", "Frontend polling", "Live order book refresh", "int", 3, 1, 60, "s", "Order-book refresh on the Live market page."),
-    _s("ui.live_dex_poll_s", "Frontend polling", "Live DEX ladder refresh", "int", 15, 3, 300, "s", "DEX price ladders cost many swap quotes, so they refresh slower."),
-    _s("ui.chart_refetch_s", "Frontend polling", "Live chart history refetch", "int", 5, 1, 300, "s", "Minimum time between stored-history fetches for the Live market chart."),
-    _s("ui.live_ticks_max", "Frontend polling", "Live chart ticks kept", "int", 600, 50, 5000, "points", "Browser-side ticks kept per market on the Live market chart."),
+    _s("ui.live_ticks_max", "Frontend", "Live chart ticks kept", "int", 600, 50, 5000, "points", "Browser-side ticks kept per market on the Live market chart."),
+    _s("ws.recheck_s", "Live updates", "Session re-check", "int", 30, 5, 600, "s", "How often an open live connection re-checks that its session is still valid (logout, expiry, deleted user end it)."),
+    _s("ws.send_timeout_s", "Live updates", "Send timeout", "int", 10, 1, 300, "s", "A browser that does not take a pushed message within this time is disconnected (it reconnects by itself)."),
     _s("book.ttl_orderbook_s", "Live books", "Order-book cache", "float", 2.0, 0, 60, "s", "Several viewers share one upstream order-book call within this time."),
     _s("book.ttl_quotes_s", "Live books", "DEX ladder cache", "float", 10.0, 0, 300, "s", "Same for DEX swap-quote ladders."),
     _s("book.max_depth", "Live books", "Max order-book depth", "int", 50, 1, 200, "levels", "Upper limit of the depth parameter."),
@@ -113,5 +125,11 @@ SETTINGS = [
     _s("jupiter.ladder_pause_s", "Jupiter", "Pause between ladder quotes", "float", 0.15, 0, 10, "s", "Same, for the live ladder."),
     _s("jupiter.max_attempts", "Jupiter", "Attempts per quote", "int", 3, 1, 10, "", "Tries on 429 or 5xx."),
     _s("jupiter.retry_backoff_s", "Jupiter", "Retry backoff step", "float", 1.0, 0, 30, "s", "Wait after the n-th failed try is n times this."),
-]
+    _s("feed.enabled", "Live feeds", "Exchange websocket feeds", "bool", False, help="Master switch: off closes every exchange websocket and the collector fetches quotes over REST. Each exchange also has its own switch (Admin > Exchanges) and the collector must be on."),
+    _s("feed.stale_s", "Live feeds", "Stale after", "int", 30, 5, 3600, "s", "A streamed market that has had no message for this long is fetched over REST instead (a quiet market may need a higher value)."),
+    _s("feed.reconnect_min_s", "Live feeds", "Reconnect wait, first", "float", 1.0, 0.1, 60, "s", "Wait before the first reconnect try; it doubles after every failure."),
+    _s("feed.reconnect_max_s", "Live feeds", "Reconnect wait, longest", "float", 60.0, 1, 3600, "s", "Upper limit of the reconnect wait."),
+    _s("feed.book_idle_s", "Live feeds", "Close idle live book after", "int", 10, 2, 600, "s", "A live order book stream is closed this long after the last viewer left the Live market page."),
+    _s("ws.push_hz", "Live updates", "Pushes per second", "int", 4, 1, 20, "/s", "At most this many dashboard updates per second are sent to the browsers while the feeds stream."),
+] + _feed("bybit", "Bybit", 500, 10, 0.1, 20, 0, 200, 10) + _feed("binance", "Binance", 1000, 100, 0.25, 20, 86000, 200, 10)
 BY_KEY = {s.key: s for s in SETTINGS}

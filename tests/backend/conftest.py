@@ -1,17 +1,15 @@
-"""Test setup. The suite runs against a throw-away database:
-  sqlite (default)  a temp file                      python -m pytest backend/tests
-  postgres          DB_CONNECTION_TYPE=postgres + DB_SOCKET_DIR/DB_PORT/DB_NAME/DB_USER of a SCRATCH server (every table is emptied between tests!)
+"""Test setup. The suite runs against a SCRATCH PostgreSQL (the tests-db service of the compose profile `test`): every table is EMPTIED between tests,
+so it refuses to start unless BASISARBITRAGER_TEST_DB=scratch is set (compose sets it only for tests-db) and DB_SOCKET_DIR names that server.
+  docker compose up tests            (inside the tests image the entry point is tests/docker/run-tests.sh)
 No test touches the network: exchange adapters are replaced by fakes, and HTTP is mocked where the real adapters are tested.
 The database module reads its environment at import, so it is set here before anything from `backend` is imported."""
-import asyncio, json, os, sys, tempfile
+import asyncio, json, os, sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]          # app/ (in the tests image: /app): holds backend/, data/migrations/, frontend/, tests/
 sys.path.insert(0, str(ROOT))
-if os.environ.get("DB_CONNECTION_TYPE", "sqlite") == "sqlite":
-    _tmp = tempfile.mkdtemp(prefix="th-tests-")
-    os.environ["BASISARBITRAGER_DB"] = f"{_tmp}/test.db"
-    os.environ["BASISARBITRAGER_BACKUPS"] = f"{_tmp}/bak"
+if os.environ.get("BASISARBITRAGER_TEST_DB") != "scratch":
+    sys.exit("refusing to run: every table of the database is EMPTIED between tests. Point DB_SOCKET_DIR at a scratch postgres and set BASISARBITRAGER_TEST_DB=scratch (the compose service tests-db does).")
 os.environ.pop("BASISARBITRAGER_VERSION", None)
 ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"] = "test-admin-password"        # seeds the administrator after every reset (no random password in the log)
 
@@ -65,7 +63,10 @@ class FakeExchange(Exchange):
 def fakes(monkeypatch):
     """bybit / binance / jupiter replaced by FakeExchange objects for the test."""
     f = {n: FakeExchange(n) for n in ("bybit", "binance", "jupiter")}
-    for n, a in f.items(): monkeypatch.setitem(adapters.ADAPTERS, n, a)
+    for n, a in f.items():
+        real = adapters.ADAPTERS[n]                                           # no REST, but the venue's websocket protocol is the real one (pure functions)
+        for attr in ("streamable", "stream_group", "stream_url", "stream_topic", "stream_subscribe", "stream_ping", "stream_parse", "book_stream"): setattr(a, attr, getattr(real, attr))
+        monkeypatch.setitem(adapters.ADAPTERS, n, a)
     return f
 
 

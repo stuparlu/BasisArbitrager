@@ -3,6 +3,7 @@ import { api } from './api/index.js';
 import { Sidebar } from './components/sidebar.js';
 import { h } from './core/dom.js';
 import { loadSettings } from './core/settings.js';
+import { socket } from './core/socket.js';
 import { refreshUsers, session, setMe } from './core/session.js';
 import { forcePasswordChange, showLogin } from './pages/login.js';
 import { createAdminPage } from './pages/admin/index.js';
@@ -33,9 +34,19 @@ export async function startApp(root = document.body) {
   const userName = h('b', {text: `${me.username}${me.is_admin ? ' (admin)' : ''}`});
   const logout = Button({label: 'Log out', variant: 'secondary', size: 'sm', onClick: async () => { await api.auth.logout().catch(() => {}); location.hash = ''; location.reload(); }});
   const sidebar = Sidebar({brand: 'BasisArbitrager', subtitle: version ? (/^\d/.test(version) ? `v${version}` : version) : '', items: nav(session.isAdmin), footer: ['Logged in as', h('br'), userName, h('div', {class: 'sidebar__switch'}, logout)]});
-  const main = h('main', {}, Object.values(pages).map(p => p.el));
+  const banner = h('div', {class: 'live-banner', hidden: true, role: 'alert'});             // the page is live-only: say so when the connection is down
+  const main = h('main', {}, banner, Object.values(pages).map(p => p.el));
   root.append(sidebar.el, main);
 
+  let bannerTimer = null;
+  socket.onUnauthorized(() => location.reload());                                  // the session ended while the page was open
+  socket.onStatus((connected, refused) => {
+    clearTimeout(bannerTimer);
+    if (connected) { banner.hidden = true; return; }
+    banner.textContent = refused ? `Live updates were refused (${refused}). Reload the page.` : 'Connection to the server lost. Live data is paused, reconnecting…';
+    bannerTimer = setTimeout(() => { banner.hidden = false; }, refused ? 0 : 1500);          // not for a blink during page load or a quick reconnect
+  });
+  socket.start();
   let current = null;
   async function route() {
     await loadSettings();                                         // settings changed in another tab apply from the next navigation on
@@ -48,6 +59,7 @@ export async function startApp(root = document.body) {
     pages[id].show(sub);
   }
 
+  socket.subscribe('changed', {}, m => { if (m.what === 'settings') loadSettings(); });      // an administrator saved settings: every open tab picks them up
   window.addEventListener('hashchange', route);
   route();
 }

@@ -1,0 +1,7 @@
+*
+!backend/
+!data/migrations/
+!frontend/
+!tests/
+**/__pycache__
+backend/logs

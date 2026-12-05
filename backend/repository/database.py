@@ -26,10 +26,8 @@ def reset():
     with tx() as c:
         for t in EPHEMERAL + TABLES[::-1]: c.execute(f"DELETE FROM {t}")
         c.execute("DELETE FROM exchange_pair_mapping")
-        if engine == "postgres":
-            for t in TABLES + EPHEMERAL:
-                if t not in PK: c.execute(f"SELECT setval(pg_get_serial_sequence('{t}', 'id'), 1, false)")
-        else: c.execute("DELETE FROM sqlite_sequence")
+        for t in TABLES + EPHEMERAL:
+            if t not in PK: c.execute(f"SELECT setval(pg_get_serial_sequence('{t}', 'id'), 1, false)")
     password = bootstrap.seed_defaults()
     vacuum()
     return dict(size_before=before, size_after=size(), admin_password=password)
@@ -72,6 +70,5 @@ def _replace_all(items):
                 part = rows[i:i + per]
                 if any(len(r) != len(cols) for r in part): raise ValueError(f"damaged backup: a row of {t} has the wrong number of values")
                 c.execute(f"INSERT INTO {t}({', '.join(cols)}) VALUES " + ",".join("(" + ",".join("?" * len(cols)) + ")" for _ in part), [v for r in part for v in r])
-        if engine == "postgres":                                   # explicit ids were inserted: move every identity sequence past them
-            for t in TABLES:
-                if t not in PK: c.execute(f"SELECT setval(pg_get_serial_sequence('{t}', 'id'), (SELECT COALESCE(MAX(id), 1) FROM {t}), (SELECT MAX(id) IS NOT NULL FROM {t}))")
+        for t in TABLES:                                           # explicit ids were inserted: move every identity sequence past them
+            if t not in PK: c.execute(f"SELECT setval(pg_get_serial_sequence('{t}', 'id'), (SELECT COALESCE(MAX(id), 1) FROM {t}), (SELECT MAX(id) IS NOT NULL FROM {t}))")

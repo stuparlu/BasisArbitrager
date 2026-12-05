@@ -16,7 +16,7 @@ def add_exchange(b: ExchangeNew): return service.add_exchange(b.name, b.kind, b.
 
 
 @router.patch("/{eid}")
-def patch_exchange(eid: int, b: ExchangePatch): return service.patch_exchange(eid, b.enabled, b.api_base, b.kind)
+def patch_exchange(eid: int, b: ExchangePatch): return service.patch_exchange(eid, b.enabled, b.api_base, b.kind, b.stream_enabled)
 
 
 @router.delete("/{eid}")

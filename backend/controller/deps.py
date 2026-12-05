@@ -4,9 +4,11 @@ route cannot become public by accident:
   admin_writes  like user, but anything other than GET needs an administrator (exchanges, pairs, markets, settings, collector)
   admin         administrators only (users, database)
   session_only  a logged-in user even if they must still change the password (only /api/auth/*)
+The live websocket (controller/ws.py) is the one public-looking route that guards itself.
 Status codes: 401 not logged in, 403 not allowed (or password change pending), 429 too many logins."""
 from fastapi import Depends, HTTPException, Request
 
+from ..engine import feeds, hub
 from ..service import auth
 
 COOKIE = "th_session"
@@ -19,7 +21,14 @@ def session_only(request: Request):
     return r[0]
 
 
-def user(u=Depends(session_only)):
+def announce(request: Request):
+    """After a SUCCESSFUL write (the endpoint raised nothing): tell the open browser tabs what was edited so they reload it and the pushed
+    dashboard/state are recomputed. Runs for every router that uses `user` (so every data route), never for /api/auth/*."""
+    yield
+    if request.method not in ("GET", "HEAD", "OPTIONS"): hub.changed(request.url.path.split("/")[2]); feeds.resync()          # open tabs reload what changed; the exchange feeds re-plan
+
+
+def user(u=Depends(session_only), _=Depends(announce)):
     if u.must_change_password: raise HTTPException(403, "password change required")
     return u
 

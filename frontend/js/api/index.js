@@ -23,6 +23,7 @@ export const api = {
   },
   state: () => request('state'),
   collector: {set: collecting => send('POST', 'collector', {collecting})},
+  feeds: {set: enabled => send('POST', 'feeds', {enabled})},
   settings: {
     list: () => request('settings'),
     patch: values => send('PATCH', 'settings', {values}),

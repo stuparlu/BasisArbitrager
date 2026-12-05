@@ -4,22 +4,24 @@ import { Button, setLabel, setVariant, whileBusy } from '../../../components/but
 import { Card, Note } from '../../../components/card.js';
 import { DataTable } from '../../../components/data-table.js';
 import { NumberField } from '../../../components/fields/index.js';
-import { act, toast } from '../../../components/toast.js';
+import { act } from '../../../components/toast.js';
 import { h, render } from '../../../core/dom.js';
 import { fmt, fmtPx } from '../../../core/format.js';
 import { lifecycle } from '../../../core/lifecycle.js';
-import { ms } from '../../../core/settings.js';
 import { session } from '../../../core/session.js';
 
-const ageSeconds = (m, now) => m.fetched_at ? Math.round((now - m.fetched_at) / 1000) : null;
+/** Age of a quote in seconds. `now` is the SERVER clock as of the last push plus the time since it arrived (no skew against this computer's clock). */
+const ageSeconds = (m, now) => m.fetched_at ? Math.max(0, Math.round((now - m.fetched_at) / 1000)) : null;
+const isStale = age => age == null || age > 60;                                                         // no quote yet, or the collector is not refreshing it
+const ageText = age => age == null ? 'no data' : age + 's';
 
 const marketTable = (w, now) => DataTable({
   rows: w.markets, empty: 'no enabled markets on the watched exchanges',
-  rowClass: m => { const age = ageSeconds(m, now); return age == null || age > 60 ? 'stale' : ''; },       // no quote yet, or the collector is not refreshing it
+  rowClass: m => isStale(ageSeconds(m, now)) ? 'stale' : '',
   columns: [
     {label: 'Market', key: 'label', align: 'left'}, {label: 'Bid', render: m => fmtPx(m.bid)}, {label: 'Ask', render: m => fmtPx(m.ask)},
     {label: 'Bid size', render: m => fmt(m.bid_depth, 4)}, {label: 'Ask size', render: m => fmt(m.ask_depth, 4)}, {label: 'Fee bps', render: m => fmt(m.fee_taker_bps, 1)},
-    {label: 'Age', render: m => ageSeconds(m, now) == null ? 'no data' : ageSeconds(m, now) + 's'},
+    {label: 'Age', render: m => h('span', {class: 'age', 'data-fetched': m.fetched_at ?? '', text: ageText(ageSeconds(m, now))})},
   ]});
 
 const routeTable = w => DataTable({
@@ -40,30 +42,43 @@ export function createDashboard() {
   const life = lifecycle();
   const collectBtn = Button({label: 'Start collecting', onClick: toggleCollect});
   const interval = new NumberField({label: 'every', suffix: 's', inline: true, min: 5, max: 3600, value: 10}).onChange(saveInterval);
-  const refreshBtn = Button({label: 'Refresh now', variant: 'secondary', onClick: () => whileBusy(refreshBtn, async () => { await act(() => api.refresh()); load(); })});
+  const refreshBtn = Button({label: 'Refresh now', variant: 'secondary', onClick: () => whileBusy(refreshBtn, async () => { await act(() => api.refresh()); })});
   for (const x of [collectBtn, interval.el, refreshBtn]) x.classList.add('admin-only');          // the collector is run by an administrator
   const info = h('span', {class: 'mut'}), cards = h('div');
   const el = h('section', {}, h('h1', {text: 'Dashboard'}), h('div', {class: 'toolbar'}, collectBtn, interval.el, refreshBtn, info), cards);
 
-  async function load() {
-    if (session.activeId == null) return;
-    const d = await api.dashboard(session.activeId), s = d.state, now = Date.now();
+  let pushed = null, pushedAt = 0;                                  // the last dashboard message and when it arrived (local clock)
+  const serverNow = () => pushed.now + (Date.now() - pushedAt);
+
+  /** One pushed dashboard: the full state of the user's watchlist. */
+  function onPush(d) {
+    pushed = d; pushedAt = Date.now();
+    const s = d.state, now = d.now;
     setLabel(collectBtn, s.collecting ? 'Stop collecting' : 'Start collecting'); setVariant(collectBtn, s.collecting ? 'danger' : 'primary');
     if (document.activeElement !== interval.input) interval.value = s.interval_s;
     const errs = Object.values(s.errors || {});
     render(info, `${s.runs} runs${s.took_s != null ? `, last ${s.took_s}s` : ''}`, errs.length ? [' · ', h('span', {class: 'neg', text: `${errs.length} market error(s): ${errs[0]}`})] : null);
     render(cards, d.watches.length ? d.watches.map(w => watchCard(w, now)) : Card({class: 'mut'}, "Nothing on this user's watchlist yet. Add a pair on the Watchlist page."));
   }
+
+  /** Once a second the Age column counts on from the last push (a quote that stops being refreshed keeps ageing and turns grey). Local timer, no request. */
+  function tickAges() {
+    if (!pushed) return;
+    const now = serverNow();
+    for (const span of cards.querySelectorAll('span.age')) {
+      const age = ageSeconds({fetched_at: Number(span.dataset.fetched) || null}, now);
+      span.textContent = ageText(age); span.closest('tr')?.classList.toggle('stale', isStale(age));
+    }
+  }
   async function toggleCollect() {
     const on = collectBtn.textContent.startsWith('Start');
-    await act(() => (async () => { if (interval.number != null) await api.settings.patch({'collector.interval_s': interval.number}); return api.collector.set(on); })(), on ? 'Collecting' : 'Stopped'); load();
+    await act(() => (async () => { if (interval.number != null) await api.settings.patch({'collector.interval_s': interval.number}); return api.collector.set(on); })(), on ? 'Collecting' : 'Stopped');
   }
   function saveInterval() { return act(() => api.settings.patch({'collector.interval_s': interval.number}), 'Interval saved'); }
-  const poll = () => { if (!document.hidden) load().catch(() => {}); };
 
   return {
     id: 'dashboard', label: 'Dashboard', el,
-    show() { life.stop(); load().catch(e => toast(e.message, 'bad')); life.every(() => ms('ui.poll_s'), poll); },
+    show() { life.stop(); pushed = null; if (session.activeId != null) life.live('dashboard', {user_id: session.activeId}, onPush); life.every(1000, tickAges); },
     hide() { life.stop(); },
   };
 }

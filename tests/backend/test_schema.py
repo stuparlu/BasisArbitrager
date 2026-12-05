@@ -5,8 +5,8 @@ from backend import db
 from backend.db import migrate, tx
 from . import helpers as H
 
-VERSIONS = ["0001_initial", "0002_enums_mappings", "0003_settings", "0004_reports", "0005_auth"]
-Bad = db.DatabaseError            # IntegrityError (sqlite, constraint) and DataError (postgres enum) both derive from it
+VERSIONS = ["0001_initial", "0002_enums_mappings", "0003_settings", "0004_reports", "0005_auth", "0006_exchange_stream"]
+Bad = db.DatabaseError            # IntegrityError (constraint) and DataError (enum) both derive from it
 
 
 def one(sql, *a):

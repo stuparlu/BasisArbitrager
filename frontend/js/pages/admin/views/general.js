@@ -8,7 +8,8 @@ import { StatsRow } from '../../../components/stats.js';
 import { act, toast } from '../../../components/toast.js';
 import { h, render } from '../../../core/dom.js';
 import { lifecycle } from '../../../core/lifecycle.js';
-import { ms, loadSettings } from '../../../core/settings.js';
+import { FeedState } from '../../../components/feed-state.js';
+import { loadSettings } from '../../../core/settings.js';
 import { fmtBytes } from '../../../core/format.js';
 
 /** Overview counts, collector on/off, exchange adapter status. Interval and retention live in Admin > Settings. */
@@ -17,6 +18,7 @@ export function createGeneral() {
   const status = h('p', {class: 'mut'}), overview = h('div'), adapters = h('div');
   const toggle = Button({label: 'Start collecting', onClick: toggleCollector});
   const dbStatus = h('p', {class: 'mut'});
+  const feedStatus = h('div'), feedBtn = Button({label: 'Start feeds', onClick: toggleFeeds});
   const cleanBtn = Button({label: 'Clean up', variant: 'secondary', onClick: () => cleanUp()});
   const backupBtn = Button({label: 'Backup', variant: 'secondary', onClick: () => backup()});
   const loadBtn = Button({label: 'Load backup…', variant: 'danger', onClick: () => fileInput.click()});
@@ -25,15 +27,30 @@ export function createGeneral() {
     Card({title: 'Overview'}, overview),
     Card({title: 'Collector'}, status, h('div', {class: 'toolbar'}, toggle),
       Note('The collector fetches quotes for every enabled watchlist row. Interval and history retention are set in Admin > Settings.')),
+    Card({title: 'Live feeds'}, h('div', {class: 'toolbar'}, feedBtn), feedStatus,
+      Note('With the feeds on, an exchange streams its quotes over a websocket instead of one REST call per market and cycle. Needs: this master switch, the collector running, and the exchange\'s own Websocket switch (Admin > Exchanges). Markets without a fresh streamed value are fetched over REST. Limits per exchange: Admin > Settings.')),
     Card({title: 'Database'}, dbStatus, h('div', {class: 'toolbar'}, cleanBtn, backupBtn, loadBtn, fileInput),
       Note('Clean up resets the database to the state of a first start: no exchanges, accounts, pairs, watchlists, settings, reports or prices, only the user admin. Backup downloads everything, API credentials included in plain text, and password hashes, so keep the file private. Sessions are not included. Load replaces the whole database with a backup file made by the same app version.')),
     Card({title: 'Exchange adapters'}, adapters, Note('An exchange needs an adapter in backend/engine/exchanges/ before pairs can use it.')));
 
-  async function loadState() {
-    const s = await api.state();
+  function showState(s) {
     render(status, s.collecting ? h('span', {class: 'pos', text: `● collecting every ${s.interval_s}s`}) : h('span', {class: 'neg', text: '● collector is off'}),
       ` · ${s.runs} runs${s.took_s != null ? `, last ${s.took_s}s` : ''}`);
     setLabel(toggle, s.collecting ? 'Stop collecting' : 'Start collecting'); setVariant(toggle, s.collecting ? 'danger' : 'primary');
+    showFeeds(s);
+  }
+
+  function showFeeds(s) {
+    const f = s.feeds ?? {enabled: false, exchanges: {}};
+    setLabel(feedBtn, f.enabled ? 'Stop feeds' : 'Start feeds'); setVariant(feedBtn, f.enabled ? 'danger' : 'primary');
+    const age = c => c.last_message_ms ? Math.max(0, Math.round((s.now - c.last_message_ms) / 1000)) + 's ago' : '–';
+    render(feedStatus, DataTable({rows: Object.entries(f.exchanges).map(([name, x]) => ({id: name, name, ...x})), empty: 'no exchanges', columns: [
+      {label: 'Exchange', key: 'name', align: 'left'}, {label: 'State', render: x => FeedState(x.name, x.state)},
+      {label: 'Streaming', render: x => `${x.streaming} of ${x.markets}`}, {label: 'On REST (over cap)', key: 'capped'},
+      {label: 'Connections', render: x => x.connections.length}, {label: 'Reconnects', render: x => x.connections.reduce((n, c) => n + c.reconnects, 0)},
+      {label: 'Last message', render: x => x.connections.length ? age(x.connections.reduce((a, c) => (c.last_message_ms ?? 0) > (a.last_message_ms ?? 0) ? c : a)) : '–'},
+      {label: 'Error', align: 'left', render: x => h('span', {class: 'neg', text: x.connections.find(c => c.error)?.error ?? ''})},
+    ]}));
   }
 
   async function loadOverview() {
@@ -72,15 +89,24 @@ export function createGeneral() {
     if (ok) { await loadSettings(); setTimeout(() => location.reload(), 1200); }
   }
 
+  async function toggleFeeds() {
+    const on = feedBtn.textContent.startsWith('Start');
+    await act(() => api.feeds.set(on), on ? 'Feeds on' : 'Feeds off');
+  }
+
   async function toggleCollector() {
     const on = toggle.textContent.startsWith('Start');
-    await act(() => api.collector.set(on), on ? 'Collecting' : 'Stopped'); loadState();
+    await act(() => api.collector.set(on), on ? 'Collecting' : 'Stopped');
   }
 
   const fail = e => toast(e.message, 'bad');
   return {
     id: 'general', label: 'Overview & collector', el,
-    show() { life.stop(); loadState().catch(fail); loadOverview().catch(fail); loadDb().catch(fail); life.every(() => ms('ui.poll_s'), () => { if (!document.hidden) loadState().catch(() => {}); }); },
+    show() {
+      life.stop(); life.live('state', {}, showState); loadOverview().catch(fail); loadDb().catch(fail);
+      life.changed(['users', 'exchanges', 'accounts', 'pairs', 'markets'], () => loadOverview().catch(() => {}));      // the counts follow edits made anywhere
+      life.changed(['database', 'refresh', 'collector'], () => loadDb().catch(() => {}));
+    },
     hide() { life.stop(); },
   };
 }

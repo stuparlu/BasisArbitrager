@@ -2,6 +2,7 @@
 import time
 
 from ..engine import exchanges as adapters
+from ..engine.feeds import feeds
 from ..repository import quotes
 
 from ..repository import settings
@@ -10,19 +11,23 @@ BOOK_TTL = {"orderbook": "book.ttl_orderbook_s", "quotes": "book.ttl_quotes_s"} 
 _cache = {}
 
 
-def _get_book(m, depth):
-    adapter = adapters.get(m["exchange"])
-    if not adapter: raise ValueError(f"no order-book fetcher for exchange '{m['exchange']}' yet - add an adapter in backend/engine/exchanges/")
-    depth = max(1, min(int(depth), settings.value("book.max_depth"))); key = (m["id"], depth); now = time.time()
-    hit = _cache.get(key)
-    if hit and now - hit[0] < settings.value(BOOK_TTL[hit[1]["kind"]]): return dict(hit[1], cached=True)
-    b = adapter.book(m, depth); b["ts"] = int(now * 1000); b["cached"] = False
+def _summary(b):
     if b["kind"] == "orderbook":
         bid, ask = (b["bids"][0][0] if b["bids"] else None), (b["asks"][0][0] if b["asks"] else None)
     else:
         l0 = b["levels"][0]; bid, ask = l0["sell_px"], l0["buy_px"]
     mid = (bid + ask) / 2 if bid and ask else (bid or ask)
-    b["summary"] = dict(bid=bid, ask=ask, mid=mid, spread_bps=round((ask - bid) / mid * 1e4, 2) if bid and ask else None)
+    return dict(bid=bid, ask=ask, mid=mid, spread_bps=round((ask - bid) / mid * 1e4, 2) if bid and ask else None)
+
+
+def _get_book(m, depth):
+    adapter = adapters.get(m["exchange"])
+    if not adapter: raise ValueError(f"no order-book fetcher for exchange '{m['exchange']}' yet - add an adapter in backend/engine/exchanges/")
+    depth = max(1, min(int(depth), settings.value("book.max_depth"))); key = (m["id"], depth); now = time.time()
+    if adapter.streamable and (s := feeds.book(m, depth)): return dict(s, cached=False, summary=_summary(s))        # live over the exchange websocket, nothing to cache
+    hit = _cache.get(key)
+    if hit and now - hit[0] < settings.value(BOOK_TTL[hit[1]["kind"]]): return dict(hit[1], cached=True)
+    b = adapter.book(m, depth); b["ts"] = int(now * 1000); b["cached"] = False; b["summary"] = _summary(b)
     _cache[key] = (now, b)
     if len(_cache) > settings.value("book.cache_entries"): _cache.clear()
     return b

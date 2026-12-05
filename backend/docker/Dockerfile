@@ -11,7 +11,7 @@ ENV PATH=/opt/venv/bin:$PATH
 COPY backend/requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt
 
-# ---- 2. build: assemble the application tree, byte-compile it and prove the SQLite migrations apply (fails the build otherwise)
+# ---- 2. build: assemble the application tree and byte-compile it (the data image's build applies the migrations to a real postgres)
 FROM dependencies AS build
 WORKDIR /build
 COPY backend/ ./app/backend/
@@ -19,7 +19,6 @@ COPY data/migrations ./app/data/migrations
 RUN rm -rf app/backend/docker app/backend/logs \
  && find app -name __pycache__ -prune -exec rm -rf {} + \
  && python -m compileall -q app/backend \
- && python -c "import glob, sqlite3; c = sqlite3.connect(':memory:'); [c.executescript(open(f).read()) for f in sorted(glob.glob('app/data/migrations/sqlite/*.sql'))]; assert not c.execute('PRAGMA foreign_key_check').fetchall()" \
  && mkdir -p app/frontend          # app.py mounts <root>/frontend at import; the UI itself is served by the frontend image
 
 # ---- 3. runtime: python interpreter + venv + built app, non-root
@@ -32,14 +31,12 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --system --gid ${APP_GID} basisarbitrager \
  && useradd --system --uid ${APP_UID} --gid ${APP_GID} --no-create-home --shell /usr/sbin/nologin basisarbitrager \
- && mkdir -p /var/lib/basisarbitrager /run/basisarbitrager /run/basisarbitrager-db && chown basisarbitrager:basisarbitrager /var/lib/basisarbitrager /run/basisarbitrager /run/basisarbitrager-db
+ && mkdir -p /run/basisarbitrager /run/basisarbitrager-db && chown basisarbitrager:basisarbitrager /run/basisarbitrager /run/basisarbitrager-db
 COPY --from=dependencies /opt/venv /opt/venv
 COPY --from=build /build/app /app
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    DB_CONNECTION_TYPE=sqlite \
-    BASISARBITRAGER_DB=/var/lib/basisarbitrager/arb.db \
     DB_SOCKET_DIR=/run/basisarbitrager-db \
     DB_NAME=basisarbitrager \
     DB_USER=basisarbitrager \

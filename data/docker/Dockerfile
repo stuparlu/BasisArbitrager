@@ -1,5 +1,4 @@
-# BasisArbitrager database image: PostgreSQL on a UNIX SOCKET only (no TCP), data in /var/lib/basisarbitrager/pgdata.
-# PostgreSQL only; SQLite is a file handled inside the backend image. Build context = project root (see build.sh).
+# BasisArbitrager database image: PostgreSQL on a UNIX SOCKET only (no TCP), data in /var/lib/basisarbitrager/pgdata. Build context = project root (see build.sh).
 ARG DEBIAN_TAG=trixie-slim
 
 # ---- 1. dependencies: PostgreSQL server (no default cluster is created; the entrypoint runs initdb itself)

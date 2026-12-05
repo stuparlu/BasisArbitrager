@@ -7,7 +7,6 @@ import { toast } from '../../../components/toast.js';
 import { h, render } from '../../../core/dom.js';
 import { fmt, fmtDateTime, fmtPx } from '../../../core/format.js';
 import { lifecycle } from '../../../core/lifecycle.js';
-import { ms } from '../../../core/settings.js';
 import { session } from '../../../core/session.js';
 import { atRightEdge } from '../../../core/viewport.js';
 
@@ -25,7 +24,7 @@ const fromLocalInput = s => s ? new Date(s).getTime() : NaN;
  *  with every new collector cycle; panning/zooming away from the right edge pauses it. */
 export function createHistory() {
   const life = lifecycle();
-  let watches = [], exchanges = [], seq = 0, lastRun = null;      // lastRun: last collector cycle already drawn
+  let watches = [], exchanges = [], seq = 0, lastRun = null, latestRun = null;      // lastRun: last collector cycle already drawn; latestRun: the newest one the server announced
   let view = null, follow = true, bounds = {first_ts: null, last_ts: null}, timer = null;
   const exName = id => exchanges.find(e => e.id === id)?.name ?? `#${id}`;
 
@@ -49,7 +48,7 @@ export function createHistory() {
 
   const now = () => Date.now();
   /** How close to 'now' the right edge must be to count as following live data. */
-  const tolerance = () => Math.max(2 * (ms('ui.poll_s') || 3000), (view ? (view.to - view.from) * 0.02 : 0));
+  const tolerance = () => Math.max(6000, (view ? (view.to - view.from) * 0.02 : 0));
   const limits = () => ({min: Math.min(bounds.first_ts ?? view.from, view.from), max: Math.max(now(), view.to)});
 
   /** The window to draw: when the stored data starts inside the window (e.g. 1 hour asked, 5 minutes collected) the empty lead-in is cut off. */
@@ -101,7 +100,7 @@ export function createHistory() {
     if (!id) { price.draw([], []); gapChart.draw([], []); render(priceLegend); render(gapLegend); info.textContent = 'Add a pair to the watchlist first.'; return; }
     if (follow) { const span = view.to - view.from; view = {from: now() - span, to: now()}; }      // slide the window to now
     const asked = view;
-    const seen = (await api.state()).last_run_ms;                    // read BEFORE the data so a cycle landing in between still triggers a redraw
+    const seen = latestRun;                                          // read BEFORE the data so a cycle landing in between still triggers a redraw
     const hist = await api.history(id, asked);
     lastRun = seen;
     if (my !== seq || view !== asked) return;                         // a newer selection or gesture was made while this request was in flight (it schedules its own fetch)
@@ -123,17 +122,16 @@ export function createHistory() {
     render(live, follow ? null : h('span', {class: 'mut', text: 'paused (not at the latest data) – Reset to follow'}));
   }
 
-  async function poll() {                                             // cheap state check every ui.poll_s; redraw only when a new collector cycle has landed
-    if (document.hidden) return;
-    try {
-      const s = await api.state();
-      if (auto.value && follow && s.last_run_ms !== lastRun) { lastRun = s.last_run_ms; await fetchWindow(); }
-    } catch (e) { /* next tick retries */ }
+  /** The server announces every finished collector cycle (state topic): the chart is a stored window, so it is fetched again, never pushed point by point. */
+  async function onState(s) {
+    latestRun = s.last_run_ms;
+    if (lastRun === null) { lastRun = latestRun; return; }            // first announcement after opening: what the first fetch drew is current
+    if (auto.value && follow && latestRun !== lastRun) { lastRun = latestRun; await fetchWindow().catch(() => {}); }
   }
 
   return {
     id: 'history', label: 'History', el,
-    show() { life.stop(); load().catch(fail); life.every(() => ms('ui.poll_s'), poll); life.on(window, 'resize', () => { price.setView(view); gapChart.setView(view); }); },
+    show() { life.stop(); lastRun = latestRun = null; life.live('state', {}, onState); load().catch(fail); life.on(window, 'resize', () => { price.setView(view); gapChart.setView(view); }); },
     hide() { life.stop(); clearTimeout(timer); },
   };
 }

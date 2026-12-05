@@ -1,7 +1,7 @@
-"""Versioned migrations. Files data/migrations/<engine>/NNNN_name.sql are applied in name order, each once, inside one
+"""Versioned migrations. Files data/migrations/postgres/NNNN_name.sql are applied in name order, each once, inside one
 transaction, and recorded in the schema_migrations table (version, checksum, applied_at). Applied files must not be edited
 (a changed checksum only logs a warning); schema changes go into a new numbered file.
-CLI (project root): python -m backend.db.migrate [status|up]   (engine from DB_CONNECTION_TYPE)"""
+CLI (project root): python -m backend.db.migrate [status|up]"""
 import hashlib, logging, re, sys
 
 log = logging.getLogger("basisarbitrager.migrate")
@@ -38,9 +38,8 @@ def run(db):
             if done[v] != s: log.warning("migration %s was edited after it was applied", v)
         else: todo.append((v, s, sql))
     if not todo: return []
-    db.backup()
     for v, s, sql in todo:
-        db.apply(v, s, sql); log.info("applied migration %s (%s)", v, db.name)
+        db.apply(v, s, sql); log.info("applied migration %s", v)
     return [v for v, _, _ in todo]
 
 

@@ -8,20 +8,31 @@ import { CheckboxField, SelectField, TextField } from '../../../components/field
 import { Form } from '../../../components/form.js';
 import { act, toast } from '../../../components/toast.js';
 import { h, render } from '../../../core/dom.js';
+import { FeedState, updateFeedStates } from '../../../components/feed-state.js';
+import { lifecycle } from '../../../core/lifecycle.js';
+import { SettingsCard } from '../../../components/settings-card.js';
 
 const KINDS = ['cex', 'dex'].map(k => ({value: k, label: k}));
 
 /** Exchanges the app knows. Adding one only creates the row; it needs an adapter in backend/engine/exchanges/ before pairs can use it. */
 export function createExchanges() {
   let exchanges = [];
-  const tableHost = h('div');
+  const opened = new Set();                 // titles of the cards the user unfolded: kept across the redraws a push causes
+  const fold = title => ({open: opened.has(title), onToggle: o => o ? opened.add(title) : opened.delete(title)});
+  const tableHost = h('div'), limitsHost = h('div');
   const name = new TextField({label: 'Name', placeholder: 'okx'}), kind = new SelectField({label: 'Kind', options: KINDS});
   const base = new TextField({label: 'API base URL', placeholder: 'https://www.okx.com', width: 'wide'});
   const form = Form({onSubmit: add}, name.el, kind.el, base.el, Button({label: 'Add exchange', submit: true}));
-  const el = h('section', {}, h('h1', {text: 'Exchanges'}), Card({title: 'Exchanges'}, tableHost),
-    Card({title: 'Add exchange'}, form, h('p', {class: 'mut'}, 'Adding an exchange only creates the row. It needs an adapter in ', h('code', {text: 'backend/engine/exchanges/'}), ' before pairs can use it.')));
+  const el = h('section', {}, h('h1', {text: 'Exchanges'}), Card({title: 'Exchanges'}, tableHost), limitsHost,
+    Card({title: 'Add exchange', collapsible: fold('Add exchange')}, form, h('p', {class: 'mut'}, 'Adding an exchange only creates the row. It needs an adapter in ', h('code', {text: 'backend/engine/exchanges/'}), ' before pairs can use it. The Websocket switch streams that exchange\'s quotes instead of fetching them; it also needs the feed master switch (Admin > Overview) and a running collector. The limits of each streaming exchange are in its card below.')));
 
-  async function load() { exchanges = await api.exchanges.list(); draw(); }
+  const life = lifecycle();
+  async function load() {
+    const [list, all] = await Promise.all([api.exchanges.list(), api.settings.list()]); exchanges = list; draw();
+    render(limitsHost, exchanges.filter(e => e.streamable).map(e => SettingsCard({
+      title: `Websocket limits: ${e.name}`, rows: all.filter(s => s.key.startsWith(`feed.${e.name}.`)), reload: load, collapsible: fold(`Websocket limits: ${e.name}`), saveLabel: `Save ${e.name} limits`,
+      intro: h('p', {class: 'mut'}, `Rules of the ${e.name} websocket (streams per connection, message pace, ping, reconnect age, how many markets and live books may stream). Change them here when the exchange changes its limits; they apply at once.`)})));
+  }
 
   function draw() {
     render(tableHost, DataTable({rows: exchanges, empty: 'no exchanges', columns: [
@@ -29,6 +40,9 @@ export function createExchanges() {
       {label: 'API base', align: 'left', render: e => h('code', {text: e.api_base})},
       {label: 'Fetcher', render: e => Badge(e.fetcher ? 'ready' : 'missing', e.fetcher ? 'ok' : 'bad')},
       {label: 'Accounts', key: 'accounts_count'}, {label: 'Markets', key: 'markets_count'},
+      {label: 'Websocket', render: e => e.streamable
+        ? h('span', {class: 'chips'}, new CheckboxField({checked: e.stream_enabled}).onChange(async ev => { await act(() => api.exchanges.patch(e.id, {stream_enabled: ev.target.checked})); load(); }).el, FeedState(e.name, e.stream_state))
+        : h('span', {class: 'mut', text: 'not supported'})},
       {label: 'Enabled', render: e => new CheckboxField({checked: e.enabled}).onChange(async ev => { await act(() => api.exchanges.patch(e.id, {enabled: ev.target.checked})); load(); }).el},
       actionsColumn(e => [
         Button({label: 'Edit URL', variant: 'secondary', size: 'sm', onClick: () => editUrl(e)}),
@@ -49,5 +63,5 @@ export function createExchanges() {
     if (await act(() => api.exchanges.add({name: name.value, kind: kind.value, api_base: base.value}), 'Exchange added')) { name.clear(); base.clear(); load(); }
   }
 
-  return {id: 'exchanges', label: 'Exchanges', el, show() { load().catch(e => toast(e.message, 'bad')); }, hide() {}};
+  return {id: 'exchanges', label: 'Exchanges', el, show() { life.stop(); load().catch(e => toast(e.message, 'bad')); life.changed(['exchanges'], () => load().catch(() => {})); life.live('state', {}, s => updateFeedStates(el, s.feeds?.exchanges)); }, hide() { life.stop(); }};
 }

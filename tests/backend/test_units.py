@@ -1,4 +1,4 @@
-"""Small pieces: input validation, entity mapping, constraint-error wording, the adapter base class and the Postgres/SQLite row contract."""
+"""Small pieces: input validation, entity mapping, constraint-error wording, the adapter base class and the Postgres row contract."""
 import pytest
 
 from backend import db

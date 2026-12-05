@@ -1,5 +1,5 @@
 """Database maintenance for the admin: statistics, cleanup (= reset to the first-start state), backup (download) and load (restore).
-The backup is a gzip-compressed JSON-lines file, engine neutral (a sqlite backup loads into postgres and back):
+The backup is a gzip-compressed JSON-lines file, the whole database as data (every table, parents first):
   line 1   {"app": "basisarbitrager", "format": 1, "engine", "migrations": [...], "created_at"}
   then     {"t": table, "c": [columns], "r": [[row values], ...]}   one line per batch, parents first
   last     {"end": true, "rows": {table: count}}                    a file without it is truncated and is refused

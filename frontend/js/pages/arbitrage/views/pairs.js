@@ -9,6 +9,7 @@ import { Form, FormRow } from '../../../components/form.js';
 import { act, toast } from '../../../components/toast.js';
 import { session } from '../../../core/session.js';
 import { h, render } from '../../../core/dom.js';
+import { lifecycle } from '../../../core/lifecycle.js';
 
 const TYPES = ['spot', 'perp', 'dex'].map(t => ({value: t, label: t}));
 const SYMBOL_LABEL = 'Market symbol / token address';
@@ -51,6 +52,7 @@ export function createPairs(ctx) {
     if (r) { base.clear(); rows = []; render(marketsHost); detailId = r.id; load(); }
   }
 
+  const life = lifecycle();
   async function load() {
     [pairs, exchanges] = await Promise.all([api.pairs.list(), api.exchanges.list()]);
     drawPairs(); drawDetail();
@@ -106,5 +108,5 @@ export function createPairs(ctx) {
     if (await act(() => api.markets.remove(m.id), 'Market removed')) load();
   }
 
-  return {id: 'pairs', label: 'Pairs & markets', el, show() { load().catch(e => toast(e.message, 'bad')); }, hide() {}};
+  return {id: 'pairs', label: 'Pairs & markets', el, show() { life.stop(); load().catch(e => toast(e.message, 'bad')); life.changed(['pairs', 'markets', 'exchanges'], () => load().catch(() => {})); }, hide() { life.stop(); }};
 }

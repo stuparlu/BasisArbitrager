@@ -3,6 +3,7 @@ Raises Unauthorized (401), Throttled (429); the controller turns them into HTTP 
 import time
 
 from .. import security
+from ..engine import hub
 from ..repository import auth as repo, settings, users as users_repo
 from . import validation as v
 
@@ -87,7 +88,10 @@ def session_user(token):
 
 
 def logout(token):
-    if token: repo.delete_session(security.token_hash(token))
+    if not token: return
+    s = repo.find_session(security.token_hash(token))
+    repo.delete_session(security.token_hash(token))
+    if s: hub.drop_session(s["id"])                          # its open live connection ends with it
 
 
 def change_password(user, session_id, current, new):
@@ -97,4 +101,5 @@ def change_password(user, session_id, current, new):
     new = check_password(new)
     if new == current: raise ValueError("the new password must differ from the current one")
     repo.set_password(user.id, security.hash_password(new), False, keep_session=session_id)
+    hub.drop_user(user.id, keep_session=session_id)          # the other sessions ended, so do their live connections
     return {"changed": True}

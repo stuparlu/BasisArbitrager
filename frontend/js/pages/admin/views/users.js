@@ -8,6 +8,7 @@ import { CheckboxField, PasswordField, TextField } from '../../../components/fie
 import { Form } from '../../../components/form.js';
 import { act, toast } from '../../../components/toast.js';
 import { h, render } from '../../../core/dom.js';
+import { lifecycle } from '../../../core/lifecycle.js';
 import { refreshUsers, session } from '../../../core/session.js';
 
 const when = ms => ms ? new Date(ms).toLocaleString() : '–';
@@ -22,6 +23,7 @@ export function createUsers() {
     Card({title: 'Create user'}, Form({onSubmit: add}, name.el, email.el, password.el, admin.el, Button({label: 'Create user', submit: true})),
       Note('The password needs the minimum length set in Admin > Settings (Authentication).')));
 
+  const life = lifecycle();
   async function load() { await refreshUsers(); draw(); }
 
   const flag = (u, key) => new CheckboxField({checked: u[key]}).onChange(async ev => { if (!await act(() => api.users.patch(u.id, {[key]: ev.target.checked}))) { ev.target.checked = !ev.target.checked; return; } load(); }).el;
@@ -67,5 +69,5 @@ export function createUsers() {
     }
   }
 
-  return {id: 'users', label: 'Users', el, show() { load().catch(e => toast(e.message, 'bad')); }, hide() {}};
+  return {id: 'users', label: 'Users', el, show() { life.stop(); load().catch(e => toast(e.message, 'bad')); life.changed(['users'], () => load().catch(() => {})); }, hide() { life.stop(); }};
 }

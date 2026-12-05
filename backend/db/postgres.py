@@ -1,20 +1,22 @@
-"""PostgreSQL engine over a UNIX SOCKET (no TCP), migrations in data/migrations/postgres/.
-Env: DB_SOCKET_DIR (default /run/basisarbitrager-db), DB_PORT (5432, only names the socket file), DB_NAME (basisarbitrager), DB_USER (basisarbitrager, peer auth).
-The repositories are written with sqlite-style '?' placeholders and sqlite-style rows; this module adapts both so the SQL stays shared."""
+"""PostgreSQL over a UNIX SOCKET (no TCP), migrations in data/migrations/postgres/.
+Env: DB_SOCKET_DIR (default /run/basisarbitrager-db), DB_PORT (5432, only names the socket file), DB_NAME (basisarbitrager), DB_USER (basisarbitrager, peer auth),
+BASISARBITRAGER_MIGRATIONS (migrations root, default data/migrations), DB_CONNECT_WAIT_S (how long start-up waits for the server).
+The repositories are written with '?' placeholders and rows that read like dicts and tuples; this module adapts both to the driver."""
 import os, re, time
 from contextlib import contextmanager
+from pathlib import Path
 
 import psycopg
 from psycopg.types.string import TextLoader
 
-from .base import Database
+ROOT = Path(__file__).resolve().parents[2]
 
 _TABLE = "CREATE TABLE IF NOT EXISTS schema_migrations(version TEXT PRIMARY KEY, checksum TEXT NOT NULL, applied_at BIGINT NOT NULL)"
 _INSERT = re.compile(r"^\s*INSERT\s+INTO\s+(\w+)", re.I)
 
 
 class Row(tuple):
-    """Like sqlite3.Row: row[0], row['col'], row.keys(), dict(row)."""
+    """A row that reads like a tuple and like a dict: row[0], row['col'], row.keys(), dict(row)."""
     def __new__(cls, names, values):
         r = super().__new__(cls, values); r._names = names; return r
     def __getitem__(self, k): return super().__getitem__(self._names.index(k) if isinstance(k, str) else k)
@@ -44,12 +46,12 @@ class Cursor:
 
 
 class Connection:
-    """The slice of the sqlite3 connection API the repositories use."""
+    """The slice of a DB-API connection the repositories use: execute(sql, params) with '?' placeholders, cursor.lastrowid, rowcount."""
     def __init__(self, raw, id_tables): self.raw, self._id_tables = raw, id_tables
 
     def execute(self, sql, params=()):
         m = _INSERT.match(sql)
-        returning = bool(m and m.group(1).lower() in self._id_tables() and "returning" not in sql.lower())    # sqlite's lastrowid
+        returning = bool(m and m.group(1).lower() in self._id_tables() and "returning" not in sql.lower())    # cursor.lastrowid
         q = (_placeholders(sql) if params else sql) + (" RETURNING id" if returning else "")
         cur = self.raw.execute(q, tuple(params) if params else None)
         last = None
@@ -58,20 +60,20 @@ class Connection:
         return Cursor(cur, last)
 
 
-class PostgresDatabase(Database):
+class PostgresDatabase:
     name = "postgres"
-    integrity_error = psycopg.IntegrityError
-    database_error = psycopg.DatabaseError
+    integrity_error = psycopg.IntegrityError          # constraint / foreign-key / trigger failures
+    database_error = psycopg.DatabaseError            # any other driver error
 
     def __init__(self):
-        super().__init__()
+        self.migrations = Path(os.environ.get("BASISARBITRAGER_MIGRATIONS") or ROOT / "data" / "migrations") / self.name
         self.conninfo = dict(host=os.environ.get("DB_SOCKET_DIR", "/run/basisarbitrager-db"), port=int(os.environ.get("DB_PORT", "5432")),
                              dbname=os.environ.get("DB_NAME", "basisarbitrager"), user=os.environ.get("DB_USER", "basisarbitrager"), connect_timeout=10)
         self._ids = None
 
     def _connect(self):
         c = psycopg.connect(**self.conninfo, cursor_factory=psycopg.ClientCursor, row_factory=_row_factory)   # client-side binding: '? IS NULL' works untyped
-        c.adapters.register_loader("jsonb", TextLoader)          # JSON array columns come back as text, like SQLite
+        c.adapters.register_loader("jsonb", TextLoader)          # JSON array columns come back as text
         return c
 
     def _id_tables(self):
@@ -107,7 +109,8 @@ class PostgresDatabase(Database):
             except psycopg.OperationalError:
                 if time.time() > deadline: raise
                 time.sleep(1)
-        return super().init()
+        from . import migrate
+        return migrate.run(self)
 
     def applied(self):
         with self.tx() as c:

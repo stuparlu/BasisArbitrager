@@ -9,6 +9,7 @@ import { Form } from '../../../components/form.js';
 import { askConfirm } from '../../../components/dialog.js';
 import { act, toast } from '../../../components/toast.js';
 import { h, render } from '../../../core/dom.js';
+import { lifecycle } from '../../../core/lifecycle.js';
 import { session } from '../../../core/session.js';
 
 /** What the active user watches: add / pause / remove rows, min gap and the exchanges compared. */
@@ -32,6 +33,7 @@ export function createWatchlist() {
     exch.setOptions(exOptions(p), p ? p.supported_exchanges : []);
   }
 
+  const life = lifecycle();
   async function load() {
     [watches, pairs, exchanges] = await Promise.all([api.watchlist.list(session.activeId), api.pairs.list(), api.exchanges.list()]);
     scope.textContent = session.user ? `(${session.user.username})` : '';
@@ -68,5 +70,5 @@ export function createWatchlist() {
     if (await act(() => api.watchlist.add({user_id: session.activeId, pair_id: pair.number, exchange_ids: exch.value, min_gap_bps: gap.number || 0}), 'Added to watchlist')) load();
   }
 
-  return {id: 'watchlist', label: 'Watchlist', el, show() { load().catch(e => toast(e.message, 'bad')); }, hide() {}};
+  return {id: 'watchlist', label: 'Watchlist', el, show() { life.stop(); load().catch(e => toast(e.message, 'bad')); life.changed(['watchlist', 'pairs', 'markets', 'exchanges'], () => load().catch(() => {})); }, hide() { life.stop(); }};
 }

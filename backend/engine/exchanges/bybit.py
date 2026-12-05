@@ -1,14 +1,50 @@
-import hashlib, hmac, time
+import hashlib, hmac, json, time
 
 import requests
 
 from ...repository import settings
-from .base import Exchange
+from .base import BookGap, BookStream, Exchange
 from .http import get_json
+
+
+class BybitBook(BookStream):
+    """`orderbook.50.<SYMBOL>`: a snapshot, then deltas (size 0 removes a level). `u` counts the pushes: a gap breaks the book, `u == 1` is a snapshot after a venue restart."""
+    depth = 50
+
+    def __init__(self, category, symbol):
+        self.topic, self.url = f"orderbook.50.{symbol}", f"wss://stream.bybit.com/v5/public/{category}"
+        self.bids, self.asks, self.u, self.ready = {}, {}, None, False
+
+    def subscribe(self): return [json.dumps({"op": "subscribe", "args": [self.topic]})]
+
+    def ping(self): return json.dumps({"op": "ping"})
+
+    def feed(self, raw):
+        try: msg = json.loads(raw)
+        except ValueError: return False
+        if not isinstance(msg, dict) or msg.get("topic") != self.topic: return False
+        d = msg.get("data") or {}
+        try:
+            u = int(d["u"]); b = [(float(p), float(q)) for p, q in d.get("b") or []]; a = [(float(p), float(q)) for p, q in d.get("a") or []]
+        except (KeyError, TypeError, ValueError): return False
+        if msg.get("type") == "snapshot" or u == 1: self.bids, self.asks, self.ready = {}, {}, True
+        elif not self.ready: return False                                  # a delta before the first snapshot
+        elif u != self.u + 1: raise BookGap(f"update id {u} after {self.u}")
+        for side, levels in ((self.bids, b), (self.asks, a)):
+            for p, q in levels:
+                if q == 0: side.pop(p, None)
+                else: side[p] = q
+        self.u = u
+        return True
+
+    def top(self, n):
+        if not self.ready: return None
+        return ([[p, self.bids[p]] for p in sorted(self.bids, reverse=True)[:n]], [[p, self.asks[p]] for p in sorted(self.asks)[:n]])
 
 
 class Bybit(Exchange):
     name = "bybit"
+    streamable = True
 
     @staticmethod
     def _category(m): return "spot" if m["market_type"] == "spot" else "linear"
@@ -23,6 +59,32 @@ class Bybit(Exchange):
     def book(self, m, depth):
         r = get_json(f"{m['api_base']}/v5/market/orderbook", category=self._category(m), symbol=m["market_symbol"], limit=min(depth, 200))["result"]
         return dict(kind="orderbook", bids=[[float(p), float(q)] for p, q in r["b"]][:depth], asks=[[float(p), float(q)] for p, q in r["a"]][:depth])
+
+    # ---- websocket feed: public v5 `orderbook.1.<SYMBOL>` (each push is the full best bid/ask), one connection per category (spot, linear)
+    def stream_group(self, m): return self._category(m)
+
+    def stream_url(self, group): return f"wss://stream.bybit.com/v5/public/{group}"
+
+    def stream_topic(self, m): return f"orderbook.1.{m['market_symbol']}"
+
+    def stream_subscribe(self, topics, subscribe=True):
+        n = settings.value("feed.bybit.subscribe_batch"); topics = sorted(topics)
+        return [json.dumps({"op": "subscribe" if subscribe else "unsubscribe", "args": topics[i:i + n]}) for i in range(0, len(topics), n)]
+
+    def stream_ping(self): return json.dumps({"op": "ping"})
+
+    def stream_parse(self, raw):
+        try: msg = json.loads(raw)
+        except ValueError: return []
+        if not isinstance(msg, dict) or not str(msg.get("topic", "")).startswith("orderbook.1."): return []
+        d = msg.get("data") or {}
+        try:
+            (bp, bq), (ap, aq) = d["b"][0], d["a"][0]                # a push that lacks one side (a delta) is not a complete quote: skip it
+            bp, ap = float(bp), float(ap)
+        except (KeyError, IndexError, TypeError, ValueError): return []
+        return [(msg["topic"], dict(bid=bp, ask=ap, price=(bp + ap) / 2, bid_depth=float(bq), ask_depth=float(aq)))]
+
+    def book_stream(self, m): return BybitBook(self._category(m), m["market_symbol"])
 
     def validate(self, ex, market_type, symbol, quote):
         if market_type not in ("spot", "perp"): raise ValueError("bybit markets are 'spot' or 'perp'")

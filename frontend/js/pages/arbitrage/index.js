@@ -9,7 +9,7 @@ import { createWatchlist } from './views/watchlist.js';
 
 export const DEFAULT_VIEW = 'dashboard';
 
-/** The arbitrage monitor: one tab per view. Each view is {id, label, el, show(), hide()}; only the active one is shown (and polls). */
+/** The arbitrage monitor: one tab per view. Each view is {id, label, el, show(), hide()}; only the active one is shown (and subscribed to live data). */
 export function createArbitragePage() {
   let liveTarget = null, current = null;
   const ctx = {
