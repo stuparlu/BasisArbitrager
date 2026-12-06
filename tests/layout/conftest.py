@@ -1,0 +1,102 @@
+"""Layout checks in a real browser (headless Chromium of the tests image) against the frontend files, with every /api call and the live websocket stubbed:
+no stack, no database, nothing on the host. The page is the real UI; only the data is canned."""
+import functools, http.server, json, pathlib, re, socketserver, sys, threading, time
+
+import pytest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]          # app/ (in the tests image: /app)
+sys.path.insert(0, str(ROOT))
+FRONTEND = ROOT / "frontend"
+NOW = int(time.time() * 1000)
+
+from backend.entity import SETTINGS                          # noqa: E402  (the real registry: every setting row the Settings page really shows)
+
+
+def _settings():
+    return [dict(key=s.key, group=s.group, label=s.label, help=s.help, type=s.type, unit=s.unit, min=s.min, max=s.max,
+                 default=s.public(s.default), value=s.public(s.default), is_default=True) for s in SETTINGS]
+
+
+ME = dict(id=1, username="admin", email=None, is_admin=True, is_active=True, must_change_password=False, has_password=True, created_at=NOW, last_login_at=NOW, accounts_count=1, watchlist_count=2)
+USERS = [ME, dict(ME, id=2, username="bob", email="bob@example.com", is_admin=False, accounts_count=0, watchlist_count=0)]
+EXCHANGES = [
+    dict(id=1, name="binance", kind="cex", api_base="https://api.binance.com", enabled=True, created_at=NOW, accounts_count=0, markets_count=2, stream_enabled=True, fetcher=True, streamable=True, stream_state="off", stream_reason="collector is off"),
+    dict(id=2, name="bybit", kind="cex", api_base="https://api.bybit.com", enabled=True, created_at=NOW, accounts_count=1, markets_count=2, stream_enabled=False, fetcher=True, streamable=True, stream_state="off"),
+    dict(id=3, name="jupiter", kind="dex", api_base="https://lite-api.jup.ag", enabled=True, created_at=NOW, accounts_count=0, markets_count=1, stream_enabled=False, fetcher=True, streamable=False, stream_state="unsupported")]
+MARKETS = [dict(id=i, pair_id=1, exchange_id=e["id"], exchange=e["name"], kind=e["kind"], api_base=e["api_base"], market_type="spot", market_symbol="BTCUSDT", fee_taker_bps=10.0, enabled=True) for i, e in enumerate(EXCHANGES[:2], 1)]
+PAIRS = [dict(id=1, base_symbol="BTC", quote_symbol="USDT", supported_exchanges=[1, 2], created_at=NOW, name="BTC/USDT", markets=MARKETS, watchers=1),
+         dict(id=2, base_symbol="ETH", quote_symbol="BTC", supported_exchanges=[1, 2], created_at=NOW, name="ETH/BTC", markets=[], watchers=0)]
+WATCH = [dict(id=1, user_id=1, pair_id=1, exchange_ids=[1, 2], min_gap_bps=0.0, enabled=True, created_at=NOW, pair="BTC/USDT"),
+         dict(id=2, user_id=1, pair_id=2, exchange_ids=[1, 2], min_gap_bps=12.5, enabled=False, created_at=NOW, pair="ETH/BTC")]
+ACCOUNTS = [dict(id=1, user_id=1, exchange_id=2, label="main", is_demo=True, enabled=True, user="admin", exchange="bybit", credential_keys=["api_key", "api_secret"])]
+STATE = dict(collecting=True, interval_s=10, history_days=7, runs=12, last_run_ms=NOW, took_s=1.2, errors={}, markets=3, streamed=1, queued=2, deferred=0, overruns=0, now=NOW,
+             feeds=dict(enabled=True, exchanges={"binance": dict(supported=True, active=True, enabled=True, markets=2, capped=0, state="live", streaming=2, books=0,
+                                                                  connections=[dict(group="spot", topics=2, state="live", error=None, reconnects=0, last_message_ms=NOW - 2000)])}),
+             scheduler=dict(markets=3, streaming=1, rest=2, oldest_age_s=4.5, never_fetched=0, due=2, queued=2, deferred=0, venues={"bybit": dict(used=2, left=198), "jupiter": dict(used=3, left=0)}))
+MARKET_ROWS = [dict(id=1, label="binance spot", exchange="binance", market_type="spot", market_symbol="BTCUSDT", fee_taker_bps=10.0, bid=100.0, ask=101.0, price=100.5, bid_depth=1.25, ask_depth=0.5, fetched_at=NOW - 3000, stale=False, source="ws"),
+               dict(id=2, label="bybit spot", exchange="bybit", market_type="spot", market_symbol="BTCUSDT", fee_taker_bps=10.0, bid=103.0, ask=104.0, price=103.5, bid_depth=2.0, ask_depth=1.0, fetched_at=NOW - 120000, stale=True, source="rest")]
+DASHBOARD = dict(op="dashboard", user_id=1, now=NOW, state=STATE, watches=[dict(WATCH[0], markets=MARKET_ROWS, routes=[dict(buy="binance spot", sell="bybit spot", gross_bps=29.7, net_bps=9.7, coins=0.5, alert=True)], best=None)])
+REPORTS = [dict(id=1, user_id=1, name="week", created_at=NOW, minutes=10080, min_net_bps=0.0, pairs=1)]
+
+ROUTES = {"auth/me": ME, "users": USERS, "exchanges": EXCHANGES, "pairs": PAIRS, "watchlist": WATCH, "accounts": ACCOUNTS, "reports": REPORTS,
+          "state": STATE, "info": dict(version="test"), "settings": _settings(),
+          "database": dict(engine="postgres", size_bytes=1048576, rows={"quote_history": 10, "users": 2}, connections=dict(limit=20, used=1)),
+          "dashboard": DASHBOARD}
+
+
+def api_stub(route):
+    path = route.request.url.split("/api/", 1)[1].split("?", 1)[0].rstrip("/")
+    body = ROUTES.get(path)
+    if path.endswith("/history") and path.startswith("markets/"): body = dict(ts=[NOW - 60000, NOW], mid=[100.0, 101.0], raw_points=2)
+    if path == "history": body = dict(ts=[NOW - 60000, NOW], prices={"binance spot": [100.0, 101.0]}, routes={"r": [1.0, 2.0]}, bounds=dict(first_ts=NOW - 60000, last_ts=NOW), stats=dict(raw_points=2, points=2), min_gap_bps=1)
+    if path.endswith("/book") and path.startswith("markets/"): body = dict(kind="orderbook", ts=NOW, cached=False, bids=[[100.0, 1.0]], asks=[[101.0, 1.0]], market=dict(pair="BTC/USDT", exchange="binance", market_type="spot", market_symbol="BTCUSDT"), summary=dict(bid=100.0, ask=101.0, mid=100.5, spread_bps=99.0))
+    if body is None: body = [] if route.request.method == "GET" else {}
+    route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
+
+
+def ws_stub(ws):
+    ws.send(json.dumps({"op": "ready"}))
+    def on(msg):
+        m = json.loads(msg)
+        if m.get("op") == "sub" and m.get("topic") == "dashboard": ws.send(json.dumps(DASHBOARD))
+        if m.get("op") == "sub" and m.get("topic") == "state": ws.send(json.dumps(dict(op="state", **STATE)))
+    ws.on_message(on)
+
+
+@pytest.fixture(scope="session")
+def site():
+    h = functools.partial(_Handler, directory=str(FRONTEND))
+    srv = socketserver.TCPServer(("127.0.0.1", 0), h); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{srv.server_address[1]}"
+    srv.shutdown()
+
+
+class _Handler(http.server.SimpleHTTPRequestHandler):
+    def translate_path(self, path):
+        path = path.split("?", 1)[0]
+        if path == "/": path = "/index.html"
+        return super().translate_path(path[len("/static"):] if path.startswith("/static/") else path)
+    def log_message(self, *a): pass
+
+
+@pytest.fixture(scope="session")
+def browser():
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path="/usr/bin/chromium", args=["--no-sandbox", "--disable-dev-shm-usage"])
+        yield b
+        b.close()
+
+
+@pytest.fixture
+def open_page(browser, site):
+    pages = []
+    def go(width=1680, height=900):
+        ctx = browser.new_context(viewport={"width": width, "height": height}); pages.append(ctx)
+        page = ctx.new_page(); errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.route(re.compile(r"^http://127\.0\.0\.1:\d+/api/"), api_stub); page.route_web_socket(re.compile(r"^ws://127\.0\.0\.1:\d+/api/ws"), ws_stub)   # NOT a glob: /static/js/api/index.js must stay a file
+        page.goto(site + "/"); page.wait_for_selector("main", timeout=10000)
+        return page, errors
+    yield go
+    for c in pages: c.close()

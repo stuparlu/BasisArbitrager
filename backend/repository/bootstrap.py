@@ -2,7 +2,7 @@
 (not in version control) or the UI fills the rest. Idempotent; never overwrites an existing password."""
 import logging, os
 
-from .. import security
+from ..util import security
 from ..db import tx
 from ._util import now
 

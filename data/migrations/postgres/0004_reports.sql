@@ -1,4 +1,4 @@
--- trade-hydra PostgreSQL migration 0004: the equivalent of ../sqlite/0004_reports.sql (saved arbitrage reports; see the notes there).
+-- BasisArbitrager PostgreSQL migration 0004 (saved arbitrage reports).
 -- Saved arbitrage reports. A report is a SNAPSHOT computed from quote_history (which is pruned) with the fees of the moment, so it
 -- never changes afterwards and survives pruning. Labels are stored as text: deleting a pair/exchange/market later does not touch reports
 -- (report_pairs.pair_id becomes NULL when its pair is deleted).

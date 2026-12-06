@@ -1,4 +1,4 @@
-"""The app as a whole: routing, error mapping, static files, start-up, and a sweep of every GET route."""
+"""The app as a whole: routing, error mapping, docs, start-up, and a sweep of every GET route."""
 import asyncio
 
 import pytest
@@ -8,7 +8,6 @@ from backend.db import tx
 from . import helpers as H
 
 ROUTES = {   # who may call it: public | session (logged in, may still owe a password change) | user | admin (writes only when the router is admin_writes)
-    ("GET", "/"): "public",
     ("GET", "/api/state"): "user",
     ("POST", "/api/collector"): "admin",
     ("POST", "/api/feeds"): "admin",
@@ -80,10 +79,7 @@ def test_error_mapping(client, monkeypatch):
     assert client.post("/api/users", {"username": 5})[0] == 422 and client.post("/api/users", None)[0] == 422       # schema errors
 
 
-def test_static_files_and_docs(client):
-    o = client.raw("GET", "/"); assert o["status"] == 200 and b"<html" in o["body"].lower() and o["headers"]["cache-control"] == "no-store"
-    assert client.raw("GET", "/static/js/app.js")["status"] == 200 and client.raw("GET", "/static/css/main.css")["status"] == 200
-    assert client.raw("GET", "/static/js/nope.js")["status"] == 404
+def test_docs(client):
     assert client.raw("GET", "/docs")["status"] == 200 and client.raw("GET", "/openapi.json")["status"] == 200
 
 

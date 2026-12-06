@@ -21,6 +21,8 @@ g.fetch = async (url, opt = {}) => {
     {key: 'feed.enabled', group: 'Live feeds', label: 'Master', help: '', type: 'bool', unit: '', min: null, max: null, default: false, value: false, is_default: true},
     {key: 'feed.binance.max_streams', group: 'Feed: Binance', label: 'Streams per connection', help: 'h', type: 'int', unit: '', min: 1, max: 100, default: 50, value: 50, is_default: true},
     {key: 'feed.binance.max_books', group: 'Feed: Binance', label: 'Max live books streamed', help: 'h', type: 'int', unit: '', min: 0, max: 10, default: 10, value: 10, is_default: true},
+    {key: 'sched.binance.rps', group: 'Scheduler: Binance', label: 'Requests per second', help: 'h', type: 'float', unit: '/s', min: 0.1, max: 100, default: 20, value: 20, is_default: true},
+    {key: 'sched.jupiter.rps', group: 'Scheduler: Jupiter', label: 'Requests per second', help: 'h', type: 'float', unit: '/s', min: 0.1, max: 100, default: 4, value: 4, is_default: true},
     {key: 'feed.jupiter.max_streams', group: 'Feed: Jupiter', label: 'must not show on Exchanges', help: '', type: 'int', unit: '', min: 1, max: 9, default: 1, value: 1, is_default: true}]);
   if (url.includes('/database')) return j({engine: 'postgres', size_bytes: 1, rows: {quote_history: 0}});
   return j([]); };
@@ -32,6 +34,10 @@ setMe({id: 1, username: 'admin', is_admin: true}); socket.start(); const ws = so
 // ---- the badge
 {
   const { FeedState, updateFeedStates } = await import('../../frontend/js/components/feed-state.js');
+  const why = FeedState('x', 'off', 'collector is off'); ok(why.textContent === 'off: collector is off' && why.title === 'collector is off', 'an off exchange whose switch is on says why (text and tooltip)');
+  ok(FeedState('x', 'live', 'collector is off').textContent === 'live' && FeedState('x', 'off').textContent === 'off', 'the reason is only shown for off');
+  const host = document.createElement('div'); host.append(FeedState('x', 'off', 'collector is off')); updateFeedStates(host, {x: {state: 'off', reason: 'feeds master switch is off'}});
+  ok(host.firstChild.textContent === 'off: feeds master switch is off', 'a push with another reason redraws the pill');
   const tone = s => FeedState('x', s).className;
   ok(tone('live').includes('badge--ok') && tone('stale').includes('badge--bad') && tone('error').includes('badge--bad') && !tone('off').includes('badge--'), 'badge tones: live green, stale/error red, the rest neutral');
   const root = document.createElement('div'); root.append(FeedState('bybit', 'off'), FeedState('binance', 'off'));
@@ -53,11 +59,15 @@ setMe({id: 1, username: 'admin', is_admin: true}); socket.start(); const ws = so
   ws.push({op: 'state', feeds: {enabled: true, exchanges: {binance: {state: 'live'}}}});
   ok(v.el.querySelector('[data-feed=binance]').textContent === 'live' && v.el.querySelectorAll('input[type=checkbox]').length === 3, 'a state push turns the badge to live without redrawing the table');
   const cards = [...v.el.querySelectorAll('.card')].map(c => c.textContent);
-  ok(cards.some(t => t.includes('Websocket limits: binance') && t.includes('Streams per connection') && t.includes('Max live books streamed')), 'a streamable exchange has a card with its limits');
-  ok(!cards.some(t => t.includes('Websocket limits: jupiter')) && !v.el.textContent.includes('must not show'), 'an exchange without websocket has no limits card');
+  const card = n => [...v.el.querySelectorAll('.card--collapsible')].find(c => c.querySelector('.card__toggle').textContent.trim().endsWith(n));
+  ok(card('binance') && card('binance').textContent.includes('Request budget (REST)') && card('binance').textContent.includes('Websocket limits') && card('binance').textContent.includes('Streams per connection'), 'a streamable exchange has ONE card with two sections: request budget and websocket limits');
+  ok(card('binance').querySelectorAll('.settings-section').length === 2 && card('binance').querySelector('.settings-section h3').textContent === 'Request budget (REST)', 'requests first, websockets second');
+  ok(card('jupiter') && card('jupiter').textContent.includes('Request budget (REST)') && !card('jupiter').textContent.includes('Websocket limits') && !v.el.textContent.includes('must not show'), 'an exchange without websocket only has the request budget section');
+  const kids = [...v.el.children], title = c => c?.querySelector('h2')?.textContent.trim().replace(/^[▾▸]\s*/, '');
+  ok(title(kids[1]) === 'Exchanges' && title(kids[2]) === 'Add exchange' && kids[3].querySelector('h2')?.textContent.includes('binance'), 'Add exchange sits directly below the Exchanges table, the exchange cards follow: ' + kids.map(title));
   const toggles = [...v.el.querySelectorAll('.card__toggle')].map(t => t.textContent);
-  ok(!toggles.some(t => t.includes('Exchanges') && !t.includes('limits')) && toggles.some(t => t.includes('Add exchange')) && toggles.some(t => t.includes('limits: binance')), 'every card folds except the main Exchanges list');
-  const limits = () => [...v.el.querySelectorAll('.card--collapsible')].find(c => c.textContent.includes('limits: binance'));
+  ok(!toggles.some(t => t.endsWith('Exchanges')) && toggles.some(t => t.includes('Add exchange')) && toggles.some(t => t.endsWith('binance')), 'every card folds except the main Exchanges list');
+  const limits = () => card('binance');
   ok(limits().querySelector('.card__body').hidden === true && limits().querySelector('.card__toggle').getAttribute('aria-expanded') === 'false', 'limits cards start folded');
   limits().querySelector('.card__toggle').click();
   ok(limits().querySelector('.card__body').hidden === false && limits().querySelector('.card__toggle').getAttribute('aria-expanded') === 'true', 'the heading unfolds it');
@@ -71,6 +81,9 @@ setMe({id: 1, username: 'admin', is_admin: true}); socket.start(); const ws = so
   const { createSettings } = await import('../../frontend/js/pages/admin/views/settings.js');
   const v = createSettings(); document.body.append(v.el); v.show(); await wait(50);
   ok(v.el.textContent.includes('Live feeds') && !v.el.textContent.includes('Streams per connection') && !v.el.textContent.includes('Feed: Binance'), 'Settings keeps the global feed switch but not per-exchange limits');
+  ok(!v.el.textContent.includes('Scheduler: Binance') && !v.el.textContent.includes('Requests per second'), 'the per-exchange request budgets are not listed on Settings either');
+  const groups = [...v.el.querySelectorAll('.card--collapsible')]; ok(groups.length >= 1 && groups.every(c => c.querySelector('.card__body').hidden), 'every Settings group is a collapsible card, folded at first');
+  groups[0].querySelector('.card__toggle').click(); ok(groups[0].querySelector('.card__body').hidden === false, 'the heading unfolds a group');
 }
 // ---- Admin > Overview
 {
@@ -85,6 +98,9 @@ setMe({id: 1, username: 'admin', is_admin: true}); socket.start(); const ws = so
   ok([...v.el.querySelectorAll('button')].some(b => b.textContent === 'Stop feeds'), 'master button says Stop feeds while enabled');
   ok(/binance.*live.*2 of 2/.test(text) && /3s ago/.test(text), 'binance row: live, 2 of 2 streaming, last message 3s ago');
   ok(/bybit.*error.*0 of 3/.test(text) && text.includes('SSLCertVerificationError: x'), 'bybit row: error with its message, 1 market over the cap shown');
+  ws.push({op: 'state', now, collecting: true, interval_s: 10, runs: 2, overruns: 3, scheduler: {markets: 5, streaming: 2, rest: 3, queued: 3, deferred: 1, oldest_age_s: 12.5, never_fetched: 1, venues: {bybit: {used: 3, left: 197}, jupiter: {used: 4, left: 0}, binance: {used: 1, left: null}}}, feeds: {enabled: true, exchanges: {}}});
+  ok(v.el.textContent.includes('5 markets: 2 streaming, 3 on REST') && v.el.textContent.includes('oldest quote 12.5s') && v.el.textContent.includes('overruns 3'), 'Overview shows the scheduler summary');
+  ok(/bybit\s*3\s*197/.test(v.el.textContent) && /binance\s*1\s*unlimited/.test(v.el.textContent), 'per-exchange requests used and budget left (unlimited when there is none)');
   const btn = [...v.el.querySelectorAll('button')].find(b => b.textContent === 'Stop feeds'); btn.click(); await wait(80);
   ok(calls.some(c => c.startsWith('POST') && c.endsWith('/feeds {"enabled":false}')), 'clicking it POSTs /api/feeds {enabled:false}');
   v.hide();

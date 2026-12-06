@@ -9,6 +9,8 @@ from pathlib import Path
 import psycopg
 from psycopg.types.string import TextLoader
 
+from .gate import Gate
+
 ROOT = Path(__file__).resolve().parents[2]
 
 _TABLE = "CREATE TABLE IF NOT EXISTS schema_migrations(version TEXT PRIMARY KEY, checksum TEXT NOT NULL, applied_at BIGINT NOT NULL)"
@@ -70,6 +72,7 @@ class PostgresDatabase:
         self.conninfo = dict(host=os.environ.get("DB_SOCKET_DIR", "/run/basisarbitrager-db"), port=int(os.environ.get("DB_PORT", "5432")),
                              dbname=os.environ.get("DB_NAME", "basisarbitrager"), user=os.environ.get("DB_USER", "basisarbitrager"), connect_timeout=10)
         self._ids = None
+        self.gate = Gate()
 
     def _connect(self):
         c = psycopg.connect(**self.conninfo, cursor_factory=psycopg.ClientCursor, row_factory=_row_factory)   # client-side binding: '? IS NULL' works untyped
@@ -95,11 +98,12 @@ class PostgresDatabase:
 
     @contextmanager
     def tx(self):
-        raw = self._connect()
-        try:
-            yield Connection(raw, self._id_tables); raw.commit()
-        finally:
-            raw.close()
+        with self.gate.hold():
+            raw = self._connect()
+            try:
+                yield Connection(raw, self._id_tables); raw.commit()
+            finally:
+                raw.close()
 
     def init(self):
         """The server may still be starting (separate container): retry the connection for up to DB_CONNECT_WAIT_S seconds."""

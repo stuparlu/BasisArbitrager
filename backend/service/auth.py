@@ -2,7 +2,7 @@
 Raises Unauthorized (401), Throttled (429); the controller turns them into HTTP errors."""
 import time
 
-from .. import security
+from ..util import security
 from ..engine import hub
 from ..repository import auth as repo, settings, users as users_repo
 from . import validation as v

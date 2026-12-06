@@ -1,4 +1,4 @@
--- trade-hydra PostgreSQL schema, migration 0001: the equivalent of ../sqlite/0001_initial.sql.
+-- BasisArbitrager PostgreSQL schema, migration 0001.
 -- Applied once by the backend at start (or: python -m backend.db.migrate), recorded in schema_migrations, in ONE transaction.
 -- An applied migration is never edited: further changes go in 0002_*.sql, ...
 -- Type map: INTEGER ids -> BIGINT identity, unix-ms INTEGER -> BIGINT, REAL -> DOUBLE PRECISION, JSON text -> JSONB.
@@ -71,7 +71,7 @@ CREATE TABLE IF NOT EXISTS latest_quotes(
   CHECK(bid IS NULL OR ask IS NULL OR bid <= ask),
   CHECK(bid IS NOT NULL OR ask IS NOT NULL OR price IS NOT NULL));
 
--- ---- triggers (PL/pgSQL twins of the SQLite triggers)
+-- ---- triggers (PL/pgSQL)
 
 CREATE OR REPLACE FUNCTION trg_pm_touch() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN

@@ -1,4 +1,4 @@
-from .. import security
+from ..util import security
 from ..engine import hub
 from ..repository import auth as auth_repo, users as repo
 from . import auth, validation as v
@@ -12,11 +12,6 @@ def add_user(username, email=None, password=None, is_admin=False):
     username = v.text(username, "username")
     pw = security.hash_password(auth.check_password(password)) if password is not None else None
     return repo.add(username, auth.email(email), pw, bool(is_admin), must_change=pw is not None)
-
-
-def rename_user(uid, username):
-    username = v.text(username, "username"); repo.rename(uid, username)
-    return {"id": uid, "username": username}
 
 
 def update_user(uid, username=None, email=..., is_admin=None, is_active=None):

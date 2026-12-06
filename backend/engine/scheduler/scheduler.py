@@ -1,0 +1,115 @@
+"""One collector cycle: decide how every watched market is served, spend each exchange's request budget on the stalest rows, fetch in parallel
+runners and let every runner store what it fetched in ONE transaction.
+
+ - stream  a fresh websocket value is stored as the snapshot (no request, no budget).
+ - rest    the market is queued. Queue items: all due markets of a batch exchange (one call: Exchange.fetch_many), or the due markets of one pair on
+           another exchange (both legs of a pair are fetched together, so the gap is computed from quotes taken at the same time).
+           Items are ordered by the age of their oldest quote; what does not fit the exchange's budget waits for the next cycle.
+The Registry keeps one record per market (mode, last quote, error); Feeds gets the watched markets from here and only runs the connections."""
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+from ...repository import quotes, settings
+from .. import exchanges
+from ..feeds import feeds
+from .limiter import Limiter
+from .registry import Registry
+
+
+class Scheduler:
+    def __init__(self):
+        self.registry, self.limiter = Registry(), Limiter()
+        self.last = dict(due=0, queued=0, deferred=0)
+
+    # ---- the watched markets: read once here, shared with the registry and the feeds
+    def refresh(self):
+        watched = quotes.watched_markets()
+        self.registry.sync(watched); feeds.set_watched(watched)
+        return watched
+
+    def resync(self):
+        """After a write through the API (or a switch): reload the watched markets and let the feeds re-plan. Safe from any thread."""
+        try: self.refresh()
+        except Exception: pass                                   # database not reachable: the next cycle tries again
+        feeds.resync()
+
+    def status(self):
+        return dict(self.registry.status(), **self.last, venues=self.limiter.status())
+
+    # ---- one cycle
+    def run(self, t0):
+        """-> dict(markets, streamed, queued, deferred). Results are in the registry (errors) and the database."""
+        interval = settings.value("collector.interval_s")
+        watched = self.refresh(); ts = int(t0 * 1000)
+        streamed, due = [], []
+        for m in watched:
+            q = feeds.quote(m["id"])
+            if q: streamed.append((m, {k: v for k, v in q.items() if k != "ts"}, None)); self.registry.mode(m["id"], "stream")
+            else: due.append(m); self.registry.mode(m["id"], "rest")
+        tasks, deferred, nofetcher = self._plan(due, interval)
+        self._store(streamed + nofetcher, ts)
+        workers = max(1, min(settings.value("collector.workers"), len(tasks)))
+        if tasks:
+            with ThreadPoolExecutor(max_workers=workers) as pool: list(pool.map(lambda t: self._run_task(t, ts), tasks))
+        queued = sum(len(t[1]) for t in tasks)
+        self.last = dict(due=len(due), queued=queued, deferred=deferred)
+        return dict(markets=len(watched), streamed=len(streamed), queued=queued, deferred=deferred)
+
+    def _plan(self, due, interval):
+        """-> (tasks, deferred market count, results for markets without an adapter). A task is (exchange name, markets, is_batch)."""
+        self.limiter.begin(interval)
+        by_ex, items, nofetcher = {}, [], []
+        for m in due: by_ex.setdefault(m["exchange"], []).append(m)
+        for name, group in by_ex.items():
+            a = exchanges.get(name)
+            if not a: nofetcher += [(m, None, f"no fetcher for exchange '{name}'") for m in group]
+            elif a.batch and len(group) > 1: items.append((self._oldest(group), name, group, True, 1))
+            else:
+                pairs = {}
+                for m in group: pairs.setdefault(m["pair_id"], []).append(m)
+                items += [(self._oldest(ms), name, ms, False, len(ms) * a.calls_per_fetch) for ms in pairs.values()]
+        items.sort(key=lambda i: i[0])                            # stalest first, so a cut-off budget never starves the same rows
+        tasks, deferred = [], 0
+        for _, name, ms, batch, cost in items:
+            if self.limiter.take(name, cost): tasks.append((name, ms, batch))
+            else: deferred += len(ms)
+        return tasks, deferred, nofetcher
+
+    def _oldest(self, ms): return min(self.registry.last(m["id"]) for m in ms)
+
+    def _run_task(self, task, ts):
+        name, ms, batch = task
+        a = exchanges.get(name)
+        results = []
+        try:
+            with self.limiter.slot(name):
+                if batch:
+                    out = a.fetch_many(ms)
+                    results = [(m, None, self._msg(out[m["id"]])) if isinstance(out[m["id"]], Exception) else (m, out[m["id"]], None) for m in ms]
+                else:
+                    for m in ms:
+                        try: results.append((m, a.fetch(m), None))
+                        except Exception as e: results.append((m, None, self._msg(e)))
+        except Exception as e: results = [(m, None, self._msg(e)) for m in ms]
+        self._store(results, ts)
+
+    @staticmethod
+    def _msg(e): return f"{type(e).__name__}: {e}"
+
+    def _store(self, results, ts):
+        """One transaction for everything this runner fetched; failures go to the registry."""
+        good = []
+        for m, q, err in results:
+            if err: self.registry.fail(m["id"], err)
+            else: good.append((m, q))
+        if not good: return
+        try: lost = set(quotes.save_many([(m["id"], q) for m, q in good], ts))
+        except Exception as e:
+            for m, _ in good: self.registry.fail(m["id"], self._msg(e))
+            return
+        for m, _ in good:
+            if m["id"] in lost: self.registry.fail(m["id"], "market no longer exists")
+            else: self.registry.ok(m["id"], ts)
+
+
+scheduler = Scheduler()

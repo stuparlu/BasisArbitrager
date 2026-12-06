@@ -2,15 +2,16 @@ import time
 
 import requests
 
-from ...repository import settings
-from .base import Exchange
-from .http import get_json
+from ....repository import settings
+from ..common.base import Exchange
+from ..common.http import get_json
 
 
 
 class Jupiter(Exchange):
     """Jupiter (Solana DEX) through the keyless lite-api: /price/v3, /swap/v1/quote, /tokens/v2/search."""
     name = "jupiter"
+    calls_per_fetch = 3              # /price/v3 + a sell quote + a buy quote: the scheduler charges this many requests of the exchange's budget per market
 
     def __init__(self):
         self._decimals = {}          # mint -> decimals
@@ -43,7 +44,6 @@ class Jupiter(Exchange):
         ref = get_json(f"{base}/price/v3", ids=bm)[bm]["usdPrice"]
         usd = settings.value("jupiter.quote_usd")             # a DEX has no order book: bid/ask come from swap quotes of this size
         qs = self._quote(base, bm, qm, int(usd / ref * 10 ** bd))      # sell base -> quote  = bid
-        time.sleep(settings.value("jupiter.fetch_pause_s"))
         qb = self._quote(base, qm, bm, int(usd * 10 ** qd))            # buy base with quote = ask
         if not qs or not qb: raise RuntimeError("no swap route")
         bid = (int(qs["outAmount"]) / 10 ** qd) / (int(qs["inAmount"]) / 10 ** bd)

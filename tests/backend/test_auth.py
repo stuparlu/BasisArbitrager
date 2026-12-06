@@ -1,7 +1,8 @@
 """Authentication (docs/auth.md): login by user name or e-mail, sessions, throttling, who may call what, ownership, no sign-up."""
 import pytest
 
-from backend import db, security
+from backend import db
+from backend.util import security
 from backend.repository import auth as auth_repo, settings as settings_repo, users as users_repo
 from backend.service import auth as auth_service, users as users_service
 from . import helpers as H

@@ -23,15 +23,20 @@ export function createExchanges() {
   const name = new TextField({label: 'Name', placeholder: 'okx'}), kind = new SelectField({label: 'Kind', options: KINDS});
   const base = new TextField({label: 'API base URL', placeholder: 'https://www.okx.com', width: 'wide'});
   const form = Form({onSubmit: add}, name.el, kind.el, base.el, Button({label: 'Add exchange', submit: true}));
-  const el = h('section', {}, h('h1', {text: 'Exchanges'}), Card({title: 'Exchanges'}, tableHost), limitsHost,
-    Card({title: 'Add exchange', collapsible: fold('Add exchange')}, form, h('p', {class: 'mut'}, 'Adding an exchange only creates the row. It needs an adapter in ', h('code', {text: 'backend/engine/exchanges/'}), ' before pairs can use it. The Websocket switch streams that exchange\'s quotes instead of fetching them; it also needs the feed master switch (Admin > Overview) and a running collector. The limits of each streaming exchange are in its card below.')));
+  const el = h('section', {}, h('h1', {text: 'Exchanges'}), Card({title: 'Exchanges'}, tableHost),
+    Card({title: 'Add exchange', collapsible: fold('Add exchange')}, form, h('p', {class: 'mut'}, 'Adding an exchange only creates the row. It needs an adapter in ', h('code', {text: 'backend/engine/exchanges/'}), ' before pairs can use it. The Websocket switch streams that exchange\'s quotes instead of fetching them; it also needs the feed master switch (Admin > Overview) and a running collector. Each exchange has its own card below: request budget and websocket limits.')),
+    limitsHost);
 
   const life = lifecycle();
   async function load() {
     const [list, all] = await Promise.all([api.exchanges.list(), api.settings.list()]); exchanges = list; draw();
-    render(limitsHost, exchanges.filter(e => e.streamable).map(e => SettingsCard({
-      title: `Websocket limits: ${e.name}`, rows: all.filter(s => s.key.startsWith(`feed.${e.name}.`)), reload: load, collapsible: fold(`Websocket limits: ${e.name}`), saveLabel: `Save ${e.name} limits`,
-      intro: h('p', {class: 'mut'}, `Rules of the ${e.name} websocket (streams per connection, message pace, ping, reconnect age, how many markets and live books may stream). Change them here when the exchange changes its limits; they apply at once.`)})));
+    const sections = e => [
+      all.some(s => s.key.startsWith(`sched.${e.name}.`)) ? SettingsCard({bare: true, title: 'Request budget (REST)', rows: all.filter(s => s.key.startsWith(`sched.${e.name}.`)), reload: load, saveLabel: `Save ${e.name} budget`,
+        intro: h('p', {class: 'mut'}, `How hard the collector may call ${e.name} over REST: requests per second (spent every cycle, stalest quotes first) and calls in flight at once. Markets that do not fit the budget wait for the next cycle.`)}) : null,
+      e.streamable ? SettingsCard({bare: true, title: 'Websocket limits', rows: all.filter(s => s.key.startsWith(`feed.${e.name}.`)), reload: load, saveLabel: `Save ${e.name} websocket limits`,
+        intro: h('p', {class: 'mut'}, `Rules of the ${e.name} websocket (streams per connection, message pace, ping, reconnect age, how many markets and live books may stream). Change them here when the exchange changes its limits; they apply at once.`)}) : null,
+    ].filter(Boolean);
+    render(limitsHost, exchanges.map(e => [e, sections(e)]).filter(([, sec]) => sec.length).map(([e, sec]) => Card({title: e.name, collapsible: fold(e.name)}, sec)));
   }
 
   function draw() {
@@ -41,7 +46,7 @@ export function createExchanges() {
       {label: 'Fetcher', render: e => Badge(e.fetcher ? 'ready' : 'missing', e.fetcher ? 'ok' : 'bad')},
       {label: 'Accounts', key: 'accounts_count'}, {label: 'Markets', key: 'markets_count'},
       {label: 'Websocket', render: e => e.streamable
-        ? h('span', {class: 'chips'}, new CheckboxField({checked: e.stream_enabled}).onChange(async ev => { await act(() => api.exchanges.patch(e.id, {stream_enabled: ev.target.checked})); load(); }).el, FeedState(e.name, e.stream_state))
+        ? h('span', {class: 'chips'}, new CheckboxField({checked: e.stream_enabled}).onChange(async ev => { await act(() => api.exchanges.patch(e.id, {stream_enabled: ev.target.checked})); load(); }).el, FeedState(e.name, e.stream_state, e.stream_reason))
         : h('span', {class: 'mut', text: 'not supported'})},
       {label: 'Enabled', render: e => new CheckboxField({checked: e.enabled}).onChange(async ev => { await act(() => api.exchanges.patch(e.id, {enabled: ev.target.checked})); load(); }).el},
       actionsColumn(e => [

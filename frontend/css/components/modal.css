@@ -4,4 +4,3 @@
 .modal__msg { white-space:pre-line; margin:0 0 12px; line-height:1.5; }
 .modal__actions { display:flex; gap:12px; justify-content:flex-end; margin:0; }
 .modal .input--full { margin-bottom:12px; }
-.modal__field { margin:0 0 14px; } .modal__field .field { font-size:12px; } .modal__field select.input { width:100%; }

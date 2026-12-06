@@ -6,9 +6,9 @@ import asyncio, json
 import pytest
 
 from backend.engine import collector, exchanges as adapters, feeds as feeds_module
-from backend.engine.feeds import Feeds
+from backend.engine.feeds import Feeds as _Feeds
 from backend.entity import BY_KEY
-from backend.repository import exchanges as exchanges_repo, settings as settings_repo
+from backend.repository import exchanges as exchanges_repo, quotes as quotes_repo, settings as settings_repo
 from backend.service import dashboard
 from . import helpers as H
 
@@ -18,6 +18,15 @@ BYBIT_ACK = '{"success":true,"ret_msg":"subscribe","conn_id":"dbqr6cc822u8ekjnsv
 BYBIT_PONG = '{"success":true,"ret_msg":"pong","conn_id":"x","op":"ping"}'
 BINANCE = '{"u":104634229376,"s":"BTCUSDT","b":"43402.11000000","B":"0.25122000","a":"43402.12000000","A":"0.35620000"}'
 BINANCE_ACK = '{"result":null,"id":1}'
+
+
+class Feeds(_Feeds):
+    """Feeds whose watched markets are always the CURRENT watchlist: in production the scheduler pushes them (Feeds.set_watched), here the tests change the
+    database between plans and expect the next plan to see it. set_watched itself is tested in test_set_watched_replans_only_on_a_change."""
+    @property
+    def _watched(self): return quotes_repo.watched_markets()
+    @_watched.setter
+    def _watched(self, value): pass
 
 
 # ---- venue protocols
@@ -119,7 +128,7 @@ def test_plan_requires_every_switch(fakes):
     w = stream_world(fakes); f = Feeds()
     plan, info = f._plan()
     assert sorted(plan) == [("bybit", "linear", 0), ("bybit", "spot", 0)] and plan[("bybit", "spot", 0)] == {"orderbook.1.BTCUSDT": [w["spot"]]}
-    assert info["bybit"] == dict(supported=True, active=True, enabled=True, markets=2, capped=0)
+    assert info["bybit"] == dict(supported=True, active=True, enabled=True, markets=2, capped=0, reason="")
     for off in ({"feed.enabled": False}, {"collector.enabled": False}):
         settings_repo.set_many(off); assert f._plan()[0] == {}, off; settings_repo.set_many({k: True for k in off})
     exchanges_repo.update(w["ex"], stream_enabled=False); plan, info = f._plan(); assert plan == {} and info["bybit"]["active"] is False and info["bybit"]["enabled"] is False
@@ -149,7 +158,7 @@ def test_plan_applies_the_market_cap_and_splits_connections_by_the_stream_limit(
 
 
 # ---- the supervisor
-def test_the_default_connector_verifies_tls_with_the_certifi_bundle(monkeypatch):
+def test_thedefault_connector_verifies_tls_with_the_certifi_bundle(monkeypatch):
     """The backend image has no system CA store (found on the real stack: every wss connection failed CERTIFICATE_VERIFY_FAILED), so the context must come from certifi."""
     import ssl, certifi, websockets.asyncio.client as wc
     seen = {}
@@ -160,8 +169,8 @@ def test_the_default_connector_verifies_tls_with_the_certifi_bundle(monkeypatch)
 
 
 def feeds_module_connector():
-    from backend.engine.feeds import _default_connector
-    return _default_connector
+    from backend.engine.feeds import default_connector
+    return default_connector
 
 
 def test_feed_connects_subscribes_and_serves_quotes(fakes):
@@ -289,8 +298,8 @@ def test_dashboard_shows_the_streamed_quote_between_cycles(fakes, monkeypatch):
     live = {w["m_a"]: dict(bid=30.0, ask=31.0, price=30.5, bid_depth=1.0, ask_depth=2.0, ts=4242)}
     monkeypatch.setattr(feeds_module, "quote", lambda mid: live.get(mid))
     ms = {m["id"]: m for m in dashboard.watch_view(1)[0]["markets"]}
-    assert (ms[w["m_a"]]["bid"], ms[w["m_a"]]["fetched_at"], ms[w["m_a"]]["ask_depth"]) == (30.0, 4242, 2.0) and ms[w["m_b"]]["bid"] == 20.0
-    live.clear(); assert {m["id"]: m for m in dashboard.watch_view(1)[0]["markets"]}[w["m_a"]]["bid"] == 10.0
+    assert (ms[w["m_a"]]["bid"], ms[w["m_a"]]["fetched_at"], ms[w["m_a"]]["ask_depth"]) == (30.0, 4242, 2.0) and ms[w["m_b"]]["bid"] == 20.0 and ms[w["m_a"]]["source"] == "ws" and ms[w["m_b"]]["source"] == "rest"
+    live.clear(); back = {m["id"]: m for m in dashboard.watch_view(1)[0]["markets"]}; assert back[w["m_a"]]["bid"] == 10.0 and back[w["m_a"]]["source"] == "rest"       # a stream that went stale falls back to the stored (REST) value
 
 
 # ---- API: per exchange switch, master switch, state
@@ -319,7 +328,7 @@ def test_a_write_makes_the_feeds_replan(client, monkeypatch):
 
 
 # ---- live order books over the exchange websocket (phase 3)
-from backend.engine.exchanges.base import BookGap
+from backend.engine.exchanges.common.base import BookGap
 from backend.service import books as books_service, live
 
 def bybit_book(typ, u, b=(), a=(), sym="BTCUSDT"):
@@ -409,7 +418,7 @@ def test_a_book_stream_reconnects_and_never_serves_a_stale_or_broken_book(fakes,
         await until(lambda: len(fc.opened) == 2 and fc.opened[1][2].sent, 5)
         assert f._books[m["id"]].reconnects >= 1
         ws2 = fc.opened[1][2]; ws2.say(bybit_book("snapshot", 1, [("200", "1")], [("201", "1")])); await until(lambda: (f.book(m, 5) or {}).get("bids") == [[200.0, 1.0]])
-        import sys; fm = sys.modules["backend.engine.feeds"]; real = fm._now_ms; monkeypatch.setattr(fm, "_now_ms", lambda: real() + 31000); assert f.book(m, 5) is None   # silent longer than feed.stale_s
+        import sys; fm = sys.modules["backend.engine.feeds.common"]; real = fm.now_ms; monkeypatch.setattr(fm, "now_ms", lambda: real() + 31000); assert f.book(m, 5) is None   # silent longer than feed.stale_s
         await stop_all(f)
         for b in list(f._books.values()): await b.stop()
     run(go())
@@ -441,3 +450,21 @@ def test_the_service_serves_the_stream_and_falls_back_to_rest(fakes, monkeypatch
     jup = H.exchange("jupiter"); pj = H.pair("SOL", "USDC", [(jup.id, "dex", "So111", 0.0)])
     monkeypatch.setattr(books_service.feeds, "book", lambda *a: pytest.fail("a DEX market never asks the streams"))
     books_service.market_book(pj.markets[0].id, 5)
+
+
+def test_set_watched_replans_only_on_a_change(fakes):
+    stream_world(fakes); f = _Feeds(); calls = []; f.resync = lambda: calls.append(1)
+    ms = quotes_repo.watched_markets(); assert ms
+    f.set_watched(ms); assert calls == [1] and f._plan()[0]                      # the list is new: re-plan, and the plan sees it
+    f.set_watched(list(ms)); assert calls == [1]                                 # same ids: nothing to do
+    f.set_watched(ms[:1]); assert calls == [1, 1]                                # fewer markets: re-plan
+    f.set_watched([]); assert f._plan()[0] == {}                                 # nothing watched: nothing streams
+
+
+def test_a_switched_on_exchange_says_why_it_is_not_streaming(fakes):
+    w = stream_world(fakes); f = Feeds(); why = lambda: f._plan()[1]["bybit"]["reason"]
+    assert why() == ""                                                                              # everything on: streaming, nothing to explain
+    for off, text in (({"feed.enabled": False}, "feeds master switch is off"), ({"collector.enabled": False}, "collector is off")):
+        settings_repo.set_many(off); assert why() == text; settings_repo.set_many({k: True for k in off})
+    exchanges_repo.update(w["ex"], enabled=False); assert why() == "exchange is disabled"
+    exchanges_repo.update(w["ex"], enabled=True, stream_enabled=False); assert why() == ""          # the websocket switch itself is off: plain 'off', no reason

@@ -11,3 +11,5 @@ engine = database.name
 applied = database.applied
 IntegrityError = database.integrity_error
 DatabaseError = database.database_error
+set_max_connections = database.gate.set_limit
+connections = database.gate.status

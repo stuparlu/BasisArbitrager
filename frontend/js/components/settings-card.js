@@ -12,8 +12,8 @@ const TEXT = new Set(['list', 'assets']);
 const range = s => s.type === 'list' ? `each ≤ ${s.max}` : s.type === 'bool' || s.type === 'assets' ? '–' : `${s.min} – ${s.max}`;
 
 /** A card editing a group of settings rows (table `settings`): value, default, allowed range, per-row Reset, one Save that sends only changed values.
- *  Used by Admin > Settings (one card per group) and Admin > Exchanges (the limits of one exchange). `reload()` is called after a save or reset. */
-export function SettingsCard({title, rows, reload, saveLabel = `Save ${title.toLowerCase()}`, intro = null, collapsible = null}) {
+ *  Used by Admin > Settings (one collapsible card per group) and Admin > Exchanges (`bare`: the two sections of one exchange's card). `reload()` is called after a save or reset. */
+export function SettingsCard({title, rows, reload, saveLabel = `Save ${title.toLowerCase()}`, intro = null, collapsible = null, bare = false}) {
   const fields = new Map();            // key -> {field, setting}
   const makeField = s => {
     const f = s.type === 'bool' ? new CheckboxField({checked: s.value, label: 'on'})
@@ -41,5 +41,7 @@ export function SettingsCard({title, rows, reload, saveLabel = `Save ${title.toL
     {label: 'Default', align: 'left', render: s => TEXT.has(s.type) ? h('span', {class: 'ellipsis', title: fmt(s.default), text: fmt(s.default)}) : fmt(s.default)},
     {label: 'Allowed', align: 'left', render: s => range(s)},
     {label: '', align: 'left', render: s => Button({label: 'Reset', variant: 'secondary', size: 'sm', disabled: s.is_default, onClick: () => reset(s)})}]});
-  return Card({title, collapsible}, intro, table, h('div', {class: 'toolbar'}, Button({label: saveLabel, onClick: save})));
+  const save$ = h('div', {class: 'toolbar'}, Button({label: saveLabel, onClick: save}));
+  if (bare) return h('div', {class: 'settings-section'}, h('h3', {text: title}), intro, table, save$);          // a section inside another card (Admin > Exchanges): same rows and Save, no card of its own
+  return Card({title, collapsible}, intro, table, save$);
 }

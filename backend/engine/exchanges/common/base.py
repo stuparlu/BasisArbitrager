@@ -37,6 +37,18 @@ class Exchange(ABC):
     def fetch(self, m) -> dict:
         """Best quote of market dict `m` (from repository.quotes): {bid, ask, price, bid_depth?, ask_depth?}."""
 
+    calls_per_fetch = 1  # HTTP requests one `fetch` makes (what the scheduler charges against sched.<exchange>.rps)
+    batch = False        # True when fetch_many answers a whole group of markets with fewer requests than one per market
+
+    def fetch_many(self, markets) -> dict:
+        """{market id: quote dict | Exception} for several markets of this venue. Default: one `fetch` each; override together with `batch = True`
+        when the venue has an all-markets endpoint (one request fills every market of the group)."""
+        out = {}
+        for m in markets:
+            try: out[m["id"]] = self.fetch(m)
+            except Exception as e: out[m["id"]] = e
+        return out
+
     @abstractmethod
     def book(self, m, depth) -> dict:
         """Live depth: {kind: 'orderbook', bids, asks} or {kind: 'quotes', levels}. Never stored."""

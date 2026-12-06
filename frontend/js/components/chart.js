@@ -2,7 +2,7 @@ import { h, esc } from '../core/dom.js';
 import { fmt, fmtTime } from '../core/format.js';
 import { panView, zoomView } from '../core/viewport.js';
 
-export const COLORS = ['#58a6ff', '#f0883e', '#3fb950', '#d2a8ff', '#ff7b72', '#e3b341', '#79c0ff', '#a5d6ff'];
+const COLORS = ['#58a6ff', '#f0883e', '#3fb950', '#d2a8ff', '#ff7b72', '#e3b341', '#79c0ff', '#a5d6ff'];
 const L = 66, R = 12, T = 8, B = 24;                                  // plot margins (px)
 
 /** Colour key for a chart: one swatch + name per series. */

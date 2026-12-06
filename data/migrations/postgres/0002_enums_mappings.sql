@@ -1,6 +1,6 @@
--- trade-hydra PostgreSQL migration 0002: the equivalent of ../sqlite/0002_enums_mappings.sql.
+-- BasisArbitrager PostgreSQL migration 0002.
 -- 1. users.name -> users.username.
--- 2. Native ENUM types for exchanges.kind and pair_markets.market_type (SQLite keeps its CHECK(IN (...)) form).
+-- 2. Native ENUM types for exchanges.kind and pair_markets.market_type.
 -- 3. exchange_pair_mapping replaces pairs.supported_exchanges; 4. watchlist_exchanges replaces watchlist.exchange_ids.
 
 ALTER TABLE users RENAME COLUMN name TO username;

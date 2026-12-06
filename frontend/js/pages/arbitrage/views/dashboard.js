@@ -9,11 +9,12 @@ import { h, render } from '../../../core/dom.js';
 import { fmt, fmtPx } from '../../../core/format.js';
 import { lifecycle } from '../../../core/lifecycle.js';
 import { session } from '../../../core/session.js';
+import { setting } from '../../../core/settings.js';
 
 /** Age of a quote in seconds. `now` is the SERVER clock as of the last push plus the time since it arrived (no skew against this computer's clock). */
 const ageSeconds = (m, now) => m.fetched_at ? Math.max(0, Math.round((now - m.fetched_at) / 1000)) : null;
-const isStale = age => age == null || age > 60;                                                         // no quote yet, or the collector is not refreshing it
-const ageText = age => age == null ? 'no data' : age + 's';
+const isStale = age => age == null || (setting('collector.max_quote_age_s') > 0 && age > setting('collector.max_quote_age_s'));      // no quote yet, or older than Admin > Settings 'Max quote age': shown grey and left out of the gaps (the backend applies the same limit)
+const ageText = age => age == null ? 'no data' : age + 's' + (isStale(age) ? ' · not used' : '');
 
 const marketTable = (w, now) => DataTable({
   rows: w.markets, empty: 'no enabled markets on the watched exchanges',
@@ -21,6 +22,7 @@ const marketTable = (w, now) => DataTable({
   columns: [
     {label: 'Market', key: 'label', align: 'left'}, {label: 'Bid', render: m => fmtPx(m.bid)}, {label: 'Ask', render: m => fmtPx(m.ask)},
     {label: 'Bid size', render: m => fmt(m.bid_depth, 4)}, {label: 'Ask size', render: m => fmt(m.ask_depth, 4)}, {label: 'Fee bps', render: m => fmt(m.fee_taker_bps, 1)},
+    {label: 'Source', render: m => h('span', {title: m.source === 'ws' ? 'live websocket value' : 'fetched over REST by the collector'}, Badge(m.source === 'ws' ? 'ws' : 'rest', m.source === 'ws' ? 'ok' : 'neutral'))},
     {label: 'Age', render: m => h('span', {class: 'age', 'data-fetched': m.fetched_at ?? '', text: ageText(ageSeconds(m, now))})},
   ]});
 
@@ -57,7 +59,8 @@ export function createDashboard() {
     setLabel(collectBtn, s.collecting ? 'Stop collecting' : 'Start collecting'); setVariant(collectBtn, s.collecting ? 'danger' : 'primary');
     if (document.activeElement !== interval.input) interval.value = s.interval_s;
     const errs = Object.values(s.errors || {});
-    render(info, `${s.runs} runs${s.took_s != null ? `, last ${s.took_s}s` : ''}`, errs.length ? [' · ', h('span', {class: 'neg', text: `${errs.length} market error(s): ${errs[0]}`})] : null);
+    const q = s.scheduler;
+    render(info, `${s.runs} runs${s.took_s != null ? `, last ${s.took_s}s` : ''}`, q?.oldest_age_s != null ? ` · oldest quote ${q.oldest_age_s}s` : null, q?.deferred ? ` · ${q.deferred} waiting for budget` : null, s.overruns ? ` · ${s.overruns} overrun(s)` : null, errs.length ? [' · ', h('span', {class: 'neg', text: `${errs.length} market error(s): ${errs[0]}`})] : null);
     render(cards, d.watches.length ? d.watches.map(w => watchCard(w, now)) : Card({class: 'mut'}, "Nothing on this user's watchlist yet. Add a pair on the Watchlist page."));
   }
 

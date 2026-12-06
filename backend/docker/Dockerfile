@@ -18,8 +18,7 @@ COPY backend/ ./app/backend/
 COPY data/migrations ./app/data/migrations
 RUN rm -rf app/backend/docker app/backend/logs \
  && find app -name __pycache__ -prune -exec rm -rf {} + \
- && python -m compileall -q app/backend \
- && mkdir -p app/frontend          # app.py mounts <root>/frontend at import; the UI itself is served by the frontend image
+ && python -m compileall -q app/backend
 
 # ---- 3. runtime: python interpreter + venv + built app, non-root
 FROM debian:${DEBIAN_TAG} AS runtime

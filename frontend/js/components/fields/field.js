@@ -1,6 +1,6 @@
 import { h } from '../../core/dom.js';
 
-export const WIDTHS = {num: 'input--num', mid: 'input--mid', sym: 'input--sym', wide: 'input--wide', full: 'input--full'};
+const WIDTHS = {num: 'input--num', mid: 'input--mid', sym: 'input--sym', wide: 'input--wide', full: 'input--full'};
 
 /** Base of every form field: a <label> holding a caption and one control (`this.input`).
  *  Options: label (caption), inline (caption beside the control), suffix (text after it), width (num | mid | sym | wide | full). */

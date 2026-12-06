@@ -15,9 +15,10 @@ ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"] = "test-admin-password"        # s
 
 import pytest
 
-from backend import db, security
+from backend import db
+from backend.util import security
 from backend.engine import exchanges as adapters
-from backend.engine.exchanges.base import Exchange
+from backend.engine.exchanges.common.base import Exchange
 from backend.repository import database as dbrepo, settings as settings_repo
 
 
@@ -33,6 +34,8 @@ def _migrated():
 def clean_db(_migrated):
     """Every test starts from the first-start state: only user 'admin', no settings."""
     dbrepo.reset(); settings_repo.invalidate()
+    from backend.engine.scheduler import scheduler, Registry
+    scheduler.registry = Registry()                                              # the scheduler is a module singleton: no records from the previous test
     yield
 
 

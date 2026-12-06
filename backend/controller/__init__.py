@@ -1,5 +1,5 @@
 """HTTP layer: routers only parse the request (dto), call one service function and return its result. Authentication is declared per
 router in deps.py (user / admin_writes / admin); auth.router holds the only public route (login)."""
-from . import accounts, auth, collector, database, exchanges, markets, pairs, reports, settings, system, users, watchlist, ws
+from . import accounts, auth, collector, database, errors, exchanges, markets, pairs, reports, settings, system, users, watchlist, ws
 
 ROUTERS = [auth.router, collector.router, users.router, exchanges.router, accounts.router, pairs.router, markets.router, watchlist.router, settings.router, reports.router, database.router, system.router, system.public, ws.router]

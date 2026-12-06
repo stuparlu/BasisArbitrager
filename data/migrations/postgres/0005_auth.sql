@@ -1,4 +1,4 @@
--- trade-hydra PostgreSQL migration 0005: the equivalent of ../sqlite/0005_auth.sql (user authentication, see the notes there).
+-- BasisArbitrager PostgreSQL migration 0005 (user authentication).
 -- User authentication (docs/auth.md). No self-registration and no e-mail verification: only an admin creates users.
 --   user_auth       1:1 with users (PK = FK, cascades): login e-mail, password hash (NULL = cannot log in), admin/active flags
 --   sessions        server-side login sessions; only the SHA-256 of the cookie token is stored

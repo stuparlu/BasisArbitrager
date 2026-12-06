@@ -2,9 +2,9 @@ import hashlib, hmac, json, time
 
 import requests
 
-from ...repository import settings
-from .base import BookGap, BookStream, Exchange
-from .http import get_json
+from ....repository import settings
+from ..common.base import BookGap, BookStream, Exchange
+from ..common.http import get_json
 
 
 class BybitBook(BookStream):
@@ -55,6 +55,28 @@ class Bybit(Exchange):
         (bp, bq), (ap, aq) = r["b"][0], r["a"][0]
         bp, ap = float(bp), float(ap)
         return dict(bid=bp, ask=ap, price=(bp + ap) / 2, bid_depth=float(bq), ask_depth=float(aq))      # depth in coins at the best level
+
+    batch = True
+
+    def fetch_many(self, markets):
+        """One /v5/market/tickers call per (base url, category) answers every market of that group; a group of one uses the plain fetch."""
+        groups, out = {}, {}
+        for m in markets: groups.setdefault((m["api_base"], self._category(m)), []).append(m)
+        for (base, cat), ms in groups.items():
+            if len(ms) == 1: out.update(super().fetch_many(ms)); continue
+            try: rows = {t["symbol"]: t for t in get_json(f"{base}/v5/market/tickers", category=cat)["result"]["list"]}
+            except Exception as e:
+                for m in ms: out[m["id"]] = e
+                continue
+            for m in ms:
+                t = rows.get(m["market_symbol"])
+                try:
+                    if t is None: raise RuntimeError("symbol not in tickers")
+                    if not t.get("bid1Price") or not t.get("ask1Price"): raise RuntimeError("empty order book")
+                    bp, ap = float(t["bid1Price"]), float(t["ask1Price"])
+                    out[m["id"]] = dict(bid=bp, ask=ap, price=(bp + ap) / 2, bid_depth=float(t["bid1Size"]), ask_depth=float(t["ask1Size"]))
+                except Exception as e: out[m["id"]] = e
+        return out
 
     def book(self, m, depth):
         r = get_json(f"{m['api_base']}/v5/market/orderbook", category=self._category(m), symbol=m["market_symbol"], limit=min(depth, 200))["result"]

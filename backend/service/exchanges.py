@@ -6,8 +6,9 @@ from . import validation as v
 
 
 def _flag(e):
-    a = adapters.get(e.name)
-    return replace(e, fetcher=a is not None, streamable=bool(a and a.streamable), stream_state=feeds.status()["exchanges"].get(e.name, {}).get("state", "unsupported" if not (a and a.streamable) else "off"))
+    a = adapters.get(e.name); st = feeds.status()["exchanges"].get(e.name, {})
+    return replace(e, fetcher=a is not None, streamable=bool(a and a.streamable), stream_reason=st.get("reason", ""),
+                   stream_state=st.get("state", "unsupported" if not (a and a.streamable) else "off"))
 
 
 def list_exchanges(): return [_flag(e) for e in repo.list_all()]

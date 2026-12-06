@@ -18,3 +18,4 @@ class Exchange(Entity):
     fetcher: bool = False     # set by the service: an adapter exists in engine/exchanges
     streamable: bool = False  # set by the service: the adapter can stream
     stream_state: str = "off" # set by the service: off | unsupported | connecting | live | stale | error
+    stream_reason: str = ""   # set by the service: why a switched-on websocket is not streaming (feeds master switch, collector, exchange disabled)

@@ -2,9 +2,9 @@ import json
 
 import requests
 
-from ...repository import settings
-from .base import BookStream, Exchange
-from .http import get_json
+from ....repository import settings
+from ..common.base import BookStream, Exchange
+from ..common.http import get_json
 
 
 class BinanceBook(BookStream):
@@ -39,6 +39,35 @@ class Binance(Exchange):
         r = get_json(f"{m['api_base']}/api/v3/ticker/bookTicker", symbol=m["market_symbol"])
         bp, ap = float(r["bidPrice"]), float(r["askPrice"])
         return dict(bid=bp, ask=ap, price=(bp + ap) / 2, bid_depth=float(r["bidQty"]), ask_depth=float(r["askQty"]))     # sizes in coins at the best level
+
+    batch = True
+
+    def fetch_many(self, markets):
+        """One bookTicker call with `symbols=[...]` per base url. If the venue rejects the list (one unknown symbol -> HTTP 400) that group falls back to one call per market."""
+        groups, out = {}, {}
+        for m in markets:
+            try: self._spot_only(m["market_type"])
+            except Exception as e: out[m["id"]] = e; continue
+            groups.setdefault(m["api_base"], []).append(m)
+        for base, ms in groups.items():
+            if len(ms) == 1: out.update(super().fetch_many(ms)); continue
+            try: rows = {t["symbol"]: t for t in get_json(f"{base}/api/v3/ticker/bookTicker", symbols=json.dumps([m["market_symbol"] for m in ms], separators=(",", ":")))}
+            except requests.HTTPError as e:
+                if e.response is None or e.response.status_code != 400:
+                    for m in ms: out[m["id"]] = e
+                else: out.update(super().fetch_many(ms))
+                continue
+            except Exception as e:
+                for m in ms: out[m["id"]] = e
+                continue
+            for m in ms:
+                r = rows.get(m["market_symbol"])
+                try:
+                    if r is None: raise RuntimeError("symbol not in bookTicker")
+                    bp, ap = float(r["bidPrice"]), float(r["askPrice"])
+                    out[m["id"]] = dict(bid=bp, ask=ap, price=(bp + ap) / 2, bid_depth=float(r["bidQty"]), ask_depth=float(r["askQty"]))
+                except Exception as e: out[m["id"]] = e
+        return out
 
     def book(self, m, depth):
         self._spot_only(m["market_type"])

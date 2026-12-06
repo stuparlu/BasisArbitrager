@@ -22,10 +22,16 @@
 .settings-table .ellipsis { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .settings-value--text .field { flex:1; min-width:0; }
 .settings-value--text input { width:100%; min-width:0; }
-/* a check box (or any inline field) inside a table cell: no bottom-alignment padding, sits on the text's centre line and follows the cell's text-align (so it lines up under its header) */
-.table td .field { display:flex; justify-content:flex-end; margin:0; }                  /* block-level: the cell centres it vertically exactly; right-aligned like the header */
-.table td.l .field, .table td:first-child .field { justify-content:flex-start; }
-.table td > .chips { justify-content:flex-end; }                                          /* a flex container ignores text-align: follow the header like .field does */
-.table td.l > .chips, .table td:first-child > .chips { justify-content:flex-start; }
-.table td .field--inline { padding-bottom:0; }
+/* Alignment is decided ONCE per column (th and td carry the same class: right by default, `l` = left, the first column is left) and every kind of cell content follows it:
+   text and inline-blocks through text-align, flex containers through --jc. A stacked .field (column flex) is aligned on the cross axis (align-items), an inline field
+   (check box + label, row flex) on the main axis (justify-content): using justify-content for both left every number/text input stuck at the left of a right-aligned column. */
+.table td, .table th { --jc:flex-end; }
+.table td.l, .table th.l, .table td:first-child, .table th:first-child { --jc:flex-start; }
+.table td .field { display:flex; margin:0; }
+.table td .field:not(.field--inline) { align-items:var(--jc); }
+.table td .field--inline { justify-content:var(--jc); padding-bottom:0; }
+.table td > .chips, .table td > .settings-value { justify-content:var(--jc); }
 .table td input[type=checkbox] { margin:0; }
+/* two or more settings sections inside one card (Admin > Exchanges: request budget, websocket limits) */
+.settings-section + .settings-section { margin-top:22px; padding-top:16px; border-top:1px solid var(--bd); }
+.settings-section h3 { margin:0 0 8px; font-size:12px; font-weight:600; color:var(--mut); text-transform:uppercase; letter-spacing:.04em; }

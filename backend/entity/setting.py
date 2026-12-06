@@ -88,10 +88,20 @@ def _feed(ex, label, streams, batch, pause, ping, age, markets, books):
     ]
 
 
+def _sched(ex, label, rps, concurrent):
+    """How hard the collector may call one exchange's REST API. Limits belong to the exchange (read its API docs), so they are settings."""
+    g = f"Scheduler: {label}"
+    return [
+        _s(f"sched.{ex}.rps", g, "Requests per second", "float", rps, 0.1, 10000, "/s", f"Budget of {label} REST calls per second, spent each collector cycle (a batch call counts as one); rows that do not fit wait for the next cycle, oldest quote first."),
+        _s(f"sched.{ex}.concurrent", g, "Concurrent requests", "int", concurrent, 1, 64, "", f"Most {label} calls in flight at the same time, however many runners there are."),
+    ]
+
+
 SETTINGS = [
     _s("collector.enabled", "Collector", "Collecting", "bool", False, help="Collector on/off. Survives restarts: when on, the backend starts collecting by itself after a restart."),
-    _s("collector.workers", "Collector", "Parallel fetches", "int", 1, 1, 16, "threads", "Markets fetched at the same time in one cycle (1 = one after another). Higher is faster but sends bursts to the exchanges."),
-    _s("collector.interval_s", "Collector", "Cycle interval", "int", 10, 5, 3600, "s", "Pause between collector cycles (real period = interval + fetch time)."),
+    _s("collector.workers", "Collector", "Runners", "int", 1, 1, 16, "threads", "Runners fetch and store quotes in parallel, each writing its own results in one database transaction (1 = one after another). Each exchange also has its own request budget (Scheduler settings)."),
+    _s("collector.interval_s", "Collector", "Cycle interval", "int", 10, 5, 3600, "s", "Collector cycles start this far apart. A cycle that takes longer is followed by the next one at once (counted as an overrun)."),
+    _s("collector.max_quote_age_s", "Collector", "Max quote age", "int", 30, 0, 86400, "s", "A quote older than this is still shown but no longer used for gaps and alerts (a leg that stopped updating must not fake a gap). 0 = no limit. Suggested: 3 x the cycle interval."),
     _s("collector.history_days", "Collector", "Keep history", "int", 7, 1, 90, "days", "Quote history older than this is pruned."),
     _s("collector.prune_every_s", "Collector", "Prune every", "int", 600, 60, 86400, "s", "How often old history is deleted."),
     _s("ui.live_ticks_max", "Frontend", "Live chart ticks kept", "int", 600, 50, 5000, "points", "Browser-side ticks kept per market on the Live market chart."),
@@ -113,6 +123,7 @@ SETTINGS = [
     _s("fee.default_dex_bps", "Default taker fees", "DEX market", "float", 0.0, 0, 1000, "bps", "Used when a market is added without a fee."),
     _s("fee.default_spot_bps", "Default taker fees", "Spot market", "float", 10.0, 0, 1000, "bps", "Used when a market is added without a fee."),
     _s("fee.default_perp_bps", "Default taker fees", "Perp market", "float", 5.5, 0, 1000, "bps", "Used when a market is added without a fee."),
+    _s("db.max_connections", "Database", "Max connections", "int", 20, 1, 500, "", "Most database connections the backend opens at the same time (request threads, collector runners and feeds share them); a thread that needs one waits for a free slot. Keep it below the PostgreSQL max_connections."),
     _s("http.timeout_s", "HTTP", "Request timeout", "int", 15, 2, 120, "s", "Timeout of every exchange API call."),
     _s("http.max_attempts", "HTTP", "Attempts on 429", "int", 4, 1, 10, "", "Tries per GET when the exchange answers 429 (too many requests)."),
     _s("http.backoff_s", "HTTP", "Backoff step", "float", 2.0, 0, 30, "s", "Wait after the n-th 429 is n times this."),
@@ -121,7 +132,6 @@ SETTINGS = [
     _s("jupiter.quote_assets", "Jupiter", "Quote assets", "assets", {"USDC": ("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", 6), "USDT": ("Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", 6)}, None, None, "", "Quote assets Jupiter pairs may use: SYMBOL=mint address:decimals, comma separated."),
     _s("jupiter.ladder_usd", "Jupiter", "Ladder sizes", "list", [100, 500, 1000, 5000, 10000, 25000], None, 10000000, "USD", "Trade sizes of the Live market DEX ladder, comma separated."),
     _s("jupiter.slippage_bps", "Jupiter", "Slippage", "int", 50, 0, 5000, "bps", "Slippage tolerance sent with each quote."),
-    _s("jupiter.fetch_pause_s", "Jupiter", "Pause between dashboard quotes", "float", 0.2, 0, 10, "s", "Keeps the keyless API from answering 429."),
     _s("jupiter.ladder_pause_s", "Jupiter", "Pause between ladder quotes", "float", 0.15, 0, 10, "s", "Same, for the live ladder."),
     _s("jupiter.max_attempts", "Jupiter", "Attempts per quote", "int", 3, 1, 10, "", "Tries on 429 or 5xx."),
     _s("jupiter.retry_backoff_s", "Jupiter", "Retry backoff step", "float", 1.0, 0, 30, "s", "Wait after the n-th failed try is n times this."),
@@ -131,5 +141,6 @@ SETTINGS = [
     _s("feed.reconnect_max_s", "Live feeds", "Reconnect wait, longest", "float", 60.0, 1, 3600, "s", "Upper limit of the reconnect wait."),
     _s("feed.book_idle_s", "Live feeds", "Close idle live book after", "int", 10, 2, 600, "s", "A live order book stream is closed this long after the last viewer left the Live market page."),
     _s("ws.push_hz", "Live updates", "Pushes per second", "int", 4, 1, 20, "/s", "At most this many dashboard updates per second are sent to the browsers while the feeds stream."),
-] + _feed("bybit", "Bybit", 500, 10, 0.1, 20, 0, 200, 10) + _feed("binance", "Binance", 1000, 100, 0.25, 20, 86000, 200, 10)
+] + _feed("bybit", "Bybit", 500, 10, 0.1, 20, 0, 200, 10) + _feed("binance", "Binance", 1000, 100, 0.25, 20, 86000, 200, 10) \
+  + _sched("bybit", "Bybit", 20, 4) + _sched("binance", "Binance", 20, 4) + _sched("jupiter", "Jupiter", 4, 2)
 BY_KEY = {s.key: s for s in SETTINGS}

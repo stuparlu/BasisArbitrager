@@ -8,7 +8,7 @@ The live websocket (controller/ws.py) is the one public-looking route that guard
 Status codes: 401 not logged in, 403 not allowed (or password change pending), 429 too many logins."""
 from fastapi import Depends, HTTPException, Request
 
-from ..engine import feeds, hub
+from ..engine import hub, scheduler
 from ..service import auth
 
 COOKIE = "th_session"
@@ -25,7 +25,7 @@ def announce(request: Request):
     """After a SUCCESSFUL write (the endpoint raised nothing): tell the open browser tabs what was edited so they reload it and the pushed
     dashboard/state are recomputed. Runs for every router that uses `user` (so every data route), never for /api/auth/*."""
     yield
-    if request.method not in ("GET", "HEAD", "OPTIONS"): hub.changed(request.url.path.split("/")[2]); feeds.resync()          # open tabs reload what changed; the exchange feeds re-plan
+    if request.method not in ("GET", "HEAD", "OPTIONS"): hub.changed(request.url.path.split("/")[2]); scheduler.resync()          # open tabs reload what changed; the watched markets are reloaded and the exchange feeds re-plan
 
 
 def user(u=Depends(session_only), _=Depends(announce)):

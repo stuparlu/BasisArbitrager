@@ -42,13 +42,6 @@ def add(username, email=None, password_hash=None, is_admin=False, must_change=Fa
     return get(i)
 
 
-def rename(uid, username):
-    with tx() as c:
-        need(c, "users", uid, "user")
-        try: c.execute("UPDATE users SET username=? WHERE id=?", (username, uid))
-        except IntegrityError: raise ValueError(f"user '{username}' already exists")
-
-
 def update(uid, username=None, email=..., is_admin=None, is_active=None):
     """Only the given fields change (email=... means 'leave', None clears it). Refuses to remove the last active administrator."""
     with tx() as c:

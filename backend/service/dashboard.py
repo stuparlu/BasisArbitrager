@@ -1,8 +1,9 @@
 """Gap maths: buy on exchange A at its ask, sell on exchange B at its bid, minus both taker fees."""
+import time
 from dataclasses import asdict
 
 from ..engine import collector, feeds
-from ..repository import quotes, users, watchlist
+from ..repository import quotes, settings, users, watchlist
 
 
 def route_net(a, b):
@@ -27,9 +28,10 @@ def _routes(markets, min_gap):
 
 
 def _live(m):
-    """A market whose exchange feed is live shows the streamed quote (as of its last message) instead of the one stored at the last collector cycle."""
+    """A market whose exchange feed is live shows the streamed quote (as of its last message) instead of the one stored at the last collector cycle.
+    `source` says which it is: ws = the live streamed value, rest = the value the collector fetched (also what a stream that went stale falls back to)."""
     q = feeds.quote(m["id"])
-    return dict(m, bid=q["bid"], ask=q["ask"], price=q["price"], bid_depth=q["bid_depth"], ask_depth=q["ask_depth"], fetched_at=q["ts"]) if q else m
+    return dict(m, source="ws", bid=q["bid"], ask=q["ask"], price=q["price"], bid_depth=q["bid_depth"], ask_depth=q["ask_depth"], fetched_at=q["ts"]) if q else dict(m, source="rest")
 
 
 def watch_view(user_id):
@@ -37,9 +39,11 @@ def watch_view(user_id):
     out = []
     for w in watchlist.list_all(user_id):
         ms = [dict(id=m["id"], label=f"{m['exchange']} {m['market_type']}", exchange=m["exchange"], market_type=m["market_type"], market_symbol=m["market_symbol"], fee_taker_bps=m["fee_taker_bps"],
-                   bid=m["bid"], ask=m["ask"], price=m["price"], bid_depth=m["bid_depth"], ask_depth=m["ask_depth"], fetched_at=m["fetched_at"])
+                   bid=m["bid"], ask=m["ask"], price=m["price"], bid_depth=m["bid_depth"], ask_depth=m["ask_depth"], fetched_at=m["fetched_at"], source=m["source"])
               for m in map(_live, quotes.markets_with_quotes(w.pair_id)) if m["exchange_id"] in w.exchange_ids]
-        routes = _routes([m for m in ms if m["fetched_at"]], w.min_gap_bps)
+        limit = settings.value("collector.max_quote_age_s") * 1000; now = int(time.time() * 1000)
+        for m in ms: m["stale"] = bool(m["fetched_at"] and limit and now - m["fetched_at"] > limit)        # shown, but not used for gaps or alerts
+        routes = _routes([m for m in ms if m["fetched_at"] and not m["stale"]], w.min_gap_bps)
         out.append(asdict(w) | {"markets": ms, "routes": routes, "best": routes[0] if routes else None})
     return out
 

@@ -2,7 +2,7 @@ import time
 
 import requests
 
-from ...repository import settings
+from ....repository import settings
 
 
 def get_json(url, **params):

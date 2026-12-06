@@ -2,7 +2,7 @@
 from dataclasses import asdict
 import time
 
-from ..repository import pairs, quotes, settings, watchlist
+from ..repository import quotes, settings, watchlist
 from .dashboard import route_net
 
 

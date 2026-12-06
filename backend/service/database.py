@@ -7,6 +7,7 @@ It holds EVERYTHING in the database, API credentials included in plain text: tre
 import json, time, zlib
 
 from ..repository import database as repo, settings
+from .. import db
 from ..db import engine
 
 FORMAT = 1
@@ -15,7 +16,7 @@ APPS = (APP, "trade-hydra")                                 # accepted when load
 MAX_LINE = 64 * 1024 * 1024
 
 
-def info(): return repo.stats()
+def info(): return repo.stats() | {"connections": db.connections()}
 
 
 def cleanup():

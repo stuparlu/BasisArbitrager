@@ -2,7 +2,7 @@ import { h } from '../core/dom.js';
 
 const VARIANTS = {primary: 'btn--primary', secondary: 'btn--secondary', danger: 'btn--danger', link: 'btn--link'};
 const SIZES = {md: '', sm: 'btn--sm'};
-export const BUTTON_VARIANTS = Object.keys(VARIANTS);
+const BUTTON_VARIANTS = Object.keys(VARIANTS);
 
 /** variant: primary (main action) | secondary (neutral) | danger (destructive) | link (inline text). size: md | sm.
  *  submit: true makes it the submit button of its Form instead of using onClick. */

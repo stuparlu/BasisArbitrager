@@ -1,5 +1,5 @@
-"""Exchange adapters. To add a venue: write a subclass of Exchange in its own module and list it in ADAPTERS."""
-from .base import Exchange
+"""Exchange adapters. To add a venue: write a subclass of Exchange in its own folder (<name>/adapter.py) and list it in ADAPTERS."""
+from .common import Exchange
 from .binance import Binance
 from .bybit import Bybit
 from .jupiter import Jupiter

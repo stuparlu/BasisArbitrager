@@ -32,11 +32,16 @@ const subs = () => ws.sent.filter(m => m.op === 'sub' || m.op === 'unsub').map(m
   ok(subs().includes('sub:dashboard') && ws.sent.find(m => m.topic === 'dashboard').user_id === 1, 'dashboard subscribes with the logged-in user id');
   ok(!calls.some(u => u.includes('dashboard')), 'no GET /api/dashboard');
   const now = Date.now();
-  const mk = (id, ex, fetched) => ({id, label: `${ex} spot`, exchange: ex, market_type: 'spot', market_symbol: 'BTCUSDT', fee_taker_bps: 10, bid: 100, ask: 101, price: null, bid_depth: 1, ask_depth: 1, fetched_at: fetched});
+  const mk = (id, ex, fetched) => ({id, label: `${ex} spot`, exchange: ex, market_type: 'spot', market_symbol: 'BTCUSDT', fee_taker_bps: 10, bid: 100, ask: 101, price: null, bid_depth: 1, ask_depth: 1, fetched_at: fetched, source: id === 1 ? 'ws' : 'rest'});
   ws.push({op: 'dashboard', user_id: 1, now, state: {collecting: true, interval_s: 10, runs: 4, took_s: 1.2, errors: {}}, watches: [{id: 5, pair: 'BTC/USDT', enabled: true, min_gap_bps: 1, best: null, routes: [], markets: [mk(1, 'bybit', now - 3000), mk(2, 'binance', now - 120000)]}]});
   const ages = () => [...v.el.querySelectorAll('span.age')].map(s => s.textContent);
-  ok(JSON.stringify(ages()) === '["3s","120s"]', 'ages computed from the server clock: ' + ages());
+  ok(JSON.stringify(ages()) === '["3s","120s · not used"]', 'ages computed from the server clock: ' + ages());
   ok(v.el.querySelectorAll('tr.stale').length === 1, 'the 120 s old quote is greyed');
+  const src = [...v.el.querySelectorAll('td .badge')].map(b => b.textContent).filter(t => t === 'ws' || t === 'rest');
+  ok(JSON.stringify(src) === '["ws","rest"]', 'each market says whether its value is live (ws) or fetched (rest): ' + src);
+  ws.push({op: 'dashboard', user_id: 1, now, state: {collecting: true, interval_s: 10, runs: 4, took_s: 1.2, errors: {}, overruns: 2, scheduler: {oldest_age_s: 120, deferred: 4}}, watches: []});
+  ok(v.el.textContent.includes('oldest quote 120s') && v.el.textContent.includes('4 waiting for budget') && v.el.textContent.includes('2 overrun'), 'the status line shows the oldest quote, the queue wait and overruns');
+  ws.push({op: 'dashboard', user_id: 1, now, state: {collecting: true, interval_s: 10, runs: 4, took_s: 1.2, errors: {}}, watches: [{id: 5, pair: 'BTC/USDT', enabled: true, min_gap_bps: 1, best: null, routes: [], markets: [mk(1, 'bybit', now - 3000), mk(2, 'binance', now - 120000)]}]});
   ok(v.el.textContent.includes('4 runs') && v.el.textContent.includes('Stop collecting'), 'state shown, button says Stop collecting');
   await wait(2300); ok(ages()[0] === '5s' || ages()[0] === '6s', 'age keeps counting without a push: ' + ages());
   ws.push({op: 'dashboard', user_id: 1, now: now + 10000, state: {collecting: true, interval_s: 10, runs: 5, errors: {}}, watches: [{id: 5, pair: 'BTC/USDT', enabled: true, min_gap_bps: 1, best: null, routes: [], markets: [mk(1, 'bybit', now + 9000), mk(2, 'binance', now - 120000)]}]});

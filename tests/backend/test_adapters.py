@@ -5,7 +5,7 @@ from types import SimpleNamespace as NS
 import pytest
 import requests
 
-from backend.engine.exchanges import http as http_mod
+from backend.engine.exchanges.common import http as http_mod
 from backend.engine.exchanges.binance import Binance
 from backend.engine.exchanges.bybit import Bybit
 from backend.engine.exchanges.jupiter import Jupiter
@@ -165,13 +165,13 @@ def test_jupiter_fetch_derives_bid_and_ask_from_swap_quotes(net):
     quotes = [c for c in net.calls if "/swap/v1/quote" in c["url"]]
     assert quotes[0]["params"]["inputMint"] == MINT and quotes[0]["params"]["slippageBps"] == 50 and int(quotes[0]["params"]["amount"]) == 5 * 10 ** 9      # $500 at $100
     assert quotes[1]["params"]["inputMint"] == USDC and int(quotes[1]["params"]["amount"]) == 500 * 10 ** 6
-    assert 0.2 in net.sleeps                                                                                                                 # pause between the two quotes
+    assert 0.2 not in net.sleeps                                                                                                              # no pause between the two quotes any more: the scheduler budget limits Jupiter
 
 
 def test_jupiter_obeys_its_settings(net):
-    jupiter_net(net); settings_service.update({"jupiter.quote_usd": 1000, "jupiter.slippage_bps": 25, "jupiter.fetch_pause_s": 1.5})
+    jupiter_net(net); settings_service.update({"jupiter.quote_usd": 1000, "jupiter.slippage_bps": 25})
     Jupiter().fetch(JM); quotes = [c for c in net.calls if "/swap/v1/quote" in c["url"]]
-    assert int(quotes[1]["params"]["amount"]) == 1000 * 10 ** 6 and quotes[0]["params"]["slippageBps"] == 25 and 1.5 in net.sleeps
+    assert int(quotes[1]["params"]["amount"]) == 1000 * 10 ** 6 and quotes[0]["params"]["slippageBps"] == 25
 
 
 def test_jupiter_without_a_route_is_an_error(net):
@@ -253,3 +253,49 @@ def test_every_registered_adapter_implements_the_interface():
     for name, a in exchanges.ADAPTERS.items():
         assert a.name == name and callable(a.fetch) and callable(a.book) and callable(a.validate) and callable(a.check_account)
     assert exchanges.get("nope") is None
+
+
+# ---- batch quotes (fetch_many): one request per venue group
+BM = lambda i, sym, base="https://api.bybit.test", typ="spot": {"id": i, "api_base": base, "market_type": typ, "market_symbol": sym}
+
+
+def test_bybit_fetch_many_uses_one_tickers_call_per_category(net):
+    net.on("/v5/market/tickers", lambda url, p: Resp(200, {"result": {"list": [
+        {"symbol": "BTCUSDT", "bid1Price": "100", "bid1Size": "2", "ask1Price": "102", "ask1Size": "3"},
+        {"symbol": "ETHUSDT", "bid1Price": "", "bid1Size": "", "ask1Price": "", "ask1Size": ""}]}} if p["category"] == "spot" else {"result": {"list": []}}))
+    out = Bybit().fetch_many([BM(1, "BTCUSDT"), BM(2, "ETHUSDT"), BM(3, "XRPUSDT"), BM(4, "BTCPERP", typ="perp"), BM(5, "ETHPERP", typ="perp")])
+    assert [c["params"]["category"] for c in net.calls] == ["spot", "linear"]                                   # 5 markets, 2 requests
+    assert out[1] == dict(bid=100.0, ask=102.0, price=101.0, bid_depth=2.0, ask_depth=3.0)
+    assert isinstance(out[2], RuntimeError) and "empty order book" in str(out[2]) and "not in tickers" in str(out[3])
+    assert "not in tickers" in str(out[4])
+
+
+def test_bybit_fetch_many_single_market_and_failure(net):
+    net.on("/v5/market/orderbook", Resp(200, {"result": {"b": [["10", "1"]], "a": [["11", "2"]]}}))
+    out = Bybit().fetch_many([BM(1, "BTCUSDT")]); assert out[1]["bid"] == 10.0 and net.calls[0]["url"].endswith("/orderbook")     # a group of one = the plain fetch
+    net.calls.clear(); net.routes.clear(); net.on("/v5/market/tickers", Resp(500))
+    out = Bybit().fetch_many([BM(1, "BTCUSDT"), BM(2, "ETHUSDT")]); assert all(isinstance(v, requests.HTTPError) for v in out.values()) and len(net.calls) == 1   # one failed call, every market gets the error
+
+
+def test_binance_fetch_many_sends_the_symbol_list_once(net):
+    net.on("/api/v3/ticker/bookTicker", lambda url, p: Resp(200, [{"symbol": "BTCUSDT", "bidPrice": "100", "bidQty": "1", "askPrice": "101", "askQty": "2"}]))
+    out = Binance().fetch_many([BM(1, "BTCUSDT", "https://api.binance.test"), BM(2, "ETHUSDT", "https://api.binance.test"), BM(3, "BTCPERP", "https://api.binance.test", "perp")])
+    assert len(net.calls) == 1 and net.calls[0]["params"]["symbols"] == '["BTCUSDT","ETHUSDT"]'
+    assert out[1]["ask"] == 101.0 and "not in bookTicker" in str(out[2]) and "spot markets only" in str(out[3])
+
+
+def test_binance_fetch_many_falls_back_per_market_on_http_400(net):
+    class Bad(Resp):
+        def raise_for_status(self): raise requests.HTTPError("400", response=self)
+    def answer(url, p):
+        if "symbols" in p: return Bad(400)
+        return Resp(200, {"bidPrice": "1", "bidQty": "1", "askPrice": "2", "askQty": "1"})
+    net.on("/api/v3/ticker/bookTicker", answer)
+    out = Binance().fetch_many([BM(1, "BTCUSDT", "https://api.binance.test"), BM(2, "NOPE", "https://api.binance.test")])
+    assert len(net.calls) == 3 and out[1]["bid"] == 1.0 and out[2]["ask"] == 2.0                  # the list call, then one call per market
+
+
+def test_default_fetch_many_returns_exceptions_instead_of_raising(fakes):
+    f = fakes["jupiter"]; f.quotes["A"] = dict(bid=1.0, ask=2.0, price=1.5); f.quotes["B"] = ValueError("bad")
+    out = f.fetch_many([BM(1, "A"), BM(2, "B")]); assert out[1]["bid"] == 1.0 and isinstance(out[2], ValueError)
+    assert Jupiter.calls_per_fetch == 3 and Bybit.calls_per_fetch == 1 and Bybit.batch and Binance.batch and not Jupiter.batch

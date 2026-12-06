@@ -3,7 +3,7 @@ import pytest
 
 from backend import db
 from backend.db import tx
-from backend.engine.exchanges.base import Exchange
+from backend.engine.exchanges.common.base import Exchange
 from backend.entity import Exchange as ExchangeEntity, Watch
 from backend.repository._util import need, now, readable
 from backend.service import validation as v

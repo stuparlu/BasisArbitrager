@@ -28,8 +28,8 @@ RUN rm -rf app/backend/docker app/backend/logs \
  && find app -name __pycache__ -prune -exec rm -rf {} + \
  && chmod +x app/tests/docker/run-tests.sh app/tests/frontend/run.sh \
  && (cd app/tests/frontend && npm install --omit=dev --no-audit --no-fund) \
- && python -m compileall -q app/backend app/tests/backend app/tests/e2e \
- && cd app && BASISARBITRAGER_TEST_DB=scratch python -m pytest tests/backend tests/e2e --collect-only -q -p no:cacheprovider > /dev/null \
+ && python -m compileall -q app/backend app/tests/backend app/tests/e2e app/tests/layout \
+ && cd app && BASISARBITRAGER_TEST_DB=scratch python -m pytest tests/backend tests/e2e tests/layout --collect-only -q -p no:cacheprovider > /dev/null \
  && find /build/app -name __pycache__ -prune -exec rm -rf {} +
 
 # ---- 3. runtime: python + node + chromium, the venv and the tree, non-root

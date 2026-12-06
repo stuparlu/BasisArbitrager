@@ -16,6 +16,34 @@ def watched_markets():
     return [dict(r) for r in rows if (r["pair_id"], r["exchange_id"]) in wanted]
 
 
+_LATEST = """INSERT INTO latest_quotes(pair_market_id, bid, ask, price, bid_depth, ask_depth, fetched_at) VALUES(?,?,?,?,?,?,?)
+             ON CONFLICT(pair_market_id) DO UPDATE SET bid=excluded.bid, ask=excluded.ask, price=excluded.price,
+             bid_depth=excluded.bid_depth, ask_depth=excluded.ask_depth, fetched_at=excluded.fetched_at"""
+_HISTORY = """INSERT INTO quote_history(pair_market_id, ts, bid, ask, price, bid_depth, ask_depth) VALUES(?,?,?,?,?,?,?)
+              ON CONFLICT(pair_market_id, ts) DO UPDATE SET bid=excluded.bid, ask=excluded.ask, price=excluded.price,
+              bid_depth=excluded.bid_depth, ask_depth=excluded.ask_depth"""
+
+
+def save_many(items, ts):
+    """Store `items` = [(market_id, {bid, ask, price, bid_depth?, ask_depth?}), ...] in ONE transaction (what one collector runner writes per cycle).
+    A market deleted meanwhile breaks the transaction: then every item is stored on its own and the deleted ones are skipped. -> ids that could not be stored."""
+    if not items: return []
+    f = lambda q: (q.get("bid"), q.get("ask"), q.get("price"), q.get("bid_depth"), q.get("ask_depth"))
+    try:
+        with tx() as c:
+            t = now()
+            for mid, q in items:
+                c.execute(_LATEST, (mid, *f(q), t)); c.execute(_HISTORY, (mid, ts, *f(q)))
+        return []
+    except IntegrityError:
+        lost = []
+        for mid, q in items:
+            try:
+                with tx() as c: c.execute(_LATEST, (mid, *f(q), now())); c.execute(_HISTORY, (mid, ts, *f(q)))
+            except IntegrityError: lost.append(mid)
+        return lost
+
+
 def get_market(mid):
     """One market with its pair and exchange info (same shape as watched_markets entries), or None."""
     with tx() as c:
