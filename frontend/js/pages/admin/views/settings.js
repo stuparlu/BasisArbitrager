@@ -4,7 +4,7 @@ import { SettingsCard } from '../../../components/settings-card.js';
 import { toast } from '../../../components/toast.js';
 import { h, render } from '../../../core/dom.js';
 
-const EXCHANGE_KEY = /^(feed|sched)\.[a-z0-9_]+\./;      // feed.<exchange>.<limit> and sched.<exchange>.<limit>
+const EXCHANGE_KEY = /^(feed|sched|dex)\.[a-z0-9_]+\./;      // feed.<exchange>.<limit>, sched.<exchange>.<limit> and dex.<exchange>.<setting>
 
 /** Admin > Settings: every tweakable value (table `settings`), grouped. Only changed values are sent; Reset returns a value to its default. */
 export function createSettings() {

@@ -6,8 +6,10 @@ main { flex:1; min-width:0; padding:20px 24px 60px; }
 .toolbar--end .field--inline { padding-bottom:0; height:29px; }      /* same 29px row as selects, inputs and buttons, so centres line up */
 .toolbar--end > span.mut { height:29px; display:flex; align-items:center; }
 .toolbar > span:empty { display:none; }
-.grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(640px,100%),1fr)); gap:12px; }
-.grid2 > *, .live-grid > * { min-width:0; }
+.live-grid > * { min-width:0; }
+/* the tables of one dashboard card: markets on top, routes below, a clear space between them; each scrolls inside its own wrapper on a narrow screen */
+.stack { display:flex; flex-direction:column; gap:28px; }
+.stack > * { min-width:0; }
 .live-grid { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(min(380px,100%),1fr); gap:12px; align-items:start; }
 .live-grid .stats { gap:16px 22px; } .live-grid .stats b { font-size:15px; }
 .scroll-x { overflow-x:auto; }

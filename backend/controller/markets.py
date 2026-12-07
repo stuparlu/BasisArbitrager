@@ -21,5 +21,5 @@ def market_history(mid: int, minutes: int = 60, points: int | None = None): retu
 
 @router.get("/{mid}/book")
 def market_book(mid: int, depth: int = 20):
-    """Live order book (CEX) or price ladder (DEX) of one market, fetched on demand and cached for a few seconds. Nothing is stored."""
+    """Live order book (CEX, fetched on demand and cached for a few seconds) or the latest stored quote (DEX, no request to the venue). Nothing is stored."""
     return books.market_book(mid, depth)

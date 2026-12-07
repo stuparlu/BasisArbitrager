@@ -17,7 +17,7 @@ g.fetch = async url => { calls.push(url); const j = x => ({ok: true, json: async
   if (url.includes('/exchanges')) return j([{id: 1, name: 'bybit'}, {id: 2, name: 'binance'}]);
   if (url.includes('/markets/')) return j({ts: [1, 2], mid: [1, 2], raw_points: 2});
   if (url.includes('/history?')) return j({ts: [1, 2], prices: {a: [1, 2]}, routes: {r: [1, 2]}, bounds: {first_ts: 1, last_ts: 2}, stats: {raw_points: 2, points: 2}, min_gap_bps: 1});
-  if (url.includes('/pairs')) return j([{id: 1, name: 'BTC/USDT', markets: [{id: 7, exchange: 'bybit', market_type: 'spot', market_symbol: 'BTCUSDT'}]}]);
+  if (url.includes('/pairs')) return j([{id: 1, name: 'BTC/USDT', markets: [{id: 7, exchange: 'bybit', market_type: 'spot', market_symbol: 'BTCUSDT', symbol_label: 'BTCUSDT'}]}]);
   return j([]); };
 const ok = (c, m) => { if (!c) { console.error('FAIL', m); process.exitCode = 1; } else console.log('ok  ', m); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -32,7 +32,7 @@ const subs = () => ws.sent.filter(m => m.op === 'sub' || m.op === 'unsub').map(m
   ok(subs().includes('sub:dashboard') && ws.sent.find(m => m.topic === 'dashboard').user_id === 1, 'dashboard subscribes with the logged-in user id');
   ok(!calls.some(u => u.includes('dashboard')), 'no GET /api/dashboard');
   const now = Date.now();
-  const mk = (id, ex, fetched) => ({id, label: `${ex} spot`, exchange: ex, market_type: 'spot', market_symbol: 'BTCUSDT', fee_taker_bps: 10, bid: 100, ask: 101, price: null, bid_depth: 1, ask_depth: 1, fetched_at: fetched, source: id === 1 ? 'ws' : 'rest'});
+  const mk = (id, ex, fetched) => ({id, label: `${ex} spot`, exchange: ex, market_type: 'spot', market_symbol: 'BTCUSDT', fee_taker_bps: 10, max_age_s: 30, bid: 100, ask: 101, price: null, bid_depth: 1, ask_depth: 1, fetched_at: fetched, source: id === 1 ? 'ws' : 'rest'});
   ws.push({op: 'dashboard', user_id: 1, now, state: {collecting: true, interval_s: 10, runs: 4, took_s: 1.2, errors: {}}, watches: [{id: 5, pair: 'BTC/USDT', enabled: true, min_gap_bps: 1, best: null, routes: [], markets: [mk(1, 'bybit', now - 3000), mk(2, 'binance', now - 120000)]}]});
   const ages = () => [...v.el.querySelectorAll('span.age')].map(s => s.textContent);
   ok(JSON.stringify(ages()) === '["3s","120s · not used"]', 'ages computed from the server clock: ' + ages());
@@ -64,6 +64,9 @@ const subs = () => ws.sent.filter(m => m.op === 'sub' || m.op === 'unsub').map(m
   ok(!calls.some(u => u.includes('/book')), 'no GET .../book');
   const book = (ts, bid) => ({op: 'book', market_id: 7, depth: 20, kind: 'orderbook', ts, cached: false, bids: [[bid, 1]], asks: [[bid + 1, 1]], summary: {bid, ask: bid + 1, mid: bid + 0.5, spread_bps: 99}, market: {pair: 'BTC/USDT', exchange: 'bybit', market_type: 'spot'}});
   ws.push(book(1000, 100)); ok(v.el.textContent.includes('Best bid') && v.el.textContent.includes('· live'), 'book rendered from the push');
+  ws.push({op: 'book', market_id: 7, depth: 20, kind: 'quote', ts: 1000, cached: false, bid: 100, ask: 101, fetched_at: 1000, now: 4000, quote_usd: 500, summary: {bid: 100, ask: 101, mid: 100.5, spread_bps: 99.5}, market: {pair: 'SOL/USDC', exchange: 'jupiter', market_type: 'dex', market_symbol: null}});
+  ok(v.el.textContent.includes('A DEX has no order book') && v.el.textContent.includes('about $500 each way, 3 s old'), 'a DEX shows its latest stored quote, not a ladder');
+  ws.push(book(1000, 100));
   ws.push({op: 'book', market_id: 99, depth: 20, error: 'ELSEWHERE'}); ok(!v.el.textContent.includes('ELSEWHERE'), 'a push for another market is ignored');
   ws.push({op: 'book', market_id: 7, depth: 20, error: 'ConnectionError: down'}); ok(v.el.textContent.includes('ConnectionError: down'), 'upstream error shown');
   const h0 = calls.filter(u => u.includes('/markets/7/history')).length;

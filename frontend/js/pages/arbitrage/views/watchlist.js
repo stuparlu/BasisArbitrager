@@ -71,5 +71,5 @@ export function createWatchlist() {
     if (await act(() => api.watchlist.add({user_id: session.activeId, pair_id: pair.number, exchange_ids: exch.value, min_gap_bps: gap.number || 0}), 'Added to watchlist')) load();
   }
 
-  return {id: 'watchlist', label: 'Watchlist', el, show() { life.stop(); load().catch(e => toast(e.message, 'bad')); life.changed(['watchlist', 'pairs', 'markets', 'exchanges'], () => load().catch(() => {})); }, hide() { life.stop(); }};
+  return {id: 'watchlist', label: 'Watchlist', el, show() { life.stop(); load().catch(e => toast(e.message, 'bad')); life.changed(['watchlist', 'pairs', 'markets', 'exchanges', 'tokens'], () => load().catch(() => {})); }, hide() { life.stop(); }};
 }

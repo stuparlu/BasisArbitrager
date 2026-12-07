@@ -160,12 +160,14 @@ def test_book_depth_is_clamped(fakes, book_world):
     assert len(books.market_book(m, 500)["bids"]) == 7 and len(books.market_book(m, 0)["bids"]) == 1 and len(books.market_book(m, -4)["bids"]) == 1
 
 
-def test_dex_ladder_summary(fakes):
-    books._cache.clear(); a = H.exchange("jupiter", "dex"); p = H.pair("SOL", "USDC", [(a.id, "dex", "MINT1", 0.0)])
-    fakes["jupiter"].books["MINT1"] = dict(kind="quotes", levels=[dict(usd=100, sell_px=99.0, buy_px=101.0, sell_qty=1, buy_qty=1), dict(usd=500, sell_px=98.0, buy_px=102.0, sell_qty=5, buy_qty=5)])
-    b = books.market_book(p.markets[0].id, 5)
-    assert b["kind"] == "quotes" and b["summary"] == dict(bid=99.0, ask=101.0, mid=100.0, spread_bps=200.0)
-    assert books.market_book(p.markets[0].id, 5)["cached"] is True
+def test_dex_live_view_is_the_latest_stored_quote_and_never_calls_the_venue(fakes):
+    from backend.repository import quotes
+    books._cache.clear(); a = H.exchange("jupiter", "dex"); p = H.pair("SOL", "USDC", [(a.id, "dex", "MINT1", 0.0)]); mid = p.markets[0].id
+    with pytest.raises(ValueError, match="no quote is stored for this market yet"): books.market_book(mid, 5)
+    quotes.save_quote(mid, ts=1_000, bid=99.0, ask=101.0, price=100.0)
+    b = books.market_book(mid, 5)
+    assert b["kind"] == "quote" and b["summary"] == dict(bid=99.0, ask=101.0, mid=100.0, spread_bps=200.0) and b["fetched_at"] == b["ts"] and b["fetched_at"] > 1_000_000_000_000 and b["cached"] is False
+    assert b["market"]["market_type"] == "dex" and b["market"]["market_symbol"] is None and fakes["jupiter"].calls == []                      # nothing was asked of the venue
 
 
 def test_book_errors(client, fakes, book_world, monkeypatch):
@@ -227,3 +229,59 @@ def test_history_bounds_without_data_and_with_minutes_only(client):
     w = H.world(); wl = H.watch(w["pair"], [w["ex_a"]])
     h = client.get(f"/api/history?watch_id={wl.id}")[1]
     assert h["bounds"] == dict(first_ts=None, last_ts=None) and h["window"]["to_ts"] - h["window"]["from_ts"] == 60 * 60_000
+
+
+# ---- DEX rows: route / impact, gas in the net gap, per-exchange quote age
+def dex_world():
+    from backend.repository import quotes
+    by, jp = H.exchange("bybit"), H.exchange("jupiter", "dex")
+    p = H.pair("SOL", "USDC", [(by.id, "spot", "SOLUSDC", 10.0), (jp.id, "dex", "MINT1", 0.0)]); H.watch(p.id, [by.id, jp.id])
+    mb, mj = p.markets[0].id, p.markets[1].id
+    quotes.save_quote(mb, ts=1000, bid=99.9, ask=100.0, bid_depth=5.0, ask_depth=5.0)
+    quotes.save_quote(mj, ts=1000, bid=102.0, ask=102.5, price=102.25, route="jupiterz rfq / metis onchain", impact_bps=20.0)
+    return dict(pair=p.id, mb=mb, mj=mj)
+
+
+def route(client, buy, sell):
+    r = client.get("/api/dashboard?user_id=1")[1]["watches"][0]["routes"]
+    return next(x for x in r if (x["buy"], x["sell"]) == (buy, sell))
+
+
+def test_dex_markets_carry_their_route_impact_gas_and_quote_age_limit(client):
+    from backend.service import settings as settings_service
+    dex_world(); settings_service.update({"dex.jupiter.gas_usd": 1.0})
+    ms = {m["label"]: m for m in client.get("/api/dashboard?user_id=1")[1]["watches"][0]["markets"]}
+    j, b = ms["jupiter dex"], ms["bybit spot"]
+    assert (j["route"], j["impact_bps"], j["gas_bps"], j["max_age_s"]) == ("jupiterz rfq / metis onchain", 20.0, 20.0, 30)           # $1 on a $500 quote = 20 bps; no own age limit: the global 30 s
+    assert (b["route"], b["impact_bps"], b["gas_bps"]) == (None, None, 0.0)
+
+
+def test_gas_is_folded_into_the_net_gap_of_a_route_with_a_dex_leg(client):
+    from backend.service import settings as settings_service
+    dex_world()
+    r = route(client, "bybit spot", "jupiter dex"); assert (r["gross_bps"], r["net_bps"]) == (200.0, 190.0)                           # (102-100)/100, minus the bybit fee of 10
+    settings_service.update({"dex.jupiter.gas_usd": 1.0, "dex.jupiter.quote_usd": 500.0})
+    assert route(client, "bybit spot", "jupiter dex")["net_bps"] == 170.0                                                              # minus 1/500 = 20 bps of gas
+    assert route(client, "jupiter dex", "bybit spot")["net_bps"] == pytest.approx(route(client, "jupiter dex", "bybit spot")["gross_bps"] - 10.0 - 20.0, abs=0.01)   # the gas applies on whichever side the DEX is
+
+
+def test_a_dex_can_have_its_own_quote_age_limit(client):
+    from backend.db import tx
+    from backend.service import settings as settings_service
+    w = dex_world()
+    with tx() as c: c.execute("UPDATE latest_quotes SET fetched_at = ? WHERE pair_market_id = ?", (H.now_ms() - 10_000, w["mj"]))          # the DEX quote is 10 s old
+    ms = {m["label"]: m for m in client.get("/api/dashboard?user_id=1")[1]["watches"][0]["markets"]}
+    assert ms["jupiter dex"]["stale"] is False and ms["jupiter dex"]["max_age_s"] == 30
+    settings_service.update({"dex.jupiter.max_quote_age_s": 5})
+    d = client.get("/api/dashboard?user_id=1")[1]["watches"][0]; ms = {m["label"]: m for m in d["markets"]}
+    assert (ms["jupiter dex"]["stale"], ms["jupiter dex"]["max_age_s"]) == (True, 5) and (ms["bybit spot"]["stale"], ms["bybit spot"]["max_age_s"]) == (False, 30) and d["routes"] == []   # only that DEX is held to 5 s
+
+
+def test_history_and_reports_use_the_same_all_in_cost(client):
+    from backend.service import reports, settings as settings_service
+    w = dex_world(); now = H.now_ms(); wl = client.get("/api/watchlist")[1][0]["id"]
+    H.history_many([(w["mb"], now - 60_000 + i * 1000, 99.9, 100.0) for i in range(5)] + [(w["mj"], now - 60_000 + i * 1000, 102.0, 102.5) for i in range(5)])
+    key = "buy bybit spot → sell jupiter dex"
+    assert client.get(f"/api/history?watch_id={wl}")[1]["routes"][key][0] == 190.0 and len(reports.create(1, "no gas", minutes=30, min_net_bps=180)["pairs"]) == 1
+    settings_service.update({"dex.jupiter.gas_usd": 1.0})
+    assert client.get(f"/api/history?watch_id={wl}")[1]["routes"][key][0] == 170.0 and len(reports.create(1, "gas", minutes=30, min_net_bps=180)["pairs"]) == 0

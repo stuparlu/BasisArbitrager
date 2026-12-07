@@ -6,7 +6,7 @@ from ..db import DatabaseError, applied, engine, size, tx, vacuum
 from . import bootstrap
 from ._util import readable
 
-TABLES = ["users", "user_auth", "exchanges", "accounts", "exchange_credentials", "pairs", "pair_markets", "watchlist", "watchlist_exchanges", "settings",
+TABLES = ["users", "user_auth", "exchanges", "tokens", "accounts", "exchange_credentials", "pairs", "pair_markets", "watchlist", "watchlist_exchanges", "settings",
           "reports", "report_pairs", "report_routes", "report_windows", "latest_quotes", "quote_history"]
 EPHEMERAL = ["sessions", "login_attempts"]       # emptied by reset/load, never backed up (a restored backup logs everybody out)
 PK = {"user_auth": ("user_id",), "watchlist_exchanges": ("watchlist_id", "exchange_id"), "settings": ("key",), "latest_quotes": ("pair_market_id",), "quote_history": ("pair_market_id", "ts")}

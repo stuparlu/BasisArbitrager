@@ -3,6 +3,7 @@ from dataclasses import asdict
 import time
 
 from ..repository import quotes, settings, watchlist
+from . import costs
 from .dashboard import route_net
 
 
@@ -41,7 +42,7 @@ def history(watch_id, minutes=60, points=None, from_ts=None, to_ts=None):
     first, last = quotes.history_bounds(ids)
     by_ts = {}
     for r in rows: by_ts.setdefault(r["ts"], {})[r["pair_market_id"]] = r
-    fee = {m["id"]: m["fee_taker_bps"] for m in ms}; name = {m["id"]: m["label"] for m in ms}
+    fee = {m["id"]: costs.all_in_bps(m) for m in ms}; name = {m["id"]: m["label"] for m in ms}
     pts = []
     for ts in sorted(by_ts):
         row = by_ts[ts]; routes = {}

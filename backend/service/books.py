@@ -1,4 +1,5 @@
-"""Live order book / price ladder of one market, fetched on demand through its adapter and cached a few seconds. Nothing is stored."""
+"""Live view of one market: an order book fetched on demand through its adapter (cached a few seconds, nothing stored), or for a DEX the latest quote the
+collector stored (a DEX has no order book, and the live view never calls the venue)."""
 import time
 
 from ..engine import exchanges as adapters
@@ -7,20 +8,27 @@ from ..repository import quotes
 
 from ..repository import settings
 
-BOOK_TTL = {"orderbook": "book.ttl_orderbook_s", "quotes": "book.ttl_quotes_s"}          # settings keys: several viewers share one upstream call
+BOOK_TTL = {"orderbook": "book.ttl_orderbook_s", "quote": "book.ttl_orderbook_s"}          # settings keys: how long a view is cached / how often a pushed view is read again
 _cache = {}
 
 
 def _summary(b):
-    if b["kind"] == "orderbook":
-        bid, ask = (b["bids"][0][0] if b["bids"] else None), (b["asks"][0][0] if b["asks"] else None)
-    else:
-        l0 = b["levels"][0]; bid, ask = l0["sell_px"], l0["buy_px"]
+    if b["kind"] == "orderbook": bid, ask = (b["bids"][0][0] if b["bids"] else None), (b["asks"][0][0] if b["asks"] else None)
+    else: bid, ask = b["bid"], b["ask"]
     mid = (bid + ask) / 2 if bid and ask else (bid or ask)
     return dict(bid=bid, ask=ask, mid=mid, spread_bps=round((ask - bid) / mid * 1e4, 2) if bid and ask else None)
 
 
+def _stored_quote(m):
+    """A DEX market: its latest stored quote (what the collector got from the venue); no request is made."""
+    q = quotes.latest_quote(m["id"])
+    if not q or not (q["bid"] and q["ask"]): raise ValueError("no quote is stored for this market yet: the collector fetches it only while the market is on a watchlist and the collector is on")
+    a = adapters.get(m["exchange"])
+    return dict(kind="quote", bid=q["bid"], ask=q["ask"], fetched_at=q["fetched_at"], ts=q["fetched_at"], route=q["route"], impact_bps=q["impact_bps"], quote_usd=a.setting("quote_usd") if hasattr(a, "setting") else None, cached=False)
+
+
 def _get_book(m, depth):
+    if m["market_type"] == "dex": b = _stored_quote(m); return dict(b, summary=_summary(b))
     adapter = adapters.get(m["exchange"])
     if not adapter: raise ValueError(f"no order-book fetcher for exchange '{m['exchange']}' yet - add an adapter in backend/engine/exchanges/")
     depth = max(1, min(int(depth), settings.value("book.max_depth"))); key = (m["id"], depth); now = time.time()

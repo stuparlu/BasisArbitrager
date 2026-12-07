@@ -18,7 +18,8 @@ def test_dashboard_columns_line_up_between_cards(open_page, width):
     w2["routes"][0].update(buy="bybit spot with a much longer name", coins=15.2865)
     d["watches"].append(w2)
     WS[-1].send(json.dumps(d)); page.wait_for_timeout(800)
-    t = page.evaluate(EDGES); assert len(t) == 4, t
+    t = page.evaluate(EDGES); assert len(t) == 5, t                                          # 2 cards x (markets, routes) + the DEX cycles card
+    assert [len(r) for r in t[4:]] == [6], "the cycles table has Path, Net, Gross, Size, Legs, Age"
     assert t[0] == t[2], f"market table columns differ between cards: {t[0]} vs {t[2]}"
     assert t[1] == t[3], f"route table columns differ between cards: {t[1]} vs {t[3]}"
     assert not errors, errors

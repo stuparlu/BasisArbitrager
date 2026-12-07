@@ -3,7 +3,6 @@ values the admin changed; everything else uses the default here. Add a setting =
 from dataclasses import dataclass
 
 
-_B58 = set("123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz")      # Solana addresses
 
 
 @dataclass(frozen=True)
@@ -11,7 +10,7 @@ class Setting:
     key: str
     group: str
     label: str
-    type: str               # 'int' | 'float' | 'bool' | 'list' (comma separated positive numbers) | 'assets' (SYMBOL=mint:decimals,...)
+    type: str               # 'int' | 'float' | 'bool'
     default: object
     min: float | None = None
     max: float | None = None
@@ -26,26 +25,7 @@ class Setting:
             if str(raw).strip().lower() in ("1", "true", "yes", "on"): return True
             if str(raw).strip().lower() in ("0", "false", "no", "off"): return False
             raise ValueError(f"{k} must be true or false")
-        if self.type == "assets":
-            try:
-                items = raw.items() if isinstance(raw, dict) else [x.strip().split("=", 1) for x in str(raw).split(",") if x.strip()]
-                out = {}
-                for sym, rest in items:
-                    mint, dec = (rest if isinstance(rest, (list, tuple)) else str(rest).rsplit(":", 1))
-                    sym, mint, dec = str(sym).strip().upper(), str(mint).strip(), int(dec)
-                    if not sym or not mint or not 0 <= dec <= 18 or not 32 <= len(mint) <= 44 or set(mint) - _B58: raise ValueError
-                    out[sym] = (mint, dec)
-                if not out: raise ValueError
-                return out
-            except (TypeError, ValueError):
-                raise ValueError(f"{k} must look like USDC=<mint address>:6,USDT=<mint address>:6 (symbol=mint:decimals)")
         try:
-            if self.type == "list":
-                v = [float(x) for x in (raw if isinstance(raw, list) else str(raw).split(",")) if str(x).strip() != ""]
-                if not v or any(x <= 0 for x in v): raise ValueError
-                v = [int(x) if x == int(x) else x for x in v]
-                if self.max is not None and any(x > self.max for x in v): raise ValueError
-                return v
             if isinstance(raw, bool): raise ValueError
             f = float(raw)
             if f != f or f in (float("inf"), float("-inf")): raise ValueError
@@ -54,21 +34,19 @@ class Setting:
                 v = int(f)
             else: v = f
         except (TypeError, ValueError):
-            raise ValueError(f"{k} must be {'a whole number' if self.type == 'int' else 'a list of positive numbers, e.g. 100,500,1000' if self.type == 'list' else 'a number'}")
+            raise ValueError(f"{k} must be {'a whole number' if self.type == 'int' else 'a number'}")
         if (self.min is not None and v < self.min) or (self.max is not None and v > self.max):
             raise ValueError(f"{k} must be between {self.min:g} and {self.max:g}")
         return v
 
     def dump(self, v):
         """Typed value -> the text stored in the database."""
-        if self.type == "list": return ",".join(f"{x:g}" for x in v)
-        if self.type == "assets": return ",".join(f"{sym}={m}:{d}" for sym, (m, d) in v.items())
         if self.type == "bool": return "1" if v else "0"
         return repr(v)
 
     def public(self, v):
-        """Typed value -> what the API returns (assets as their text form, everything else as is)."""
-        return self.dump(v) if self.type == "assets" else v
+        """Typed value -> what the API returns (the value itself)."""
+        return v
 
 
 def _s(*a, **k): return Setting(*a, **k)
@@ -85,6 +63,20 @@ def _feed(ex, label, streams, batch, pause, ping, age, markets, books):
         _s(f"feed.{ex}.max_age_s", g, "Reconnect after", "int", age, 0, 604800, "s", "Open a fresh connection after this long, before the exchange cuts the old one (0 = never)."),
         _s(f"feed.{ex}.max_markets", g, "Max markets streamed", "int", markets, 0, 100000, "", "Markets of this exchange that may stream (lowest market id first); the rest keep using REST. 0 = none."),
         _s(f"feed.{ex}.max_books", g, "Max live books streamed", "int", books, 0, 1000, "", "Live market order books of this exchange that may stream at the same time (one connection each); the rest are fetched over REST. 0 = none."),
+    ]
+
+
+def _dex(ex, label, quote_usd, validate_usd, attempts, backoff, price_age=None):
+    """Sizes and retry rules of one DEX adapter (a DexExchange subclass): they are the venue's rules and the user's choice, so they are settings."""
+    g = f"DEX: {label}"
+    return [
+        _s(f"dex.{ex}.quote_usd", g, "Quote size", "float", quote_usd, 10, 1000000, "USD", f"Size of the two {label} swap quotes (sell and buy) that make the bid and ask of a market."),
+        _s(f"dex.{ex}.validate_usd", g, "Validation size", "float", validate_usd, 1, 1000000, "USD", f"Swap size probed when a {label} market is added: a token without a route at this size is refused."),
+        _s(f"dex.{ex}.gas_usd", g, "Network fee per swap", "float", 0.0, 0, 1000, "USD", f"What one {label} swap costs on the network, in USD (0 for a gasless route). It is added to the cost of every route that has a swap here: gas / quote size, in bps."),
+        _s(f"dex.{ex}.max_quote_age_s", g, "Max quote age", "int", 0, 0, 86400, "s", f"A {label} quote older than this is shown but not used for gaps. 0 = use the global Max quote age (Admin > Settings)."),
+        *([_s(f"dex.{ex}.price_max_age_s", g, "Token price refresh", "int", price_age, 5, 86400, "s", f"{label} quotes carry no USD values: token prices (used to size the quotes) are fetched again when older than this.")] if price_age else []),
+        _s(f"dex.{ex}.max_attempts", g, "Attempts per quote", "int", attempts, 1, 10, "", "Tries on 429 or 5xx."),
+        _s(f"dex.{ex}.retry_backoff_s", g, "Retry backoff step", "float", backoff, 0, 30, "s", "Wait after the n-th failed try is n times this (a 429 with a rate-limit reset time waits until then instead)."),
     ]
 
 
@@ -108,7 +100,6 @@ SETTINGS = [
     _s("ws.recheck_s", "Live updates", "Session re-check", "int", 30, 5, 600, "s", "How often an open live connection re-checks that its session is still valid (logout, expiry, deleted user end it)."),
     _s("ws.send_timeout_s", "Live updates", "Send timeout", "int", 10, 1, 300, "s", "A browser that does not take a pushed message within this time is disconnected (it reconnects by itself)."),
     _s("book.ttl_orderbook_s", "Live books", "Order-book cache", "float", 2.0, 0, 60, "s", "Several viewers share one upstream order-book call within this time."),
-    _s("book.ttl_quotes_s", "Live books", "DEX ladder cache", "float", 10.0, 0, 300, "s", "Same for DEX swap-quote ladders."),
     _s("book.max_depth", "Live books", "Max order-book depth", "int", 50, 1, 200, "levels", "Upper limit of the depth parameter."),
     _s("book.cache_entries", "Live books", "Cache entries", "int", 200, 10, 10000, "entries", "The live-book cache is emptied when it grows past this."),
     _s("history.max_minutes", "History", "Max chart window", "int", 10080, 10, 525600, "min", "Upper limit of the minutes parameter of history charts."),
@@ -123,18 +114,12 @@ SETTINGS = [
     _s("fee.default_dex_bps", "Default taker fees", "DEX market", "float", 0.0, 0, 1000, "bps", "Used when a market is added without a fee."),
     _s("fee.default_spot_bps", "Default taker fees", "Spot market", "float", 10.0, 0, 1000, "bps", "Used when a market is added without a fee."),
     _s("fee.default_perp_bps", "Default taker fees", "Perp market", "float", 5.5, 0, 1000, "bps", "Used when a market is added without a fee."),
+    _s("cycles.max_len", "DEX cycles", "Longest cycle", "int", 3, 2, 4, "legs", "Longest closed path through the watched DEX markets that is looked at: 2 = buy on one DEX and sell on another, 3 = a triangle."),
+    _s("cycles.max_rows", "DEX cycles", "Cycles shown", "int", 10, 1, 100, "", "How many of the best cycles the dashboard lists."),
     _s("db.max_connections", "Database", "Max connections", "int", 20, 1, 500, "", "Most database connections the backend opens at the same time (request threads, collector runners and feeds share them); a thread that needs one waits for a free slot. Keep it below the PostgreSQL max_connections."),
     _s("http.timeout_s", "HTTP", "Request timeout", "int", 15, 2, 120, "s", "Timeout of every exchange API call."),
     _s("http.max_attempts", "HTTP", "Attempts on 429", "int", 4, 1, 10, "", "Tries per GET when the exchange answers 429 (too many requests)."),
     _s("http.backoff_s", "HTTP", "Backoff step", "float", 2.0, 0, 30, "s", "Wait after the n-th 429 is n times this."),
-    _s("jupiter.quote_usd", "Jupiter", "Quote size", "float", 500.0, 10, 1000000, "USD", "Swap size used for the bid/ask of the dashboard."),
-    _s("jupiter.validate_usd", "Jupiter", "Validation size", "float", 100.0, 1, 1000000, "USD", "Swap size probed when a Jupiter market is added."),
-    _s("jupiter.quote_assets", "Jupiter", "Quote assets", "assets", {"USDC": ("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", 6), "USDT": ("Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", 6)}, None, None, "", "Quote assets Jupiter pairs may use: SYMBOL=mint address:decimals, comma separated."),
-    _s("jupiter.ladder_usd", "Jupiter", "Ladder sizes", "list", [100, 500, 1000, 5000, 10000, 25000], None, 10000000, "USD", "Trade sizes of the Live market DEX ladder, comma separated."),
-    _s("jupiter.slippage_bps", "Jupiter", "Slippage", "int", 50, 0, 5000, "bps", "Slippage tolerance sent with each quote."),
-    _s("jupiter.ladder_pause_s", "Jupiter", "Pause between ladder quotes", "float", 0.15, 0, 10, "s", "Same, for the live ladder."),
-    _s("jupiter.max_attempts", "Jupiter", "Attempts per quote", "int", 3, 1, 10, "", "Tries on 429 or 5xx."),
-    _s("jupiter.retry_backoff_s", "Jupiter", "Retry backoff step", "float", 1.0, 0, 30, "s", "Wait after the n-th failed try is n times this."),
     _s("feed.enabled", "Live feeds", "Exchange websocket feeds", "bool", False, help="Master switch: off closes every exchange websocket and the collector fetches quotes over REST. Each exchange also has its own switch (Admin > Exchanges) and the collector must be on."),
     _s("feed.stale_s", "Live feeds", "Stale after", "int", 30, 5, 3600, "s", "A streamed market that has had no message for this long is fetched over REST instead (a quiet market may need a higher value)."),
     _s("feed.reconnect_min_s", "Live feeds", "Reconnect wait, first", "float", 1.0, 0.1, 60, "s", "Wait before the first reconnect try; it doubles after every failure."),
@@ -142,5 +127,9 @@ SETTINGS = [
     _s("feed.book_idle_s", "Live feeds", "Close idle live book after", "int", 10, 2, 600, "s", "A live order book stream is closed this long after the last viewer left the Live market page."),
     _s("ws.push_hz", "Live updates", "Pushes per second", "int", 4, 1, 20, "/s", "At most this many dashboard updates per second are sent to the browsers while the feeds stream."),
 ] + _feed("bybit", "Bybit", 500, 10, 0.1, 20, 0, 200, 10) + _feed("binance", "Binance", 1000, 100, 0.25, 20, 86000, 200, 10) \
-  + _sched("bybit", "Bybit", 20, 4) + _sched("binance", "Binance", 20, 4) + _sched("jupiter", "Jupiter", 4, 2)
+  + _sched("bybit", "Bybit", 20, 4) + _sched("binance", "Binance", 20, 4) + _sched("jupiter", "Jupiter", 1.5, 2) + _dex("jupiter", "Jupiter", 500.0, 100.0, 3, 1.0) \
+  + _sched("raydium", "Raydium", 2, 2) + _dex("raydium", "Raydium", 500.0, 100.0, 3, 1.0, price_age=60) \
+  + _sched("kyberswap", "KyberSwap", 1.5, 2) + _dex("kyberswap", "KyberSwap", 500.0, 100.0, 3, 1.0) \
+  + _sched("velora", "Velora", 1.5, 2) + _dex("velora", "Velora", 500.0, 100.0, 3, 1.0) \
+  + _sched("openocean", "OpenOcean", 0.5, 2) + _dex("openocean", "OpenOcean", 500.0, 100.0, 3, 1.0)
 BY_KEY = {s.key: s for s in SETTINGS}

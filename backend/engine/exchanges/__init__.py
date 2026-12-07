@@ -3,8 +3,12 @@ from .common import Exchange
 from .binance import Binance
 from .bybit import Bybit
 from .jupiter import Jupiter
+from .raydium import Raydium
+from .kyberswap import KyberSwap
+from .velora import Velora
+from .openocean import OpenOcean
 
-ADAPTERS: dict[str, Exchange] = {a.name: a for a in (Jupiter(), Bybit(), Binance())}
+ADAPTERS: dict[str, Exchange] = {a.name: a for a in (Jupiter(), Raydium(), KyberSwap(), Velora(), OpenOcean(), Bybit(), Binance())}
 
 
 def get(name):

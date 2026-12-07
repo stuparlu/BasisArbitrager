@@ -5,7 +5,7 @@ import { LineChart } from '../../../components/chart.js';
 import { CheckboxField, SelectField } from '../../../components/fields/index.js';
 import { OrderBook } from '../../../components/order-book.js';
 import { toast } from '../../../components/toast.js';
-import { h, render } from '../../../core/dom.js';
+import { h, patch, render } from '../../../core/dom.js';
 import { fmtPx, shortSymbol } from '../../../core/format.js';
 import { lifecycle } from '../../../core/lifecycle.js';
 import { setting } from '../../../core/settings.js';
@@ -47,7 +47,7 @@ export function createLive(ctx) {
 
   function syncMarkets(keep) {
     const p = pairs.find(x => String(x.id) === pair.value), ms = p ? p.markets : [];
-    market.setOptions(ms.length ? ms.map(m => ({value: m.id, label: `${m.exchange} · ${m.market_type} · ${shortSymbol(m.market_symbol)}`})) : [{value: '', label: '(no markets)'}], {keep: false});
+    market.setOptions(ms.length ? ms.map(m => ({value: m.id, label: `${m.exchange} · ${m.market_type} · ${shortSymbol(m.symbol_label)}`})) : [{value: '', label: '(no markets)'}], {keep: false});
     if (keep && ms.some(m => String(m.id) === keep)) market.value = keep;
     watchBook();
   }
@@ -69,7 +69,7 @@ export function createLive(ctx) {
   function onBook(b) {
     if (b.market_id !== watching) return;
     if (b.error) { render(body, h('p', {class: 'neg', text: b.error})); info.textContent = ''; return; }
-    render(body, OrderBook(b));
+    patch(body, OrderBook(b));                                                      // same book shape: the nodes (and the scroll position) stay, only numbers change
     (ticks[b.market_id] ||= []).push([b.ts, b.summary.bid, b.summary.ask, b.summary.mid]); if (ticks[b.market_id].length > setting('ui.live_ticks_max')) ticks[b.market_id].shift();
     drawChart();
     info.textContent = `updated ${new Date(b.ts).toLocaleTimeString()}${b.cached ? ' (cached)' : ''} · live`;
@@ -101,7 +101,7 @@ export function createLive(ctx) {
     show() {
       life.stop(); latestRun = null; load().catch(fail);
       life.live('state', {}, onState);
-      life.changed(['pairs', 'markets'], () => load().catch(() => {}));
+      life.changed(['pairs', 'markets', 'tokens'], () => load().catch(() => {}));
       life.on(window, 'resize', () => drawChart());
     },
     hide() { life.stop(); unsubBook?.(); unsubBook = null; watching = null; },

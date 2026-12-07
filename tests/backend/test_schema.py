@@ -5,7 +5,7 @@ from backend import db
 from backend.db import migrate, tx
 from . import helpers as H
 
-VERSIONS = ["0001_initial", "0002_enums_mappings", "0003_settings", "0004_reports", "0005_auth", "0006_exchange_stream"]
+VERSIONS = ["0001_initial", "0002_enums_mappings", "0003_settings", "0004_reports", "0005_auth", "0006_exchange_stream", "0007_tokens", "0008_dex_settings", "0009_dex_quote_info"]
 Bad = db.DatabaseError            # IntegrityError (constraint) and DataError (enum) both derive from it
 
 

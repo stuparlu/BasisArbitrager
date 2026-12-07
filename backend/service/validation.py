@@ -1,4 +1,5 @@
 """Input checks shared by the services. Raise ValueError (the app turns it into HTTP 400)."""
+import re
 
 
 def text(v, what, maxlen=64):
@@ -11,6 +12,12 @@ def text(v, what, maxlen=64):
 def url(v):
     v = text(v, "api_base", 200).rstrip("/")
     if not v.startswith(("http://", "https://")): raise ValueError("api_base must start with http:// or https://")
+    return v
+
+
+def chain(v):
+    v = (v or "").strip().lower()
+    if not re.fullmatch(r"[a-z0-9_-]{2,20}", v): raise ValueError("chain must be 2-20 chars: a-z, 0-9, '-' or '_' (solana, ethereum, ...)")
     return v
 
 

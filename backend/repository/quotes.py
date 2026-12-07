@@ -3,7 +3,11 @@
 from ..db import IntegrityError, tx
 from ._util import need, now
 
-_MARKET_COLS = """m.id, m.pair_id, m.exchange_id, e.name AS exchange, e.api_base, m.market_type, m.market_symbol, p.base_symbol, p.quote_symbol"""
+_MARKET_COLS = """m.id, m.pair_id, m.exchange_id, e.name AS exchange, e.api_base, m.market_type, m.market_symbol, m.fee_taker_bps, e.chain, p.base_symbol, p.quote_symbol,
+                  bt.address AS base_address, bt.decimals AS base_decimals, bt.symbol AS base_token_symbol,
+                  qt.address AS quote_address, qt.decimals AS quote_decimals, qt.symbol AS quote_token_symbol"""
+_MARKET_FROM = """FROM pair_markets m JOIN pairs p ON p.id=m.pair_id JOIN exchanges e ON e.id=m.exchange_id
+                  LEFT JOIN tokens bt ON bt.id=m.base_token_id LEFT JOIN tokens qt ON qt.id=m.quote_token_id"""
 
 
 def watched_markets():
@@ -11,14 +15,14 @@ def watched_markets():
     with tx() as c:
         wanted = {(r["pair_id"], r["exchange_id"]) for r in c.execute(
             "SELECT DISTINCT we.pair_id, we.exchange_id FROM watchlist_exchanges we JOIN watchlist w ON w.id=we.watchlist_id WHERE w.enabled=1")}
-        rows = c.execute(f"""SELECT {_MARKET_COLS} FROM pair_markets m JOIN pairs p ON p.id=m.pair_id JOIN exchanges e ON e.id=m.exchange_id
+        rows = c.execute(f"""SELECT {_MARKET_COLS} {_MARKET_FROM}
                              WHERE m.enabled=1 AND e.enabled=1 ORDER BY m.id""").fetchall()
     return [dict(r) for r in rows if (r["pair_id"], r["exchange_id"]) in wanted]
 
 
-_LATEST = """INSERT INTO latest_quotes(pair_market_id, bid, ask, price, bid_depth, ask_depth, fetched_at) VALUES(?,?,?,?,?,?,?)
+_LATEST = """INSERT INTO latest_quotes(pair_market_id, bid, ask, price, bid_depth, ask_depth, route, impact_bps, fetched_at) VALUES(?,?,?,?,?,?,?,?,?)
              ON CONFLICT(pair_market_id) DO UPDATE SET bid=excluded.bid, ask=excluded.ask, price=excluded.price,
-             bid_depth=excluded.bid_depth, ask_depth=excluded.ask_depth, fetched_at=excluded.fetched_at"""
+             bid_depth=excluded.bid_depth, ask_depth=excluded.ask_depth, route=excluded.route, impact_bps=excluded.impact_bps, fetched_at=excluded.fetched_at"""
 _HISTORY = """INSERT INTO quote_history(pair_market_id, ts, bid, ask, price, bid_depth, ask_depth) VALUES(?,?,?,?,?,?,?)
               ON CONFLICT(pair_market_id, ts) DO UPDATE SET bid=excluded.bid, ask=excluded.ask, price=excluded.price,
               bid_depth=excluded.bid_depth, ask_depth=excluded.ask_depth"""
@@ -29,17 +33,18 @@ def save_many(items, ts):
     A market deleted meanwhile breaks the transaction: then every item is stored on its own and the deleted ones are skipped. -> ids that could not be stored."""
     if not items: return []
     f = lambda q: (q.get("bid"), q.get("ask"), q.get("price"), q.get("bid_depth"), q.get("ask_depth"))
+    g = lambda q: (q.get("route"), q.get("impact_bps"))                          # what a DEX quote says about itself (latest only, not history)
     try:
         with tx() as c:
             t = now()
             for mid, q in items:
-                c.execute(_LATEST, (mid, *f(q), t)); c.execute(_HISTORY, (mid, ts, *f(q)))
+                c.execute(_LATEST, (mid, *f(q), *g(q), t)); c.execute(_HISTORY, (mid, ts, *f(q)))
         return []
     except IntegrityError:
         lost = []
         for mid, q in items:
             try:
-                with tx() as c: c.execute(_LATEST, (mid, *f(q), now())); c.execute(_HISTORY, (mid, ts, *f(q)))
+                with tx() as c: c.execute(_LATEST, (mid, *f(q), *g(q), now())); c.execute(_HISTORY, (mid, ts, *f(q)))
             except IntegrityError: lost.append(mid)
         return lost
 
@@ -47,22 +52,27 @@ def save_many(items, ts):
 def get_market(mid):
     """One market with its pair and exchange info (same shape as watched_markets entries), or None."""
     with tx() as c:
-        r = c.execute(f"""SELECT {_MARKET_COLS} FROM pair_markets m JOIN pairs p ON p.id=m.pair_id JOIN exchanges e ON e.id=m.exchange_id WHERE m.id=?""", (mid,)).fetchone()
+        r = c.execute(f"""SELECT {_MARKET_COLS} {_MARKET_FROM} WHERE m.id=?""", (mid,)).fetchone()
     return dict(r) if r else None
 
 
-def save_quote(market_id, bid=None, ask=None, price=None, bid_depth=None, ask_depth=None, ts=None):
+def save_quote(market_id, bid=None, ask=None, price=None, bid_depth=None, ask_depth=None, ts=None, route=None, impact_bps=None):
     """Overwrite the market's latest quote and append a history row stamped `ts` (the collector cycle time)."""
     ts = ts or now()
     with tx() as c:
         try:
-            c.execute("""INSERT INTO latest_quotes(pair_market_id, bid, ask, price, bid_depth, ask_depth, fetched_at) VALUES(?,?,?,?,?,?,?)
-                         ON CONFLICT(pair_market_id) DO UPDATE SET bid=excluded.bid, ask=excluded.ask, price=excluded.price,
-                         bid_depth=excluded.bid_depth, ask_depth=excluded.ask_depth, fetched_at=excluded.fetched_at""", (market_id, bid, ask, price, bid_depth, ask_depth, now()))
+            c.execute(_LATEST, (market_id, bid, ask, price, bid_depth, ask_depth, route, impact_bps, now()))
             c.execute("""INSERT INTO quote_history(pair_market_id, ts, bid, ask, price, bid_depth, ask_depth) VALUES(?,?,?,?,?,?,?)
                          ON CONFLICT(pair_market_id, ts) DO UPDATE SET bid=excluded.bid, ask=excluded.ask, price=excluded.price,
                          bid_depth=excluded.bid_depth, ask_depth=excluded.ask_depth""", (market_id, ts, bid, ask, price, bid_depth, ask_depth))
         except IntegrityError: pass       # market was deleted while its quote was being fetched
+
+
+def latest_quote(mid):
+    """The latest stored quote of one market ({bid, ask, price, route, impact_bps, fetched_at}) or None."""
+    with tx() as c:
+        r = c.execute("SELECT bid, ask, price, route, impact_bps, fetched_at FROM latest_quotes WHERE pair_market_id=?", (mid,)).fetchone()
+        return dict(r) if r else None
 
 
 def prune_history(days):
@@ -79,7 +89,7 @@ def market_history_rows(mid, minutes):
 def markets_with_quotes(pair_id):
     """Enabled markets of a pair on enabled exchanges, each with its latest quote (quote columns are None before the first fetch)."""
     with tx() as c:
-        return [dict(r) for r in c.execute("""SELECT m.*, e.name AS exchange, q.bid, q.ask, q.price, q.bid_depth, q.ask_depth, q.fetched_at FROM pair_markets m
+        return [dict(r) for r in c.execute("""SELECT m.*, e.name AS exchange, q.bid, q.ask, q.price, q.bid_depth, q.ask_depth, q.route, q.impact_bps, q.fetched_at FROM pair_markets m
                                               JOIN exchanges e ON e.id=m.exchange_id LEFT JOIN latest_quotes q ON q.pair_market_id=m.id
                                               WHERE m.pair_id=? AND m.enabled=1 AND e.enabled=1 ORDER BY m.id""", (pair_id,))]
 

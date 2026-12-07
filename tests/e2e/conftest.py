@@ -13,7 +13,7 @@ BASE = os.environ.get("TEST_BASE_URL", "http://frontend:8080").rstrip("/")
 WS_URL = BASE.replace("http", "ws", 1) + "/api/ws"
 ADMIN_USER = os.environ.get("TEST_ADMIN_USER", "admin")
 ADMIN_PW = os.environ.get("TEST_ADMIN_PASSWORD", "")
-FEED_KEYS = ("feed.enabled", "feed.stale_s", "collector.enabled")
+FEED_KEYS = ("feed.enabled", "feed.stale_s", "collector.enabled", "collector.interval_s", "book.max_depth")
 
 
 class Stack:
@@ -36,6 +36,18 @@ class Stack:
     def ws(self, cookie=None, origin=BASE, **kw):
         headers = {"Origin": origin, **({"Cookie": cookie if cookie is not None else self.cookie} if cookie != "" else {})}
         return connect(WS_URL, additional_headers=headers, open_timeout=15, **kw)
+
+    def feeds_off(self, timeout=40):
+        """Start from the state the tests assume (every feed off) whatever the stack was doing: the master switch and every exchange switch go off, and the call
+        returns when the state push says so. `snapshot()` was taken before, so `restore()` puts the user's own settings back at the end."""
+        self.call("post", "feeds", json={"enabled": False})
+        for e in self.get("exchanges"): self.call("patch", f"exchanges/{e['id']}", json={"stream_enabled": False})
+        end = time.time() + timeout
+        while time.time() < end:
+            st = self.get("state")["feeds"]
+            if not st["enabled"] and all(x.get("state") in ("off", "unsupported", None) for x in st["exchanges"].values()): return
+            time.sleep(1)
+        raise AssertionError(f"the feeds did not switch off: {self.get('state')['feeds']}")
 
     # ---- put things back as found
     def snapshot(self):
@@ -61,7 +73,10 @@ def stack():
     first = requests.Session(); first.post(f"{BASE}/api/auth/login", json={"login": name, "password": pw0}).raise_for_status()
     first.post(f"{BASE}/api/auth/password", json={"current_password": pw0, "new_password": pw1}).raise_for_status()
     st = Stack(name, pw1, admin); st.uid = uid; st.snapshot()
-    try: yield st
+    try:
+        src = next((w for w in admin.get(f"{BASE}/api/watchlist").json() if w["enabled"]), None)             # the dashboard shows the user's OWN watchlist: copy one watch to the test user (deleted with it)
+        if src: st.call("post", "watchlist", json={"user_id": uid, "pair_id": src["pair_id"], "exchange_ids": src["exchange_ids"], "min_gap_bps": 0}).raise_for_status()
+        yield st
     finally:
         st.restore()
         admin.delete(f"{BASE}/api/users/{uid}")

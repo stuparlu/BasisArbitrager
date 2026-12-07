@@ -305,7 +305,7 @@ def test_dashboard_shows_the_streamed_quote_between_cycles(fakes, monkeypatch):
 # ---- API: per exchange switch, master switch, state
 def test_exchange_stream_switch_api(client):
     by = client.post("/api/exchanges", {"name": "bybit", "kind": "cex", "api_base": "https://api.bybit.com"})[1]
-    jup = client.post("/api/exchanges", {"name": "jupiter", "kind": "dex", "api_base": "https://lite-api.jup.ag"})[1]
+    jup = client.post("/api/exchanges", {"name": "jupiter", "kind": "dex", "api_base": "https://lite-api.jup.ag", "chain": "solana"})[1]
     assert (by["stream_enabled"], by["streamable"], by["stream_state"]) == (False, True, "off") and (jup["streamable"], jup["stream_state"]) == (False, "unsupported")      # off by default
     s, r = client.patch(f"/api/exchanges/{jup['id']}", {"stream_enabled": True}); assert s == 400 and "no websocket feed" in r["detail"]
     s, r = client.patch(f"/api/exchanges/{by['id']}", {"stream_enabled": True}); assert s == 200 and r["stream_enabled"] is True
@@ -447,7 +447,8 @@ def test_the_service_serves_the_stream_and_falls_back_to_rest(fakes, monkeypatch
     assert r["source"] == "stream" and r["ts"] == 1234 and r["cached"] is False and r["summary"]["spread_bps"] == pytest.approx(99.5, abs=0.5) and fakes["bybit"].calls.count(("book", "BTCUSDT", 5)) == 1
     assert [c[0] for c in calls] == [w["spot"]] * 2
     msg, wait = live._book(dict(market_id=w["spot"], depth=5)); assert msg["source"] == "stream" and wait == pytest.approx(0.25)    # read from memory at ws.push_hz
-    jup = H.exchange("jupiter"); pj = H.pair("SOL", "USDC", [(jup.id, "dex", "So111", 0.0)])
+    jup = H.exchange("jupiter", "dex"); pj = H.pair("SOL", "USDC", [(jup.id, "dex", "So111", 0.0)])
+    from backend.repository import quotes; quotes.save_quote(pj.markets[0].id, ts=1_000, bid=99.0, ask=101.0, price=100.0)
     monkeypatch.setattr(books_service.feeds, "book", lambda *a: pytest.fail("a DEX market never asks the streams"))
     books_service.market_book(pj.markets[0].id, 5)
 

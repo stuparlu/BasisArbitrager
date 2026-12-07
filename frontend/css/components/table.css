@@ -20,8 +20,6 @@
 .settings-table th:nth-child(5), .settings-table td:nth-child(5) { width:90px; }
 .settings-table td:nth-child(3) { overflow:hidden; }
 .settings-table .ellipsis { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.settings-value--text .field { flex:1; min-width:0; }
-.settings-value--text input { width:100%; min-width:0; }
 /* Alignment is decided ONCE per column (th and td carry the same class: right by default, `l` = left, the first column is left) and every kind of cell content follows it:
    text and inline-blocks through text-align, flex containers through --jc. A stacked .field (column flex) is aligned on the cross axis (align-items), an inline field
    (check box + label, row flex) on the main axis (justify-content): using justify-content for both left every number/text input stuck at the left of a right-aligned column. */

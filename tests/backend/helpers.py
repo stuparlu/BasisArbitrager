@@ -6,13 +6,28 @@ from backend.repository import exchanges, pairs, quotes, users, watchlist
 ADMIN = 1
 
 
-def exchange(name="bybit", kind="cex", base=None):
-    return exchanges.add(name, kind, base or f"https://api.{name}.test")
+def exchange(name="bybit", kind="cex", base=None, chain=None):
+    return exchanges.add(name, kind, base or f"https://api.{name}.test", chain or ("solana" if kind == "dex" else None))
+
+
+def token(chain, address, symbol=None, decimals=9):
+    """The token row for (chain, address), created when it does not exist yet."""
+    from backend.repository import tokens
+    return next((t for t in tokens.list_all() if (t.chain, t.address) == (chain, address)), None) or tokens.add(chain, address, symbol or address[:6], decimals)
+
+
+def dex_market(ex, symbol, quote="USDC"):
+    """Body fields of a dex market for the base token at address `symbol` against a quote token named `quote` (both created on the exchange's chain)."""
+    return dict(base_token_id=token(ex.chain, symbol).id, quote_token_id=token(ex.chain, f"{quote}-mint", quote, 6).id)
 
 
 def pair(base="BTC", quote="USDT", markets=()):
-    """markets: [(exchange_id, market_type, symbol, fee_bps)]"""
-    return pairs.add(base, quote, [dict(exchange_id=e, market_type=t, market_symbol=s, fee_taker_bps=f) for e, t, s, f in markets])
+    """markets: [(exchange_id, market_type, symbol, fee_bps)]. For a dex market `symbol` is the BASE TOKEN ADDRESS: its tokens are created on the fly."""
+    out = []
+    for e, t, s, f in markets:
+        if t == "dex": ex = exchanges.get(e); out.append(dict(exchange_id=e, market_type=t, market_symbol=None, fee_taker_bps=f, **dex_market(ex, s, quote)))
+        else: out.append(dict(exchange_id=e, market_type=t, market_symbol=s, fee_taker_bps=f))
+    return pairs.add(base, quote, out)
 
 
 def world(fees=(10.0, 10.0)):

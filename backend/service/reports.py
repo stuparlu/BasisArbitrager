@@ -6,7 +6,7 @@ import statistics, time
 from datetime import datetime
 
 from ..repository import quotes, reports as repo, settings, users, watchlist
-from . import validation as v
+from . import costs, validation as v
 from .dashboard import route_net
 
 GAP_FACTOR = 2.5
@@ -39,7 +39,7 @@ def _analyse(w, markets, rows, thr, fallback_s, max_windows):
     if not tss: return None, 0
     diffs = [b - a for a, b in zip(tss, tss[1:])]
     period_ms = max(1000.0, statistics.median(diffs) if diffs else fallback_s * 1000); limit_ms = period_ms * GAP_FACTOR
-    fee = {m["id"]: m["fee_taker_bps"] for m in markets}; label = {m["id"]: f"{m['exchange']} {m['market_type']}" for m in markets}
+    fee = {m["id"]: costs.all_in_bps(m) for m in markets}; label = {m["id"]: f"{m['exchange']} {m['market_type']}" for m in markets}
     routes, pair = {}, _Run()
     for i, ts in enumerate(tss):
         row = by_ts[ts]; best = None

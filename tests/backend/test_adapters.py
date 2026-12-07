@@ -9,11 +9,12 @@ from backend.engine.exchanges.common import http as http_mod
 from backend.engine.exchanges.binance import Binance
 from backend.engine.exchanges.bybit import Bybit
 from backend.engine.exchanges.jupiter import Jupiter
+from backend.engine.exchanges.raydium import Raydium
 from backend.service import settings as settings_service
 
 
 class Resp:
-    def __init__(self, status=200, body=None): self.status_code, self._body = status, body if body is not None else {}
+    def __init__(self, status=200, body=None, headers=None): self.status_code, self._body, self.headers = status, body if body is not None else {}, headers or {}
     def json(self): return self._body
     def raise_for_status(self):
         if self.status_code >= 400: raise requests.HTTPError(f"{self.status_code} error")
@@ -142,117 +143,146 @@ def test_binance_validate(net):
     assert net.calls[0]["timeout"] == 15
 
 
-# ---- jupiter
+# ---- jupiter (ONE quote endpoint: {api_base}/swap/v2/order; token prices come from the replies' own USD values)
 MINT = "So11111111111111111111111111111111111111112"; USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
-JM = dict(api_base="https://jup.test", market_symbol=MINT, market_type="dex", quote_symbol="USDC")
+JM = dict(api_base="https://jup.test", market_symbol=None, market_type="dex", quote_symbol="USDC", base_address=MINT, base_decimals=9, quote_address=USDC, quote_decimals=6)
+TOK_B, TOK_Q = NS(address=MINT, decimals=9, symbol="SOL"), NS(address=USDC, decimals=6, symbol="USDC")
 
 
-def jupiter_net(net, sell_price=99.0, buy_price=101.0, routes=True, ref=100.0):
-    """Token with 9 decimals, USDC with 6. A swap quote of `usd` dollars sells/buys at the given price per token."""
-    net.on("/tokens/v2/search", Resp(200, [{"id": MINT, "decimals": 9}])); net.on("/price/v3", Resp(200, {MINT: {"usdPrice": ref}}))
-    def quote(url, p):
+def jupiter_net(net, bpx=100.0, qpx=1.0, sell=99.0, buy=101.0, routes=True):
+    """Base token with 9 decimals at `bpx` USD, quote token with 6 at `qpx` USD. Selling base gets `sell` quote tokens per base token, buying pays `buy`."""
+    def order(url, p):
         if not routes: return Resp(400)
-        amount = int(p["amount"])
-        if p["inputMint"] == MINT:                        # selling the token: amount is token units, we get USDC
-            tokens = amount / 1e9; return Resp(200, {"inAmount": str(amount), "outAmount": str(int(tokens * sell_price * 1e6))})
-        usd = amount / 1e6; return Resp(200, {"inAmount": str(amount), "outAmount": str(int(usd / buy_price * 1e9))})
-    net.on("/swap/v1/quote", quote)
+        amt = int(p["amount"])
+        if p["inputMint"] == MINT:                                        # sell base for quote
+            base = amt / 1e9; out = base * sell
+            return Resp(200, dict(inAmount=str(amt), outAmount=str(int(out * 1e6)), inUsdValue=base * bpx, outUsdValue=out * qpx, priceImpactPct="-0.001", feeBps=10, router="jupiterz", swapType="rfq", gasless=True, requestId="r1"))
+        quote = amt / 1e6; out = quote / buy                              # buy base with quote
+        return Resp(200, dict(inAmount=str(amt), outAmount=str(int(out * 1e9)), inUsdValue=quote * qpx, outUsdValue=out * bpx, priceImpactPct="-0.002", router="metis", swapType="onchain"))
+    net.on("/swap/v2/order", order)
+    net.on("/tokens/v2/search", lambda url, p: Resp(200, [{"id": p["query"], "symbol": "SOL", "decimals": 9}] if p["query"] == MINT else []))
+
+
+def orders(net): return [c for c in net.calls if "/swap/v2/order" in c["url"]]
 
 
 def test_jupiter_fetch_derives_bid_and_ask_from_swap_quotes(net):
-    jupiter_net(net); q = Jupiter().fetch(JM)
+    jupiter_net(net); j = Jupiter(); q = j.fetch(JM)
     assert q["bid"] == pytest.approx(99.0, rel=1e-6) and q["ask"] == pytest.approx(101.0, rel=1e-6) and q["price"] == pytest.approx(100.0, rel=1e-6) and "bid_depth" not in q
-    quotes = [c for c in net.calls if "/swap/v1/quote" in c["url"]]
-    assert quotes[0]["params"]["inputMint"] == MINT and quotes[0]["params"]["slippageBps"] == 50 and int(quotes[0]["params"]["amount"]) == 5 * 10 ** 9      # $500 at $100
-    assert quotes[1]["params"]["inputMint"] == USDC and int(quotes[1]["params"]["amount"]) == 500 * 10 ** 6
-    assert 0.2 not in net.sleeps                                                                                                              # no pause between the two quotes any more: the scheduler budget limits Jupiter
+    o = orders(net); assert all(c["url"] == "https://jup.test/swap/v2/order" for c in o) and all("slippageBps" not in c["params"] for c in o)          # ONE endpoint, no /price/v3
+    assert len(o) == 3 and not [c for c in net.calls if "/price" in c["url"]]
+    assert o[0]["params"] == dict(inputMint=MINT, outputMint=USDC, amount=10 ** 7)                       # first use: a probe of 0.01 token that only reads the USD values
+    assert o[1]["params"]["inputMint"] == MINT and int(o[1]["params"]["amount"]) == 5 * 10 ** 9           # $500 at $100
+    assert o[2]["params"]["inputMint"] == USDC and int(o[2]["params"]["amount"]) == 500 * 10 ** 6
+    assert q["route"] == "jupiterz rfq / metis onchain" and q["impact_bps"] == 20.0                          # what the quotes say about themselves: both routes, the worse impact
+    net.calls.clear(); j.fetch(JM); assert len(orders(net)) == 2                                          # prices are known now: two requests per market (calls_per_fetch)
+
+
+def test_jupiter_sizes_by_each_tokens_own_usd_price_not_by_a_dollar_quote(net):
+    jupiter_net(net, bpx=3000.0, qpx=100000.0, sell=0.0299, buy=0.0301)           # a WBTC-like quote token worth $100k
+    jm = dict(JM, quote_decimals=6); q = Jupiter().fetch(jm)
+    assert q["bid"] == pytest.approx(0.0299, rel=1e-4) and q["ask"] == pytest.approx(0.0301, rel=1e-4)
+    o = orders(net); assert int(o[1]["params"]["amount"]) == round(500 / 3000 * 1e9) and int(o[2]["params"]["amount"]) == round(500 / 100000 * 1e6)    # $500 of each token
 
 
 def test_jupiter_obeys_its_settings(net):
-    jupiter_net(net); settings_service.update({"jupiter.quote_usd": 1000, "jupiter.slippage_bps": 25})
-    Jupiter().fetch(JM); quotes = [c for c in net.calls if "/swap/v1/quote" in c["url"]]
-    assert int(quotes[1]["params"]["amount"]) == 1000 * 10 ** 6 and quotes[0]["params"]["slippageBps"] == 25
+    jupiter_net(net); settings_service.update({"dex.jupiter.quote_usd": 1000})
+    Jupiter().fetch(JM); assert int(orders(net)[2]["params"]["amount"]) == 1000 * 10 ** 6
 
 
 def test_jupiter_without_a_route_is_an_error(net):
     jupiter_net(net, routes=False)
     with pytest.raises(RuntimeError, match="no swap route"): Jupiter().fetch(JM)
-    with pytest.raises(RuntimeError, match="no swap route"): Jupiter().book(JM, 5)
 
 
-def test_jupiter_retries_429_and_5xx_but_not_4xx(net):
-    net.on("/tokens/v2/search", Resp(200, [{"id": MINT, "decimals": 9}])); net.on("/price/v3", Resp(200, {MINT: {"usdPrice": 100}}))
-    answers = {"n": 0}
+def test_jupiter_market_without_tokens_is_refused(net):
+    with pytest.raises(ValueError, match="no tokens"): Jupiter().fetch(dict(JM, base_address=None))
+
+
+def test_jupiter_swap_quote_fields(net):
+    jupiter_net(net); q = Jupiter().quote_swap("https://jup.test", MINT, USDC, 10 ** 9)
+    assert (q.amount_in, q.amount_out, q.router, q.swap_type, q.fee_bps, q.gasless, q.request_id) == (10 ** 9, 99 * 10 ** 6, "jupiterz", "rfq", 10, True, "r1")
+    assert q.in_usd == pytest.approx(100.0) and q.out_usd == pytest.approx(99.0) and q.price_impact_bps == pytest.approx(-10.0)          # priceImpactPct is a fraction
+    net.routes.clear(); net.on("/swap/v2/order", Resp(200, dict(inAmount="5", outAmount="0")))
+    assert Jupiter().quote_swap("https://jup.test", MINT, USDC, 5) is None                                                               # no output amount = no route
+
+
+def test_jupiter_429_waits_until_the_rate_limit_reset_and_5xx_uses_the_step_backoff(net, monkeypatch):
+    import time
+    jupiter_net(net); monkeypatch.setattr(time, "time", lambda: 1000.0); answers = {"n": 0}
+    good = net.routes[0][1]
     def flaky(url, p):
         answers["n"] += 1
-        return [Resp(429), Resp(500), Resp(200, {"inAmount": "5000000000", "outAmount": "495000000"})][min(answers["n"], 3) - 1] if p["inputMint"] == MINT else Resp(200, {"inAmount": "500000000", "outAmount": "4950000000"})
-    net.on("/swap/v1/quote", flaky); settings_service.update({"jupiter.retry_backoff_s": 3})
-    q = Jupiter().fetch(JM); assert q["bid"] == pytest.approx(99.0) and answers["n"] >= 3 and [s for s in net.sleeps if s != 0.2] == [3.0, 6.0]       # 3 s x attempt number
-    net.calls.clear(); net.sleeps.clear(); net.routes.clear()
-    net.on("/tokens/v2/search", Resp(200, [{"id": MINT, "decimals": 9}])); net.on("/price/v3", Resp(200, {MINT: {"usdPrice": 100}})); net.on("/swap/v1/quote", Resp(404))
-    with pytest.raises(RuntimeError): Jupiter().fetch(JM)
-    assert len([c for c in net.calls if "/swap/v1/quote" in c["url"]]) == 2 and [s for s in net.sleeps if s != 0.2] == []                      # 404: no retry, "no route"
+        if answers["n"] == 1: return Resp(429, headers={"x-ratelimit-reset": "1007"})
+        if answers["n"] == 2: return Resp(429)                                                  # no header: step backoff of attempt 2
+        if answers["n"] == 3: return Resp(500)
+        return good(url, p)
+    net.routes[0][1] = flaky; settings_service.update({"dex.jupiter.retry_backoff_s": 3, "dex.jupiter.max_attempts": 5})
+    assert Jupiter().quote_swap("https://jup.test", MINT, USDC, 10 ** 9).amount_out == 99 * 10 ** 6
+    assert net.sleeps == [7.0, 6.0, 9.0]                                                         # reset - now; 3 s x 2; 3 s x 3
+
+
+def test_jupiter_wait_is_capped_by_the_http_timeout(net, monkeypatch):
+    import time
+    monkeypatch.setattr(time, "time", lambda: 1000.0); net.on("/swap/v2/order", Resp(429, headers={"x-ratelimit-reset": "999999"}))
+    settings_service.update({"dex.jupiter.max_attempts": 2})
+    assert Jupiter().quote_swap("https://jup.test", MINT, USDC, 1) is None and net.sleeps == [15.0, 15.0]
+
+
+def test_jupiter_4xx_is_no_route_without_a_retry(net):
+    net.on("/swap/v2/order", Resp(404))
+    assert Jupiter().quote_swap("https://jup.test", MINT, USDC, 1) is None and len(orders(net)) == 1 and net.sleeps == []
 
 
 def test_jupiter_attempt_limit_follows_the_setting(net):
-    net.on("/tokens/v2/search", Resp(200, [{"id": MINT, "decimals": 9}])); net.on("/price/v3", Resp(200, {MINT: {"usdPrice": 100}})); net.on("/swap/v1/quote", Resp(429))
-    settings_service.update({"jupiter.max_attempts": 2})
-    with pytest.raises(RuntimeError): Jupiter().fetch(JM)
-    assert len([c for c in net.calls if "/swap/v1/quote" in c["url"]]) == 4                                                                   # 2 attempts for each of the two quotes
+    net.on("/swap/v2/order", Resp(429)); settings_service.update({"dex.jupiter.max_attempts": 2})
+    assert Jupiter().quote_swap("https://jup.test", MINT, USDC, 1) is None and len(orders(net)) == 2
 
 
-def test_jupiter_book_ladder(net):
-    jupiter_net(net); settings_service.update({"jupiter.ladder_usd": "100, 1000", "jupiter.ladder_pause_s": 0.4})
-    b = Jupiter().book(JM, 5); assert b["kind"] == "quotes" and [l["usd"] for l in b["levels"]] == [100, 1000]
-    l = b["levels"][0]; assert l["sell_px"] == pytest.approx(99.0, rel=1e-6) and l["buy_px"] == pytest.approx(101.0, rel=1e-6) and l["sell_qty"] == pytest.approx(1.0) and l["buy_qty"] == pytest.approx(100 / 101, rel=1e-4)
-    assert net.sleeps.count(0.4) == 4                                                                                                         # a pause after every quote
+def test_a_dex_has_no_live_book_of_its_own(net):
+    with pytest.raises(ValueError, match="DEX: it has no live order book"): Jupiter().book(JM, 5)                       # the live view reads the stored quote (service/books.py)
 
 
-def test_jupiter_ladder_stops_at_the_first_size_without_a_route(net):
-    net.on("/tokens/v2/search", Resp(200, [{"id": MINT, "decimals": 9}])); net.on("/price/v3", Resp(200, {MINT: {"usdPrice": 100}}))
-    def quote(url, p):
-        usd = int(p["amount"]) / 1e6 if p["inputMint"] == USDC else int(p["amount"]) / 1e9 * 100
-        return Resp(400) if usd > 600 else Resp(200, {"inAmount": p["amount"], "outAmount": "1000000" if p["inputMint"] == MINT else "10000000"})
-    net.on("/swap/v1/quote", quote); settings_service.update({"jupiter.ladder_usd": "100,500,1000,5000"})
-    assert [l["usd"] for l in Jupiter().book(JM, 5)["levels"]] == [100, 500]
+def test_capabilities_and_dex_settings_of_every_adapter():
+    from backend.engine import exchanges
+    from backend.engine.exchanges.common import DexExchange
+    from backend.entity import BY_KEY
+    assert Jupiter().capabilities == ["swap_quote"] and Bybit().capabilities == ["bulk_book", "stream"] and Binance().capabilities == ["bulk_book", "stream"]
+    for name, a in exchanges.ADAPTERS.items():
+        if isinstance(a, DexExchange):
+            for key in ("quote_usd", "validate_usd", "max_attempts", "retry_backoff_s"): assert f"dex.{name}.{key}" in BY_KEY, (name, key)      # a DEX adapter ships its dex.<name>.* settings
+            assert f"sched.{name}.rps" in BY_KEY and "swap_quote" in a.capabilities
+            assert (f"dex.{name}.price_max_age_s" in BY_KEY) == (not a.quote_has_usd)                                        # an adapter whose quotes carry no USD values has a price refresh setting
 
 
 def test_jupiter_validate(net):
     ex = NS(api_base="https://jup.test"); jupiter_net(net)
-    Jupiter().validate(ex, "dex", MINT, "USDC")
-    q = [c for c in net.calls if "/swap/v1/quote" in c["url"]][-1]; assert int(q["params"]["amount"]) == 100 * 10 ** 6                      # $100 probe
-    with pytest.raises(ValueError, match="only has dex markets"): Jupiter().validate(ex, "spot", MINT, "USDC")
-    with pytest.raises(ValueError, match="must be quoted in"): Jupiter().validate(ex, "dex", MINT, "EUR")
-    net.routes.clear(); net.on("/tokens/v2/search", Resp(200, [])); 
-    with pytest.raises(ValueError, match="does not know that token"): Jupiter().validate(NS(api_base="https://jup.test"), "dex", "Unknown", "USDC")
+    Jupiter().validate(ex, "dex", None, "USDC", (TOK_B, TOK_Q))
+    assert int(orders(net)[-1]["params"]["amount"]) == 100 * 10 ** 6 and orders(net)[-1]["params"]["inputMint"] == USDC                   # $100 probe, buying the base
+    with pytest.raises(ValueError, match="only has dex markets"): Jupiter().validate(ex, "spot", "X", "USDC")
+    with pytest.raises(ValueError, match="needs its base and quote token"): Jupiter().validate(ex, "dex", None, "USDC")
 
 
-def test_jupiter_validate_price_and_route_checks(net):
-    ex = NS(api_base="https://jup.test"); net.on("/tokens/v2/search", Resp(200, [{"id": MINT, "decimals": 9}])); net.on("/price/v3", Resp(200, {}))
-    with pytest.raises(ValueError, match="no price"): Jupiter().validate(ex, "dex", MINT, "USDC")
-    net.routes.clear(); jupiter_net(net, routes=False); j = Jupiter(); j._decimals[MINT] = 9
-    with pytest.raises(ValueError, match="no swap route"): j.validate(ex, "dex", MINT, "USDC")
+def test_jupiter_validate_route_checks(net):
+    ex = NS(api_base="https://jup.test"); jupiter_net(net, routes=False)
+    with pytest.raises(ValueError, match="cannot quote them"): Jupiter().validate(ex, "dex", None, "USDC", (TOK_B, TOK_Q))
+    net.routes.clear(); jupiter_net(net); good = net.routes[0][1]
+    net.routes[0][1] = lambda url, p: good(url, p) if p["inputMint"] == MINT else Resp(400)                                              # sells fine, buying at the validation size has no route
+    with pytest.raises(ValueError, match="no swap route"): Jupiter().validate(ex, "dex", None, "USDC", (TOK_B, TOK_Q))
 
 
-def test_jupiter_quote_assets_are_a_setting(net):
-    ex = NS(api_base="https://jup.test"); jupiter_net(net); settings_service.update({"jupiter.quote_assets": f"DAI={USDC}:6"})
-    Jupiter().validate(ex, "dex", MINT, "DAI")                                                           # a new quote asset is accepted ...
-    with pytest.raises(ValueError, match="must be quoted in"): Jupiter().validate(ex, "dex", MINT, "USDC")   # ... and the old ones are not
-    with pytest.raises(ValueError, match="only support"): Jupiter().fetch(dict(JM, quote_symbol="USDC"))
-    assert Jupiter().fetch(dict(JM, quote_symbol="DAI"))["bid"] == pytest.approx(99.0, rel=1e-6)
-
-
-def test_jupiter_caches_token_decimals(net):
-    jupiter_net(net); j = Jupiter(); j.fetch(JM); j.fetch(JM)
-    assert len([c for c in net.calls if "/tokens/v2/search" in c["url"]]) == 1
+def test_jupiter_describe_token(net):
+    jupiter_net(net); assert Jupiter().describe_token("https://jup.test", MINT) == ("SOL", 9)
+    with pytest.raises(ValueError, match="does not know that token"): Jupiter().describe_token("https://jup.test", "Unknown")
 
 
 def test_every_registered_adapter_implements_the_interface():
     from backend.engine import exchanges
-    assert set(exchanges.ADAPTERS) == {"jupiter", "bybit", "binance"}
+    assert set(exchanges.ADAPTERS) == {"jupiter", "raydium", "kyberswap", "velora", "openocean", "bybit", "binance"}
     for name, a in exchanges.ADAPTERS.items():
         assert a.name == name and callable(a.fetch) and callable(a.book) and callable(a.validate) and callable(a.check_account)
     assert exchanges.get("nope") is None
+
 
 
 # ---- batch quotes (fetch_many): one request per venue group
@@ -295,7 +325,61 @@ def test_binance_fetch_many_falls_back_per_market_on_http_400(net):
     assert len(net.calls) == 3 and out[1]["bid"] == 1.0 and out[2]["ask"] == 2.0                  # the list call, then one call per market
 
 
+# ---- raydium (a second Solana DEX: quotes without USD values, prices from its data host)
+RAY = dict(api_base="https://ray.test", market_symbol=None, market_type="dex", quote_symbol="USDC", base_address=MINT, base_decimals=9, quote_address=USDC, quote_decimals=6)
+
+
+def raydium_net(net, bpx=100.0, qpx=1.0, sell=99.0, buy=101.0, routes=True):
+    """Same tokens as the Jupiter fixture; the replies carry NO USD values: prices come from /mint/price."""
+    def compute(url, p):
+        amt = int(p["amount"])
+        if not routes: return Resp(200, dict(success=False, msg="ROUTE_NOT_FOUND"))
+        if p["inputMint"] == MINT: out = amt / 1e9 * sell * 1e6; return Resp(200, dict(success=True, data=dict(inputAmount=str(amt), outputAmount=str(int(out)), priceImpactPct=0.02, routePlan=[{}])))
+        out = amt / 1e6 / buy * 1e9; return Resp(200, dict(success=True, data=dict(inputAmount=str(amt), outputAmount=str(int(out)), priceImpactPct=0.05, routePlan=[{}, {}])))
+    net.on("/compute/swap-base-in", compute)
+    net.on("/mint/price", lambda url, p: Resp(200, dict(success=True, data={MINT: str(bpx), USDC: str(qpx)})))
+    net.on("/mint/ids", lambda url, p: Resp(200, dict(success=True, data=[{"address": p["mints"], "symbol": "SOL", "decimals": 9}] if p["mints"] == MINT else [None])))
+
+
+def test_raydium_fetches_prices_then_sizes_and_quotes(net, monkeypatch):
+    import time
+    raydium_net(net); t = [1000.0]; monkeypatch.setattr(time, "time", lambda: t[0]); r = Raydium()
+    q = r.fetch(RAY)
+    assert q["bid"] == pytest.approx(99.0, rel=1e-6) and q["ask"] == pytest.approx(101.0, rel=1e-6) and q["route"] == "raydium 1 hop / raydium 2 hops" and q["impact_bps"] == 5.0   # percent x 100; the worse leg
+    prices = [c for c in net.calls if "/mint/price" in c["url"]]; quotes = [c for c in net.calls if "/compute/" in c["url"]]
+    assert len(prices) == 1 and prices[0]["url"].startswith("https://api-v3.raydium.io") and prices[0]["params"]["mints"] == f"{MINT},{USDC}"
+    assert [c["params"]["inputMint"] for c in quotes] == [MINT, USDC] and int(quotes[0]["params"]["amount"]) == 5 * 10 ** 9 and int(quotes[1]["params"]["amount"]) == 500 * 10 ** 6
+    assert all(c["url"] == "https://ray.test/compute/swap-base-in" and c["params"]["txVersion"] == "V0" for c in quotes)
+    net.calls.clear(); t[0] += 30; r.fetch(RAY); assert not [c for c in net.calls if "/mint/price" in c["url"]]          # younger than dex.raydium.price_max_age_s (60 s)
+    net.calls.clear(); t[0] += 40; r.fetch(RAY); assert len([c for c in net.calls if "/mint/price" in c["url"]]) == 1    # older: asked again
+    settings_service.update({"dex.raydium.price_max_age_s": 5}); net.calls.clear(); t[0] += 10; r.fetch(RAY); assert len([c for c in net.calls if "/mint/price" in c["url"]]) == 1
+
+
+def test_raydium_no_route_and_errors(net):
+    raydium_net(net, routes=False)
+    assert Raydium().quote_swap("https://ray.test", MINT, USDC, 1) is None                                                  # HTTP 200 with success false = no route
+    with pytest.raises(RuntimeError, match="no swap route"): Raydium().fetch(RAY)
+    net.routes.clear(); net.on("/compute/swap-base-in", Resp(400)); assert Raydium().quote_swap("https://ray.test", MINT, USDC, 1) is None and net.sleeps == []
+    net.routes.clear(); net.on("/mint/price", Resp(200, dict(success=True, data={MINT: "100"})))                              # no price for the quote token
+    with pytest.raises(RuntimeError, match="no USD price"): Raydium().fetch(RAY)
+    net.routes.clear(); net.on("/compute/swap-base-in", [Resp(429), Resp(500), Resp(200, dict(success=True, data=dict(inputAmount="1", outputAmount="2", priceImpactPct=0.0, routePlan=[])))])
+    settings_service.update({"dex.raydium.retry_backoff_s": 2}); q = Raydium().quote_swap("https://ray.test", MINT, USDC, 1)
+    assert q.amount_out == 2 and net.sleeps == [2.0, 4.0]                                                                      # the venue gives no reset hint: step backoff
+
+
+def test_raydium_validate_and_describe_token(net):
+    raydium_net(net); ex = NS(api_base="https://ray.test")
+    Raydium().validate(ex, "dex", None, "USDC", (TOK_B, TOK_Q)); assert int(orders_raydium(net)[-1]["params"]["amount"]) == 100 * 10 ** 6
+    net.routes.clear(); raydium_net(net, routes=False)
+    with pytest.raises(ValueError, match="no swap route"): Raydium().validate(ex, "dex", None, "USDC", (TOK_B, TOK_Q))
+    assert Raydium().describe_token("https://ray.test", MINT) == ("SOL", 9)
+    with pytest.raises(ValueError, match="does not know that token"): Raydium().describe_token("https://ray.test", "Unknown")
+
+
+def orders_raydium(net): return [c for c in net.calls if "/compute/" in c["url"]]
+
+
 def test_default_fetch_many_returns_exceptions_instead_of_raising(fakes):
     f = fakes["jupiter"]; f.quotes["A"] = dict(bid=1.0, ask=2.0, price=1.5); f.quotes["B"] = ValueError("bad")
     out = f.fetch_many([BM(1, "A"), BM(2, "B")]); assert out[1]["bid"] == 1.0 and isinstance(out[2], ValueError)
-    assert Jupiter.calls_per_fetch == 3 and Bybit.calls_per_fetch == 1 and Bybit.batch and Binance.batch and not Jupiter.batch
+    assert Jupiter.calls_per_fetch == 2 and Bybit.calls_per_fetch == 1 and Bybit.batch and Binance.batch and not Jupiter.batch

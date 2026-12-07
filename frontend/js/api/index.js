@@ -62,6 +62,12 @@ export const api = {
     patch: (id, body) => send('PATCH', `exchanges/${id}`, body),
     remove: id => send('DELETE', `exchanges/${id}`),
   },
+  tokens: {
+    list: () => request('tokens'),
+    add: body => send('POST', 'tokens', body),
+    patch: (id, body) => send('PATCH', `tokens/${id}`, body),
+    remove: id => send('DELETE', `tokens/${id}`),
+  },
   accounts: {
     list: userId => request(userId == null ? 'accounts' : `accounts?user_id=${userId}`),
     add: body => send('POST', 'accounts', body),

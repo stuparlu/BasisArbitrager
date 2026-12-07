@@ -55,9 +55,12 @@ def test_exchange_patch_and_delete_with_counts(client):
     w = H.world(); accounts.add_account(1, w["ex_a"], "main")
     row = {e["name"]: e for e in client.get("/api/exchanges")[1]}["bybit"]
     assert (row["accounts_count"], row["markets_count"]) == (1, 1)
-    assert client.patch(f"/api/exchanges/{w['ex_a']}", {"enabled": False, "api_base": "https://new.test/", "kind": "dex"})[0] == 200
+    assert client.patch(f"/api/exchanges/{w['ex_a']}", {"enabled": False, "api_base": "https://new.test/", "kind": "dex"})[0] == 400          # a dex needs its chain
+    assert client.patch(f"/api/exchanges/{w['ex_a']}", {"kind": "cex", "chain": "solana"})[0] == 400                            # a cex has none
+    assert client.patch(f"/api/exchanges/{w['ex_a']}", {"enabled": False, "api_base": "https://new.test/", "kind": "dex", "chain": "Solana"})[0] == 200
     e = [x for x in client.get("/api/exchanges")[1] if x["id"] == w["ex_a"]][0]
-    assert (e["enabled"], e["api_base"], e["kind"]) == (False, "https://new.test", "dex")
+    assert (e["enabled"], e["api_base"], e["kind"], e["chain"]) == (False, "https://new.test", "dex", "solana")
+    assert client.patch(f"/api/exchanges/{w['ex_a']}", {"kind": "cex"})[0] == 200 and client.get("/api/exchanges")[1][0]["chain"] is None
     assert client.patch(f"/api/exchanges/{w['ex_a']}", {"kind": "bad"})[0] == 400
     assert client.patch("/api/exchanges/999", {"enabled": True})[0] == 404
     assert client.delete(f"/api/exchanges/{w['ex_a']}")[0] == 200

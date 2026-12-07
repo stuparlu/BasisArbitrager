@@ -108,7 +108,7 @@ class Bybit(Exchange):
 
     def book_stream(self, m): return BybitBook(self._category(m), m["market_symbol"])
 
-    def validate(self, ex, market_type, symbol, quote):
+    def validate(self, ex, market_type, symbol, quote, tokens=None):
         if market_type not in ("spot", "perp"): raise ValueError("bybit markets are 'spot' or 'perp'")
         r = get_json(f"{ex.api_base}/v5/market/tickers", category="spot" if market_type == "spot" else "linear", symbol=symbol)
         if r.get("retCode") != 0 or not (r.get("result") or {}).get("list"): raise ValueError(f"Bybit has no {market_type} symbol {symbol}")

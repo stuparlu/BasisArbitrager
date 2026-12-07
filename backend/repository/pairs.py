@@ -4,8 +4,10 @@ from ._util import need, now, readable
 
 
 def _markets(c, pair_id):
-    q = """SELECT m.id, m.pair_id, m.exchange_id, e.name AS exchange, e.kind, e.api_base, m.market_type, m.market_symbol, m.fee_taker_bps, m.enabled
-           FROM pair_markets m JOIN exchanges e ON e.id=m.exchange_id WHERE m.pair_id=? ORDER BY m.id"""
+    q = """SELECT m.id, m.pair_id, m.exchange_id, e.name AS exchange, e.kind, e.api_base, m.market_type, m.market_symbol, m.fee_taker_bps, m.enabled,
+                  m.base_token_id, m.quote_token_id, COALESCE(m.market_symbol, bt.symbol || '/' || qt.symbol) AS symbol_label
+           FROM pair_markets m JOIN exchanges e ON e.id=m.exchange_id
+           LEFT JOIN tokens bt ON bt.id=m.base_token_id LEFT JOIN tokens qt ON qt.id=m.quote_token_id WHERE m.pair_id=? ORDER BY m.id"""
     return [PairMarket.from_row(r) for r in c.execute(q, (pair_id,))]
 
 
@@ -26,12 +28,12 @@ def get(pid):
 
 def _insert_market(c, pid, m):
     need(c, "exchanges", m["exchange_id"], "exchange")
-    return c.execute("INSERT INTO pair_markets(pair_id, exchange_id, market_type, market_symbol, fee_taker_bps, created_at) VALUES(?,?,?,?,?,?)",
-                     (pid, m["exchange_id"], m["market_type"], m["market_symbol"], m["fee_taker_bps"], now())).lastrowid
+    return c.execute("INSERT INTO pair_markets(pair_id, exchange_id, market_type, market_symbol, base_token_id, quote_token_id, fee_taker_bps, created_at) VALUES(?,?,?,?,?,?,?,?)",
+                     (pid, m["exchange_id"], m["market_type"], m.get("market_symbol"), m.get("base_token_id"), m.get("quote_token_id"), m["fee_taker_bps"], now())).lastrowid
 
 
 def add(base, quote, markets=()):
-    """markets: [{exchange_id, market_type, market_symbol, fee_taker_bps}] fully validated by the service. All-or-nothing."""
+    """markets: [{exchange_id, market_type, market_symbol | base_token_id + quote_token_id, fee_taker_bps}] fully validated by the service. All-or-nothing."""
     with tx() as c:
         try:
             pid = c.execute("INSERT INTO pairs(base_symbol, quote_symbol, created_at) VALUES(?,?,?)", (base, quote, now())).lastrowid

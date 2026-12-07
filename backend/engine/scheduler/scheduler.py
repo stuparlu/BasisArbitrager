@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from ...repository import quotes, settings
 from .. import exchanges
 from ..feeds import feeds
+from ..graph import asset_key, board, market_edges
 from .limiter import Limiter
 from .registry import Registry
 
@@ -40,7 +41,7 @@ class Scheduler:
     def run(self, t0):
         """-> dict(markets, streamed, queued, deferred). Results are in the registry (errors) and the database."""
         interval = settings.value("collector.interval_s")
-        watched = self.refresh(); ts = int(t0 * 1000)
+        watched = self.refresh(); ts = int(t0 * 1000); board.prune(m["id"] for m in watched)
         streamed, due = [], []
         for m in watched:
             q = feeds.quote(m["id"])
@@ -107,9 +108,20 @@ class Scheduler:
         except Exception as e:
             for m, _ in good: self.registry.fail(m["id"], self._msg(e))
             return
-        for m, _ in good:
+        for m, q in good:
             if m["id"] in lost: self.registry.fail(m["id"], "market no longer exists")
-            else: self.registry.ok(m["id"], ts)
+            else: self.registry.ok(m["id"], ts); self._board(m, q, ts)
+
+    @staticmethod
+    def _board(m, q, ts):
+        """Put the market's fresh edges on the QuoteBoard. A DEX market trades its two tokens (token keys), any other market its pair's symbols."""
+        try:
+            if m.get("base_address"): base, quote = asset_key(chain=m["chain"], address=m["base_address"]), asset_key(chain=m["chain"], address=m["quote_address"])
+            else: base, quote = asset_key(m["base_symbol"]), asset_key(m["quote_symbol"])
+            a = exchanges.get(m["exchange"])
+            board.put(m["exchange"], m["id"], market_edges(dict(m, **q), base, quote, fee_bps=m.get("fee_taker_bps") or 0.0, gas_bps=a.gas_bps(m) if a else 0.0,
+                                                          ts=ts, max_age_ms=(a.max_age_s(m) * 1000 or None) if a else None, source="ws" if feeds.quote(m["id"]) else "rest"))
+        except Exception: pass                                     # the board is a convenience for detectors: it must never break a cycle
 
 
 scheduler = Scheduler()

@@ -18,6 +18,7 @@ import pytest
 from backend import db
 from backend.util import security
 from backend.engine import exchanges as adapters
+from backend.engine.exchanges.common import DexExchange
 from backend.engine.exchanges.common.base import Exchange
 from backend.repository import database as dbrepo, settings as settings_repo
 
@@ -44,17 +45,26 @@ class FakeExchange(Exchange):
     def __init__(self, name):
         self.name, self.quotes, self.known, self.calls, self.books = name, {}, None, [], {}
 
+    @staticmethod
+    def key(m): return m["market_symbol"] or m["base_address"]              # a dex market has no symbol: its base token address plays that part
+
     def fetch(self, m):
-        self.calls.append(("fetch", m["market_symbol"]))
-        q = self.quotes[m["market_symbol"]]
+        self.calls.append(("fetch", self.key(m)))
+        q = self.quotes[self.key(m)]
         if isinstance(q, Exception): raise q
         return dict(q)
 
     def book(self, m, depth):
-        self.calls.append(("book", m["market_symbol"], depth))
-        return dict(self.books.get(m["market_symbol"]) or dict(kind="orderbook", bids=[[100.0, 1.0]] * depth, asks=[[101.0, 1.0]] * depth))
+        self.calls.append(("book", self.key(m), depth))
+        return dict(self.books.get(self.key(m)) or dict(kind="orderbook", bids=[[100.0, 1.0]] * depth, asks=[[101.0, 1.0]] * depth))
 
-    def validate(self, ex, market_type, symbol, quote):
+    def describe_token(self, api_base, address, chain=None):
+        self.calls.append(("describe_token", address))
+        if address not in getattr(self, "token_info", {}): raise ValueError(f"{self.name} does not know that token address")
+        return self.token_info[address]
+
+    def validate(self, ex, market_type, symbol, quote, tokens=None):
+        symbol = symbol or tokens[0].address
         self.calls.append(("validate", symbol))
         if self.known is not None and symbol not in self.known: raise ValueError(f"{self.name} has no symbol {symbol}")
 
@@ -65,12 +75,17 @@ class FakeExchange(Exchange):
 @pytest.fixture
 def fakes(monkeypatch):
     """bybit / binance / jupiter replaced by FakeExchange objects for the test."""
-    f = {n: FakeExchange(n) for n in ("bybit", "binance", "jupiter")}
+    f = {n: (FakeDexExchange if n in ("jupiter", "kyberswap", "velora") else FakeExchange)(n) for n in ("bybit", "binance", "jupiter", "kyberswap", "velora")}
     for n, a in f.items():
         real = adapters.ADAPTERS[n]                                           # no REST, but the venue's websocket protocol is the real one (pure functions)
         for attr in ("streamable", "stream_group", "stream_url", "stream_topic", "stream_subscribe", "stream_ping", "stream_parse", "book_stream"): setattr(a, attr, getattr(real, attr))
         monkeypatch.setitem(adapters.ADAPTERS, n, a)
     return f
+
+
+class FakeDexExchange(FakeExchange, DexExchange):
+    """A fake that IS a DexExchange (so its dex.<name>.* settings, gas and quote age apply) but never touches the network."""
+    def quote_swap(self, api_base, token_in, token_out, amount_in, chain=None): raise AssertionError("a fake DEX never quotes")
 
 
 class Client:

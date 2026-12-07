@@ -2,7 +2,7 @@ import { h } from '../core/dom.js';
 import { fmt, fmtPx, fmtQty } from '../core/format.js';
 import { StatsRow } from './stats.js';
 
-/** Live depth of one market from GET /markets/{id}/book: a real order book (CEX) or a price ladder from swap quotes (DEX). */
+/** Live view of one market from GET /markets/{id}/book: a real order book (CEX) or the latest stored quote (DEX: it has no order book). */
 export function OrderBook(b) {
   const s = b.summary, m = b.market;
   const head = StatsRow([
@@ -10,17 +10,13 @@ export function OrderBook(b) {
     {label: 'Best bid', value: fmtPx(s.bid), tone: 'pos'}, {label: 'Best ask', value: fmtPx(s.ask), tone: 'neg'},
     {label: 'Mid', value: fmtPx(s.mid)}, {label: 'Spread', value: s.spread_bps == null ? '–' : fmt(s.spread_bps, 2) + ' bps'},
   ]);
-  if (b.kind === 'quotes') return h('div', {}, head, quoteLadder(b, s));
+  if (b.kind === 'quote') return h('div', {}, head, storedQuote(b));
   return h('div', {}, head, depthTable(b, s));
 }
 
-function quoteLadder(b, s) {
-  const impact = (px, sign) => px == null ? '–' : fmt(sign * (px - s.mid) / s.mid * 1e4, 1);
-  const th = t => h('th', {text: t});
-  return h('div', {},
-    h('p', {class: 'mut', text: 'A DEX has no order book. These are the prices a swap of each size would actually get (Jupiter quotes), so they show how the price moves as you trade larger.'}),
-    h('table', {class: 'bk'}, h('tr', {}, ['Trade size', 'Buy price', 'Impact bps', 'Coins bought', 'Sell price', 'Impact bps', 'Coins sold'].map(th)),
-      b.levels.map(l => h('tr', {}, [`$${fmt(l.usd, 0)}`, fmtPx(l.buy_px), impact(l.buy_px, 1), fmtQty(l.buy_qty), fmtPx(l.sell_px), impact(l.sell_px, -1), fmtQty(l.sell_qty)].map(t => h('td', {text: t}))))));
+function storedQuote(b) {
+  const age = Math.max(0, Math.round(((b.now ?? Date.now()) - b.fetched_at) / 1000));
+  return h('p', {class: 'mut', text: `A DEX has no order book. This is the latest quote the collector stored for this market: the price of swapping about $${fmt(b.quote_usd ?? 0, 0)} each way, ${age} s old${b.route ? ` (${b.route}${b.impact_bps != null ? `, price impact ${fmt(b.impact_bps, 1)} bps` : ''})` : ''}. It updates only while the market is on a watchlist and the collector is on.`});
 }
 
 function depthTable(b, s) {

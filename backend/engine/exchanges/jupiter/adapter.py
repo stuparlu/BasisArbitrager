@@ -1,78 +1,37 @@
 import time
 
-import requests
-
-from ....repository import settings
-from ..common.base import Exchange
+from ..common.dex import DexExchange
 from ..common.http import get_json
+from ..common.swap import SwapQuote
 
 
-
-class Jupiter(Exchange):
-    """Jupiter (Solana DEX) through the keyless lite-api: /price/v3, /swap/v1/quote, /tokens/v2/search."""
+class Jupiter(DexExchange):
+    """Jupiter (Solana DEX): the `swap_quote` capability on ONE endpoint, `{api_base}/swap/v2/order` (keyless; no `taker` = a quote only, nothing is signed
+    or sent). Its reply carries the USD value of both sides, which DexExchange uses to size quotes. `/tokens/v2/search` is called only when a token is
+    added on Admin > Tokens (`describe_token`). Sizes and limits: settings `dex.jupiter.*`; request budget: `sched.jupiter.*`."""
     name = "jupiter"
-    calls_per_fetch = 3              # /price/v3 + a sell quote + a buy quote: the scheduler charges this many requests of the exchange's budget per market
+    chains = {"solana": "solana"}
 
-    def __init__(self):
-        self._decimals = {}          # mint -> decimals
+    def quote_swap(self, api_base, mint_in, mint_out, amount_in, chain=None) -> SwapQuote | None:
+        """None = no route (HTTP 4xx other than 429, or no output amount: retrying will not help). 429/5xx are retried (DexExchange._get); on 429 the wait is
+        read from the `x-ratelimit-reset` header (epoch seconds) when present, else the step backoff, and never longer than http.timeout_s."""
+        r = self._get(f"{api_base}/swap/v2/order", dict(inputMint=mint_in, outputMint=mint_out, amount=amount_in))
+        if r is None: return None
+        d = r.json()
+        if not d.get("outAmount") or int(d["outAmount"]) <= 0: return None
+        return SwapQuote(
+            amount_in=int(d["inAmount"]), amount_out=int(d["outAmount"]), in_usd=d.get("inUsdValue"), out_usd=d.get("outUsdValue"),
+            price_impact_bps=float(d["priceImpactPct"]) * 1e4 if d.get("priceImpactPct") is not None else None, fee_bps=d.get("feeBps"),
+            router=d.get("router"), swap_type=d.get("swapType"), gasless=d.get("gasless"), request_id=d.get("requestId"), ts=int(time.time() * 1000))
 
-    def _quote(self, base, inm, outm, amount):
-        """None = no route (HTTP 4xx other than 429: retrying will not help). 429/5xx are retried."""
-        for i in range(settings.value("jupiter.max_attempts")):
-            r = requests.get(f"{base}/swap/v1/quote", params=dict(inputMint=inm, outputMint=outm, amount=amount, slippageBps=settings.value("jupiter.slippage_bps")), timeout=settings.value("http.timeout_s"))
-            if r.status_code == 200: return r.json()
-            if r.status_code != 429 and r.status_code < 500: return None
-            time.sleep(settings.value("jupiter.retry_backoff_s") * (i + 1))
-        return None
+    def _wait(self, r, i, cap):
+        step = self.setting("retry_backoff_s") * (i + 1)
+        if r.status_code == 429:
+            try: step = float(r.headers["x-ratelimit-reset"]) - time.time()
+            except (KeyError, ValueError): pass
+        return max(0.0, min(step, cap))
 
-    def _token_decimals(self, api_base, mint):
-        if mint not in self._decimals:
-            toks = {t["id"]: t for t in get_json(f"{api_base}/tokens/v2/search", query=mint)}
-            if mint not in toks: raise ValueError("Jupiter does not know that token mint")
-            self._decimals[mint] = int(toks[mint]["decimals"])
-        return self._decimals[mint]
-
-    @staticmethod
-    def _need_stable(quote):
-        stables = settings.value("jupiter.quote_assets")
-        if quote not in stables: raise ValueError(f"jupiter quotes only support {list(stables)}")
-
-    def fetch(self, m):
-        self._need_stable(m["quote_symbol"])
-        base, bm = m["api_base"], m["market_symbol"]
-        qm, qd = settings.value("jupiter.quote_assets")[m["quote_symbol"]]; bd = self._token_decimals(base, bm)
-        ref = get_json(f"{base}/price/v3", ids=bm)[bm]["usdPrice"]
-        usd = settings.value("jupiter.quote_usd")             # a DEX has no order book: bid/ask come from swap quotes of this size
-        qs = self._quote(base, bm, qm, int(usd / ref * 10 ** bd))      # sell base -> quote  = bid
-        qb = self._quote(base, qm, bm, int(usd * 10 ** qd))            # buy base with quote = ask
-        if not qs or not qb: raise RuntimeError("no swap route")
-        bid = (int(qs["outAmount"]) / 10 ** qd) / (int(qs["inAmount"]) / 10 ** bd)
-        ask = (int(qb["inAmount"]) / 10 ** qd) / (int(qb["outAmount"]) / 10 ** bd)
-        return dict(bid=bid, ask=ask, price=(bid + ask) / 2)                 # no depth: a DEX has no book
-
-    def book(self, m, depth):
-        """What each trade size would actually get (swap quotes): the DEX's price-level ladder."""
-        self._need_stable(m["quote_symbol"])
-        base, bm = m["api_base"], m["market_symbol"]
-        qm, qd = settings.value("jupiter.quote_assets")[m["quote_symbol"]]; bd = self._token_decimals(base, bm)
-        ref = get_json(f"{base}/price/v3", ids=bm)[bm]["usdPrice"]; levels = []
-        for usd in settings.value("jupiter.ladder_usd"):
-            qs = self._quote(base, bm, qm, int(usd / ref * 10 ** bd)); time.sleep(settings.value("jupiter.ladder_pause_s"))       # sell base -> quote
-            qb = self._quote(base, qm, bm, int(usd * 10 ** qd)); time.sleep(settings.value("jupiter.ladder_pause_s"))             # buy base with quote
-            if not qs and not qb: break                                                       # no route at this size, none at larger ones
-            lv = dict(usd=usd, sell_px=None, buy_px=None, sell_qty=None, buy_qty=None)
-            if qs: lv.update(sell_px=(int(qs["outAmount"]) / 10 ** qd) / (int(qs["inAmount"]) / 10 ** bd), sell_qty=int(qs["inAmount"]) / 10 ** bd)
-            if qb: lv.update(buy_px=(int(qb["inAmount"]) / 10 ** qd) / (int(qb["outAmount"]) / 10 ** bd), buy_qty=int(qb["outAmount"]) / 10 ** bd)
-            levels.append(lv)
-        if not levels: raise RuntimeError("no swap route")
-        return dict(kind="quotes", levels=levels)
-
-    def validate(self, ex, market_type, symbol, quote):
-        if market_type != "dex": raise ValueError("jupiter only has dex markets")
-        stables = settings.value("jupiter.quote_assets")
-        if quote not in stables: raise ValueError(f"jupiter pairs must be quoted in {list(stables)}")
-        self._token_decimals(ex.api_base, symbol)
-        if symbol not in get_json(f"{ex.api_base}/price/v3", ids=symbol): raise ValueError("Jupiter has no price for that mint")
-        qmint, qdec = stables[quote]
-        if not self._quote(ex.api_base, qmint, symbol, int(settings.value("jupiter.validate_usd") * 10 ** qdec)):          # a price without a swap route is useless
-            raise ValueError("Jupiter has a price for that token but no swap route (too illiquid to quote)")
+    def describe_token(self, api_base, address, chain=None):
+        toks = {t["id"]: t for t in get_json(f"{api_base}/tokens/v2/search", query=address)}
+        if address not in toks: raise ValueError("Jupiter does not know that token address")
+        return toks[address]["symbol"], int(toks[address]["decimals"])

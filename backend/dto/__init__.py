@@ -5,5 +5,6 @@ from .exchange import ExchangeNew, ExchangePatch
 from .pair import MarketNew, MarketPatch, PairNew
 from .report import ReportNew
 from .settings import CollectorSwitch, FeedSwitch, SettingsPatch
+from .token import TokenNew, TokenPatch
 from .user import SetPasswordBody, UserNew, UserPatch, UsernameBody
 from .watch import WatchNew, WatchPatch

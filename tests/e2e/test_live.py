@@ -55,6 +55,7 @@ def test_feeds_end_to_end(stack):
     exchanges = {e["name"]: e for e in stack.get("exchanges") if e["streamable"]}
     if not exchanges: pytest.skip("no exchange of this stack can stream")
     if not stack.get("watchlist"): pytest.skip("nothing on a watchlist: no market to stream")
+    stack.feeds_off()                                                        # the stack may be running its own feeds: start from 'every feed off' (restored at the end)
     stack.call("post", "collector", json={"collecting": True}); stack.call("patch", "settings", json={"values": {"collector.interval_s": 5}})
     with stack.ws() as ws:
         recv_until(ws, lambda m: m["op"] == "ready")
@@ -115,7 +116,7 @@ def test_live_book_streams_and_closes_when_nobody_watches(stack):
     found = next(((x["id"], x["exchange"]) for p in stack.get("pairs") for x in p["markets"] if x["exchange"] in exchanges and x["market_type"] == "spot"), None)
     if not found: pytest.skip("no spot market of a streamable exchange")
     mid, name = found
-    stack.call("patch", "settings", json={"values": {"feed.enabled": True, "feed.book_idle_s": 5}})
+    stack.call("patch", "settings", json={"values": {"feed.enabled": True, "feed.book_idle_s": 5, "book.max_depth": 100}})
     stack.call("patch", f"exchanges/{exchanges[name]['id']}", json={"stream_enabled": True})
     with stack.ws() as ws:
         recv_until(ws, lambda m: m["op"] == "ready"); send(ws, op="sub", topic="book", market_id=mid, depth=10)

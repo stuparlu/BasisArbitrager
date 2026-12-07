@@ -37,6 +37,21 @@ class Exchange(ABC):
     def fetch(self, m) -> dict:
         """Best quote of market dict `m` (from repository.quotes): {bid, ask, price, bid_depth?, ask_depth?}."""
 
+    def max_age_s(self, m) -> int:
+        """Seconds a quote of market `m` stays usable (0 = no limit); a venue may have its own, the default is the global collector.max_quote_age_s."""
+        from ....repository import settings
+        return settings.value("collector.max_quote_age_s")
+
+    def gas_bps(self, m) -> float:
+        """Network fee of one swap on market `m`, in bps of its quote size (only a DEX has one)."""
+        return 0.0
+
+    @property
+    def capabilities(self):
+        """What this venue can do for the engine (shown on Admin > Exchanges): bulk_book = one request prices many markets, stream = websocket quotes
+        (a DEX adapter adds swap_quote)."""
+        return [c for c, on in (("bulk_book", self.batch), ("stream", self.streamable)) if on]
+
     calls_per_fetch = 1  # HTTP requests one `fetch` makes (what the scheduler charges against sched.<exchange>.rps)
     batch = False        # True when fetch_many answers a whole group of markets with fewer requests than one per market
 
@@ -51,11 +66,16 @@ class Exchange(ABC):
 
     @abstractmethod
     def book(self, m, depth) -> dict:
-        """Live depth: {kind: 'orderbook', bids, asks} or {kind: 'quotes', levels}. Never stored."""
+        """Live depth: {kind: 'orderbook', bids, asks}. Never stored. (A DEX never gets here: service/books.py serves its latest stored quote.)"""
 
     @abstractmethod
-    def validate(self, ex, market_type, symbol, quote) -> None:
-        """Raise ValueError when the venue has no such market. `ex` is the exchange entity."""
+    def validate(self, ex, market_type, symbol, quote, tokens=None) -> None:
+        """Raise ValueError when the venue has no such market. `ex` is the exchange entity. A CEX market is named by `symbol`; a DEX market by
+        `tokens` = (base token, quote token) rows and has no symbol."""
+
+    def describe_token(self, api_base, address, chain=None) -> tuple[str, int]:
+        """(symbol, decimals) of the token at `address`; ValueError when it is not a real token. Only DEX adapters implement it (Admin > Tokens)."""
+        raise ValueError(f"'{self.name}' cannot look up tokens")
 
     def check_account(self, credentials, is_demo) -> tuple[bool, str]:
         """Read-only connection check with an account's stored credentials."""

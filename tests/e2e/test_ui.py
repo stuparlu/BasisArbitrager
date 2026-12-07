@@ -26,6 +26,7 @@ def page(stack):
 def test_feeds_in_the_ui(stack, page):
     exchanges = {e["name"]: e for e in stack.get("exchanges") if e["streamable"]}
     if not exchanges or not stack.get("watchlist"): pytest.skip("needs a streamable exchange and a watched market")
+    stack.feeds_off()                                                        # start from 'every feed off' whatever the stack was doing (restored at the end)
     stack.call("post", "collector", json={"collecting": True}); stack.call("patch", "settings", json={"values": {"collector.interval_s": 5}})
     # ---- Admin > Exchanges: the column, everything off
     page.goto(BASE + "/#admin/exchanges"); page.wait_for_selector("section:visible th:has-text('Websocket')", timeout=15000)
@@ -41,7 +42,7 @@ def test_feeds_in_the_ui(stack, page):
     for name in exchanges: page.wait_for_function("n => [...document.querySelectorAll('section:not([hidden]) tbody tr')].some(r => r.innerText.includes(n) && /live|idle/.test(r.innerText))", arg=name, timeout=60000)
     # ---- Overview: the table
     page.goto(BASE + "/#admin/general"); page.wait_for_selector("section:visible >> text=Streaming"); page.wait_for_timeout(3000)
-    text = page.locator("section:visible").inner_text()
+    text = page.locator("section:visible").first.inner_text()
     for name in exchanges: assert re.search(rf"{name}\s+(live|idle)", text), text
     # ---- dashboard: quotes move, ages stay small, no polling
     page.goto(BASE + "/#arbitrage/dashboard"); page.wait_for_selector("span.age", timeout=20000); n = len(page.requests)

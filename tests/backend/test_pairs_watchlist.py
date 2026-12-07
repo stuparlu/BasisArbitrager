@@ -15,6 +15,7 @@ def ex(fakes):
 
 def mk(e, kind, sym, fee=None, ex_id=None):
     d = dict(exchange_id=ex_id or e.id, market_type=kind, market_symbol=sym)
+    if kind == "dex": d = dict(exchange_id=ex_id or e.id, market_type=kind, **H.dex_market(e, sym))          # a dex market names its two tokens
     if fee is not None: d["fee_taker_bps"] = fee
     return d
 
