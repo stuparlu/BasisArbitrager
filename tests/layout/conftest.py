@@ -54,7 +54,11 @@ def api_stub(route):
     route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
 
 
+WS = []          # every stubbed socket, newest last: a test pushes a frame with WS[-1].send(json.dumps(...))
+
+
 def ws_stub(ws):
+    WS.append(ws)
     ws.send(json.dumps({"op": "ready"}))
     def on(msg):
         m = json.loads(msg)

@@ -3,7 +3,7 @@ import { Badge } from '../../../components/badge.js';
 import { Button, setLabel, setVariant, whileBusy } from '../../../components/button.js';
 import { Card, Note } from '../../../components/card.js';
 import { askConfirm } from '../../../components/dialog.js';
-import { DataTable } from '../../../components/data-table.js';
+import { showTable } from '../../../components/data-table.js';
 import { StatsRow } from '../../../components/stats.js';
 import { act, toast } from '../../../components/toast.js';
 import { h, render } from '../../../core/dom.js';
@@ -17,7 +17,7 @@ export function createGeneral() {
   const life = lifecycle();
   const status = h('p', {class: 'mut'}), overview = h('div'), adapters = h('div');
   const toggle = Button({label: 'Start collecting', onClick: toggleCollector});
-  const dbStatus = h('p', {class: 'mut'}), schedStatus = h('div');
+  const dbStatus = h('p', {class: 'mut'}), schedText = h('p', {class: 'mut'}), schedTable = h('div'), schedStatus = h('div', {}, schedText, schedTable);
   const feedStatus = h('div'), feedBtn = Button({label: 'Start feeds', onClick: toggleFeeds});
   const cleanBtn = Button({label: 'Clean up', variant: 'secondary', onClick: () => cleanUp()});
   const backupBtn = Button({label: 'Backup', variant: 'secondary', onClick: () => backup()});
@@ -43,23 +43,24 @@ export function createGeneral() {
 
   function showScheduler(s) {
     const q = s.scheduler;
-    if (!q) { render(schedStatus, h('p', {class: 'mut', text: 'no data yet'})); return; }
-    render(schedStatus, h('p', {class: 'mut', text: `${q.markets} markets: ${q.streaming} streaming, ${q.rest} on REST · last cycle queued ${q.queued}, waiting ${q.deferred} · oldest quote ${q.oldest_age_s != null ? q.oldest_age_s + 's' : '–'} · never fetched ${q.never_fetched} · overruns ${s.overruns ?? 0}`}),
-      DataTable({rows: Object.entries(q.venues).map(([name, v]) => ({id: name, name, ...v})), empty: 'no requests yet', columns: [
-        {label: 'Exchange', key: 'name', align: 'left'}, {label: 'Requests used this cycle', key: 'used'}, {label: 'Budget left', render: v => v.left ?? 'unlimited'}]}));
+    if (!q) { schedText.textContent = 'no data yet'; schedTable.replaceChildren(); return; }
+    schedText.textContent = `${q.markets} markets: ${q.streaming} streaming, ${q.rest} on REST · last cycle queued ${q.queued}, waiting ${q.deferred} · oldest quote ${q.oldest_age_s != null ? q.oldest_age_s + 's' : '–'} · never fetched ${q.never_fetched} · overruns ${s.overruns ?? 0}`;
+    showTable(schedTable, {rows: Object.entries(q.venues).map(([name, v]) => ({id: name, name, ...v})), empty: 'no requests yet', columns: [
+      {label: 'Exchange', key: 'name', align: 'left'}, {label: 'Requests used this cycle', key: 'used'}, {label: 'Budget left', render: v => v.left ?? 'unlimited'}]});
   }
 
   function showFeeds(s) {
     const f = s.feeds ?? {enabled: false, exchanges: {}};
     setLabel(feedBtn, f.enabled ? 'Stop feeds' : 'Start feeds'); setVariant(feedBtn, f.enabled ? 'danger' : 'primary');
     const age = c => c.last_message_ms ? Math.max(0, Math.round((s.now - c.last_message_ms) / 1000)) + 's ago' : '–';
-    render(feedStatus, DataTable({rows: Object.entries(f.exchanges).map(([name, x]) => ({id: name, name, ...x})), empty: 'no exchanges', columns: [
+    showTable(feedStatus, {rows: Object.entries(f.exchanges).map(([name, x]) => ({id: name, name, ...x})), empty: 'no exchanges', columns: [
       {label: 'Exchange', key: 'name', align: 'left'}, {label: 'State', render: x => FeedState(x.name, x.state, x.reason)},
       {label: 'Streaming', render: x => `${x.streaming} of ${x.markets}`}, {label: 'On REST (over cap)', key: 'capped'},
       {label: 'Connections', render: x => x.connections.length}, {label: 'Reconnects', render: x => x.connections.reduce((n, c) => n + c.reconnects, 0)},
       {label: 'Last message', render: x => x.connections.length ? age(x.connections.reduce((a, c) => (c.last_message_ms ?? 0) > (a.last_message_ms ?? 0) ? c : a)) : '–'},
       {label: 'Error', align: 'left', render: x => h('span', {class: 'neg', text: x.connections.find(c => c.error)?.error ?? ''})},
-    ]}));
+    ]});
+
   }
 
   async function loadOverview() {
@@ -67,10 +68,11 @@ export function createGeneral() {
     render(overview, StatsRow([
       {label: 'Users', value: users.length}, {label: 'Exchanges', value: exchanges.length}, {label: 'Accounts', value: accounts.length}, {label: 'Pairs', value: pairs.length},
       {label: 'Markets', value: pairs.reduce((n, p) => n + p.markets.length, 0)}]));
-    render(adapters, DataTable({rows: exchanges, empty: 'no exchanges', columns: [
+    showTable(adapters, {rows: exchanges, empty: 'no exchanges', columns: [
       {label: 'Exchange', key: 'name', align: 'left'}, {label: 'Kind', key: 'kind'},
       {label: 'Adapter', render: e => Badge(e.fetcher ? 'ready' : 'missing', e.fetcher ? 'ok' : 'bad')},
-      {label: 'Enabled', render: e => e.enabled ? 'yes' : 'no'}, {label: 'Markets', key: 'markets_count'}]}));
+      {label: 'Enabled', render: e => e.enabled ? 'yes' : 'no'}, {label: 'Markets', key: 'markets_count'}]});
+
   }
 
   async function loadDb() {

@@ -35,3 +35,6 @@
 /* two or more settings sections inside one card (Admin > Exchanges: request budget, websocket limits) */
 .settings-section + .settings-section { margin-top:22px; padding-top:16px; border-top:1px solid var(--bd); }
 .settings-section h3 { margin:0 0 8px; font-size:12px; font-weight:600; color:var(--mut); text-transform:uppercase; letter-spacing:.04em; }
+.table--nowrap th, .table--nowrap td { white-space:nowrap; }
+.table--fixed { table-layout:fixed; width:100%; }
+.table--fixed th, .table--fixed td { overflow:hidden; text-overflow:ellipsis; }

@@ -2,7 +2,7 @@ import { api } from '../../../api/index.js';
 import { Badge, Chips } from '../../../components/badge.js';
 import { Button, CloseButton, whileBusy } from '../../../components/button.js';
 import { Card, Note } from '../../../components/card.js';
-import { DataTable, actionsColumn } from '../../../components/data-table.js';
+import { DataTable, showTable, actionsColumn } from '../../../components/data-table.js';
 import { askConfirm } from '../../../components/dialog.js';
 import { CheckboxField, NumberField, SelectField, TextField } from '../../../components/fields/index.js';
 import { Form, FormRow } from '../../../components/form.js';
@@ -59,7 +59,7 @@ export function createPairs(ctx) {
   }
 
   function drawPairs() {
-    render(pairsHost, DataTable({rows: pairs, empty: 'no pairs yet', columns: [
+    showTable(pairsHost, {rows: pairs, empty: 'no pairs yet', columns: [
       {label: 'ID', key: 'id'}, {label: 'Pair', key: 'name', align: 'left'},
       {label: 'Exchanges', align: 'left', render: p => p.supported_exchanges.length ? Chips(p.supported_exchanges.map(i => Badge(exName(i)))) : '–'},
       {label: 'Markets', render: p => p.markets.length}, {label: 'Watchers', key: 'watchers'},
@@ -67,7 +67,8 @@ export function createPairs(ctx) {
         Button({label: 'Markets', variant: 'secondary', size: 'sm', onClick: () => { detailId = p.id; drawDetail(); detail.scrollIntoView({behavior: 'smooth', block: 'nearest'}); }}),
         adminOnly(Button({label: 'Delete', variant: 'danger', size: 'sm', onClick: () => removePair(p)})),
       ]),
-    ]}));
+    ]});
+
   }
 
   async function removePair(p) {

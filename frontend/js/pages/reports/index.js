@@ -2,7 +2,7 @@ import { api } from '../../api/index.js';
 import { Badge } from '../../components/badge.js';
 import { Button, whileBusy } from '../../components/button.js';
 import { Card, Note } from '../../components/card.js';
-import { DataTable, actionsColumn } from '../../components/data-table.js';
+import { DataTable, showTable, actionsColumn } from '../../components/data-table.js';
 import { askConfirm } from '../../components/dialog.js';
 import { NumberField, SelectField, TextField } from '../../components/fields/index.js';
 import { Form } from '../../components/form.js';
@@ -39,11 +39,12 @@ export function createReportsPage() {
   }
 
   function drawList() {
-    render(listHost, DataTable({rows: reports, empty: 'no reports yet', columns: [
+    showTable(listHost, {rows: reports, empty: 'no reports yet', columns: [
       {label: 'Name', key: 'name', align: 'left'}, {label: 'Created', align: 'left', render: r => fmtDateTime(r.created_at)}, {label: 'Period', align: 'left', render: span, class: 'mut'},
       {label: 'Net above', render: r => `${fmt(r.min_net_bps)} bps`}, {label: 'Pairs found', render: r => `${r.pairs_found} / ${r.pairs_checked}`},
       actionsColumn(r => [Button({label: 'Open', variant: 'secondary', size: 'sm', onClick: () => { location.hash = `#reports/${r.id}`; }}),
-        Button({label: 'Delete', variant: 'danger', size: 'sm', onClick: () => remove(r)})])]}));
+        Button({label: 'Delete', variant: 'danger', size: 'sm', onClick: () => remove(r)})])]});
+
   }
 
   async function create() {

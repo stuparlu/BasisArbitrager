@@ -2,7 +2,7 @@ import { api } from '../../../api/index.js';
 import { Badge, Chips } from '../../../components/badge.js';
 import { Button, CloseButton, whileBusy } from '../../../components/button.js';
 import { Card, Note } from '../../../components/card.js';
-import { DataTable, actionsColumn } from '../../../components/data-table.js';
+import { showTable, actionsColumn } from '../../../components/data-table.js';
 import { askConfirm } from '../../../components/dialog.js';
 import { CheckboxField, PasswordField, SelectField, TextField } from '../../../components/fields/index.js';
 import { Form, FormRow } from '../../../components/form.js';
@@ -43,7 +43,7 @@ export function createAccounts() {
   }
 
   function drawTable() {
-    render(tableHost, DataTable({rows: accounts, empty: 'no accounts for this selection', columns: [
+    showTable(tableHost, {rows: accounts, empty: 'no accounts for this selection', columns: [
       {label: 'ID', key: 'id'}, {label: 'User', key: 'user', align: 'left'}, {label: 'Exchange', key: 'exchange', align: 'left'}, {label: 'Label', key: 'label', align: 'left'},
       {label: 'Mode', render: a => Badge(a.is_demo ? 'demo' : 'live')},
       {label: 'Stored credential keys', align: 'left', render: a => a.credential_keys.length
@@ -55,7 +55,8 @@ export function createAccounts() {
         return [Button({label: 'Set credentials', size: 'sm', onClick: () => { credId = a.id; drawCredForm(); credCard.scrollIntoView({behavior: 'smooth', block: 'nearest'}); }}),
                 test, Button({label: 'Delete', variant: 'danger', size: 'sm', onClick: () => remove(a)})];
       }),
-    ]}));
+    ]});
+
   }
 
   function drawCredForm() {

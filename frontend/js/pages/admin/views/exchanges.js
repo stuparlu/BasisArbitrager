@@ -2,7 +2,7 @@ import { api } from '../../../api/index.js';
 import { Badge } from '../../../components/badge.js';
 import { Button } from '../../../components/button.js';
 import { Card, Note } from '../../../components/card.js';
-import { DataTable, actionsColumn } from '../../../components/data-table.js';
+import { showTable, actionsColumn } from '../../../components/data-table.js';
 import { askConfirm, askInput } from '../../../components/dialog.js';
 import { CheckboxField, SelectField, TextField } from '../../../components/fields/index.js';
 import { Form } from '../../../components/form.js';
@@ -40,7 +40,7 @@ export function createExchanges() {
   }
 
   function draw() {
-    render(tableHost, DataTable({rows: exchanges, empty: 'no exchanges', columns: [
+    showTable(tableHost, {rows: exchanges, empty: 'no exchanges', columns: [
       {label: 'ID', key: 'id'}, {label: 'Name', key: 'name', align: 'left'}, {label: 'Kind', key: 'kind'},
       {label: 'API base', align: 'left', render: e => h('code', {text: e.api_base})},
       {label: 'Fetcher', render: e => Badge(e.fetcher ? 'ready' : 'missing', e.fetcher ? 'ok' : 'bad')},
@@ -53,7 +53,8 @@ export function createExchanges() {
         Button({label: 'Edit URL', variant: 'secondary', size: 'sm', onClick: () => editUrl(e)}),
         Button({label: 'Delete', variant: 'danger', size: 'sm', onClick: () => remove(e)}),
       ]),
-    ]}));
+    ]});
+
   }
 
   async function editUrl(e) {

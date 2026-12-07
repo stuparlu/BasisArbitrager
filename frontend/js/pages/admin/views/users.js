@@ -2,7 +2,7 @@ import { api } from '../../../api/index.js';
 import { Badge } from '../../../components/badge.js';
 import { Button } from '../../../components/button.js';
 import { Card, Note } from '../../../components/card.js';
-import { DataTable, actionsColumn } from '../../../components/data-table.js';
+import { showTable, actionsColumn } from '../../../components/data-table.js';
 import { askConfirm, askInput, askPassword } from '../../../components/dialog.js';
 import { CheckboxField, PasswordField, TextField } from '../../../components/fields/index.js';
 import { Form } from '../../../components/form.js';
@@ -29,7 +29,7 @@ export function createUsers() {
   const flag = (u, key) => new CheckboxField({checked: u[key]}).onChange(async ev => { if (!await act(() => api.users.patch(u.id, {[key]: ev.target.checked}))) { ev.target.checked = !ev.target.checked; return; } load(); }).el;
 
   function draw() {
-    render(tableHost, DataTable({rows: session.users, empty: 'no users', columns: [
+    showTable(tableHost, {rows: session.users, empty: 'no users', columns: [
       {label: 'ID', key: 'id'},
       {label: 'Username', align: 'left', render: u => [u.username, u.id === session.activeId ? [' ', Badge('you', 'ok')] : null]},
       {label: 'E-mail', align: 'left', render: u => u.email ?? '–'},
@@ -43,7 +43,8 @@ export function createUsers() {
         Button({label: 'Set password', variant: 'secondary', size: 'sm', onClick: () => setPassword(u)}),
         Button({label: 'Delete', variant: 'danger', size: 'sm', onClick: () => remove(u)}),
       ]),
-    ]}));
+    ]});
+
   }
 
   async function rename(u) {

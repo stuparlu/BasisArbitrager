@@ -2,7 +2,7 @@ import { api } from '../../../api/index.js';
 import { Badge, Chips } from '../../../components/badge.js';
 import { Button } from '../../../components/button.js';
 import { Card, Note } from '../../../components/card.js';
-import { DataTable, actionsColumn } from '../../../components/data-table.js';
+import { showTable, actionsColumn } from '../../../components/data-table.js';
 import { Dropdown } from '../../../components/dropdown.js';
 import { CheckGroup, CheckboxField, NumberField, SelectField } from '../../../components/fields/index.js';
 import { Form } from '../../../components/form.js';
@@ -45,7 +45,7 @@ export function createWatchlist() {
   }
 
   function drawTable() {
-    render(tableHost, DataTable({rows: watches, empty: 'nothing watched yet', columns: [
+    showTable(tableHost, {rows: watches, empty: 'nothing watched yet', columns: [
       {label: 'ID', key: 'id'}, {label: 'Pair', key: 'pair', align: 'left'},
       {label: 'Exchanges', align: 'left', render: w => editing.has(w.id) ? editing.get(w.id).el : Chips(w.exchange_ids.map(i => Badge(exName(i))))},
       {label: 'Min gap bps', render: w => new NumberField({min: 0, step: 0.5, value: w.min_gap_bps}).onChange(e => patch(w, {min_gap_bps: +e.target.value || 0}, 'Saved')).el},
@@ -56,7 +56,8 @@ export function createWatchlist() {
           : Button({label: 'Exchanges', variant: 'secondary', size: 'sm', onClick: () => { editing.set(w.id, new CheckGroup({options: exOptions(pairs.find(p => p.id === w.pair_id)), selected: w.exchange_ids})); drawTable(); }}),
         Button({label: 'Remove', variant: 'danger', size: 'sm', onClick: () => remove(w)}),
       ]),
-    ]}));
+    ]});
+
   }
 
   async function patch(w, body, okMsg) { await act(() => api.watchlist.patch(w.id, body), okMsg); load(); }
