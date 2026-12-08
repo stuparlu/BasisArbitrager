@@ -11,13 +11,17 @@ _MARKET_FROM = """FROM pair_markets m JOIN pairs p ON p.id=m.pair_id JOIN exchan
 
 
 def watched_markets():
-    """Every enabled market (on an enabled exchange) of an enabled watchlist row, listed in its watchlist_exchanges rows. One entry per market."""
+    """Every enabled market (on an enabled exchange) needed by an enabled opportunity, one entry per market."""
     with tx() as c:
-        wanted = {(r["pair_id"], r["exchange_id"]) for r in c.execute(
-            "SELECT DISTINCT we.pair_id, we.exchange_id FROM watchlist_exchanges we JOIN watchlist w ON w.id=we.watchlist_id WHERE w.enabled=1")}
-        rows = c.execute(f"""SELECT {_MARKET_COLS} {_MARKET_FROM}
-                             WHERE m.enabled=1 AND e.enabled=1 ORDER BY m.id""").fetchall()
-    return [dict(r) for r in rows if (r["pair_id"], r["exchange_id"]) in wanted]
+        rows = c.execute(f"""SELECT DISTINCT {_MARKET_COLS} {_MARKET_FROM}
+                             WHERE m.enabled=1 AND e.enabled=1 AND (
+                               EXISTS (SELECT 1 FROM cross_opportunity_exchanges ce JOIN opportunities o ON o.id=ce.opportunity_id
+                                        JOIN cross_opportunities co ON co.opportunity_id=o.id
+                                        WHERE o.enabled=1 AND ce.exchange_id=m.exchange_id AND co.pair_id=m.pair_id)
+                               OR EXISTS (SELECT 1 FROM triangular_opportunities t JOIN opportunities o2 ON o2.id=t.opportunity_id
+                                           WHERE o2.enabled=1 AND m.id IN (t.market_1_id, t.market_2_id, t.market_3_id)))
+                             ORDER BY m.id""").fetchall()
+    return [dict(r) for r in rows]
 
 
 _LATEST = """INSERT INTO latest_quotes(pair_market_id, bid, ask, price, bid_depth, ask_depth, route, impact_bps, fetched_at) VALUES(?,?,?,?,?,?,?,?,?)
@@ -82,7 +86,7 @@ def prune_history(days):
 def market_history_rows(mid, minutes):
     """ts/bid/ask/price rows of ONE market for the last `minutes` (only watched markets have history)."""
     with tx() as c:
-        need(c, "pair_markets", mid, "market")
+        need(c, "pair_markets", mid)
         return [dict(r) for r in c.execute("SELECT ts, bid, ask, price FROM quote_history WHERE pair_market_id=? AND ts>=? ORDER BY ts", (mid, now() - minutes * 60_000))]
 
 

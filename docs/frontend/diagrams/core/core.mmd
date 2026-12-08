@@ -1,0 +1,83 @@
+flowchart LR
+    subgraph DOM["core/dom.js"]
+        ESC["esc(value)"]
+        H["h(tag, props, ...children)"]
+        APPEND["append(parent, ...children)"]
+        CLEAR["clear(node)"]
+        RENDER["render(node, ...children)"]
+        PATCH["patch(node, props)"]
+    end
+
+    subgraph FORMAT["core/format.js"]
+        FMT["fmt · fmtPx · fmtQty"]
+        TIME["fmtTime · fmtDateTime · fmtDur"]
+        BYTES["fmtBytes"]
+        SHORT["shortSymbol"]
+    end
+
+    subgraph LIFE["core/lifecycle.js"]
+        MAKE["lifecycle()"]
+        EVERY["every(ms, fn)"]
+        LIVE["live(topic, params, handler)"]
+        CHANGED["changed(what, fn)"]
+        ON["on(target, event, fn)"]
+        STOP["stop()"]
+    end
+
+    subgraph VIEW["core/view.js"]
+        VCLASS["View<br/>id · label · el · life"]
+        VSHOW["show() -> onShow()"]
+        VHIDE["hide() -> onHide()"]
+    end
+
+    subgraph PAGE["core/page.js"]
+        PCLASS["Page<br/>el"]
+        PSHOW["show(sub) -> onShow(sub)"]
+    end
+
+    subgraph SESSION["core/session.js"]
+        SME["session.me · users"]
+        ACTIVE["session.activeId · isAdmin"]
+        SETME["setMe(user)"]
+        REFRESH["refreshUsers()"]
+    end
+
+    subgraph SETTINGS["core/settings.js"]
+        LOAD["loadSettings()"]
+        GET["setting(key)"]
+        MS["ms(key)"]
+    end
+
+    subgraph SOCKET["core/socket.js"]
+        START["socket.start()"]
+        SUB["subscribe(topic, params, handler)"]
+        STATUS["onStatus(fn)"]
+        UNAUTH["onUnauthorized(fn)"]
+        KEY["keyOf(topic, params)"]
+        DISPATCH["dispatch(message)"]
+        RECONNECT["backoff + resubscribe"]
+    end
+
+    subgraph VIEWPORT["core/viewport.js"]
+        ZOOM["zoomView()"]
+        PAN["panView()"]
+        EDGE["atRightEdge()"]
+    end
+
+    MAKE --> EVERY
+    MAKE --> LIVE
+    MAKE --> CHANGED
+    MAKE --> ON
+    MAKE --> STOP
+    VCLASS --> MAKE
+    VSHOW --> LIVE
+    PCLASS --> VCLASS
+    SETME --> SESSION
+    REFRESH --> SESSION
+    LOAD --> GET
+    SUB --> KEY
+    START --> DISPATCH
+    START --> RECONNECT
+    H --> ESC
+    RENDER --> H
+    PATCH --> H

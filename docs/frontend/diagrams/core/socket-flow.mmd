@@ -1,0 +1,32 @@
+sequenceDiagram
+    participant V as View
+    participant L as lifecycle
+    participant S as socket
+    participant W as /api/ws
+    participant B as service.live
+    participant H as engine.hub
+
+    V->>L: life.live(topic, params, handler)
+    L->>S: subscribe(topic, params, handler)
+    S->>S: keyOf(topic, params)
+    S->>W: {op:sub, topic, ...params}
+    W->>B: parse(user, msg)
+    B-->>W: topic · params · key
+    W->>H: subscribe(client, topic, params, key)
+    H->>H: provider(topic) in worker thread
+    H-->>S: full snapshot {op:topic, ...}
+    S->>V: handler(snapshot)
+    Note over H,S: collector calls hub.notify() then hub._refresh recomputes each subscription
+    H-->>S: next pushed snapshot
+    S->>V: handler(snapshot)
+    V->>L: life.stop() on hide
+    L->>S: unsubscribe()
+    S->>W: {op:unsub, topic, ...params}
+    W->>H: unsubscribe(client, key)
+    alt session ended
+        W-->>S: close 4401
+        S->>S: onUnauthorized -> reload
+    else not allowed
+        W-->>S: close 4403
+        S->>S: onStatus(false, reason)
+    end

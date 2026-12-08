@@ -1,0 +1,17 @@
+flowchart LR
+    M1["0001_initial<br/>users · user_auth · sessions<br/>exchanges · accounts · pairs<br/>pair_markets · watchlist<br/>latest_quotes · quote_history<br/>settings · reports"]
+    M2["0002_enums_mappings<br/>exchange_pair_mapping<br/>pair_markets triggers<br/>watchlist shape"]
+    M3["0003_settings<br/>settings defaults"]
+    M4["0004_reports<br/>report_pairs · report_routes<br/>report_windows"]
+    M5["0005_auth<br/>login_attempts · must_change_password"]
+    M6["0006_exchange_stream<br/>stream_enabled"]
+    M7["0007_tokens<br/>tokens · pair_markets token FKs<br/>chain trigger"]
+    M8["0008_dex_settings<br/>DEX settings"]
+    M9["0009_dex_quote_info<br/>route · impact_bps"]
+    M10["0010_triangle_watches<br/>triangle_watches"]
+    M11["0011_opportunities<br/>opportunities · cross child<br/>cross exchanges · triangular<br/>opportunity_events<br/>copy watchlist rows, drop old tables"]
+
+    M1 --> M2 --> M3 --> M4 --> M5 --> M6 --> M7 --> M8 --> M9 --> M10 --> M11
+    RUN["db.migrate.run(db)<br/>files() in version order<br/>checksum()"] --> APPLY["apply(version)<br/>run SQL, insert schema_migrations"]
+    APPLY --> M1
+    M11 --> STATE["current schema<br/>see schema.mmd"]

@@ -1,0 +1,89 @@
+classDiagram
+    class Exchange {
+        <<abstract>>
+        +str name
+        +bool batch
+        +bool streamable
+        +int calls_per_fetch
+        +fetch(market) dict
+        +max_age_s(market) int
+        +gas_bps(market) float
+        +capabilities() list
+        +fetch_many(markets) dict
+        +book(market, depth) dict
+        +validate(exchange, market_type, symbol, quote, tokens)
+        +describe_token(api_base, address, chain) tuple
+        +check_account(credentials, is_demo) tuple
+        +stream_group(market) str
+        +stream_url(group) str
+        +stream_topic(market) str
+        +stream_subscribe(topics, subscribe) list
+        +stream_ping() str
+        +book_stream(market) BookStream
+        +stream_parse(raw) list
+    }
+    class BookStream {
+        +str url
+        +subscribe() list
+        +ping() str
+        +feed(raw) bool
+        +top(n) tuple
+    }
+    class BookGap {
+        +missing depth
+    }
+    class DexExchange {
+        +capabilities() list
+        +setting(key)
+        +max_age_s(market) int
+        +gas_bps(market) float
+        +quote_swap(api_base, token_in, token_out, amount_in, chain) SwapQuote
+        +valid_address(address) bool
+        +normalize_address(address) str
+        +describe_token(api_base, address, chain) tuple
+        +token_prices(addresses) dict
+        +_get(url, params)
+        +_wait(response, attempt, cap)
+        +_learn(quote, token_in, token_out)
+        +_ensure_prices(api_base, base, quote, chain)
+        +_market(market)
+        +_sized(base, base_token, quote_token, usd, chain)
+        +fetch(market) dict
+        +book(market, depth) dict
+        +validate(exchange, market_type, symbol, quote, tokens)
+    }
+    class EvmAggregator {
+        +valid_address(address) bool
+        +normalize_address(address) str
+        +_chain(chain) int
+    }
+    class SwapQuote {
+        +int amount_in
+        +int amount_out
+        +float|None in_usd
+        +float|None out_usd
+        +float|None price_impact_bps
+        +float|None fee_bps
+        +str|None router
+        +str|None swap_type
+        +bool|None gasless
+        +str|None request_id
+        +int ts
+    }
+    class ADAPTERS {
+        <<registry>>
+    }
+    note for ADAPTERS "engine/exchanges/__init__.py<br/>ADAPTERS = {a.name: a for a in (Jupiter(),<br/>Raydium(), KyberSwap(), Velora(),<br/>OpenOcean(), Bybit(), Binance())}<br/>get(name) -> adapter or None"
+
+    Exchange <|-- DexExchange
+    DexExchange <|-- EvmAggregator
+    Exchange <|-- Binance
+    Exchange <|-- Bybit
+    DexExchange <|-- Jupiter
+    DexExchange <|-- Raydium
+    EvmAggregator <|-- KyberSwap
+    EvmAggregator <|-- Velora
+    EvmAggregator <|-- OpenOcean
+    Exchange --> BookStream : creates
+    BookStream ..> BookGap : raises
+    DexExchange ..> SwapQuote : returns

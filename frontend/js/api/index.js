@@ -1,12 +1,19 @@
-/* HTTP access to the backend. Pages call these; nothing else in the UI knows a URL. */
+/* HTTP access to the backend. Pages call these; nothing else in the UI knows a URL.
+ * An error answer is {detail, error: {key, params}}: the text shown is OUR text for the key (S.errors, same key path as the backend), the backend's `detail` only when the key is unknown. */
+import { S, fill } from '../strings.js';
+
+export const errorText = (error, fallback) => {
+  let t = S; for (const p of (error?.key ?? '').split('.')) t = t?.[p];
+  return typeof t === 'string' ? fill(t, error.params) : fallback;
+};
 let onUnauthorized = null;          // set by the app once logged in: a 401 later on (session ended) sends the user back to the login page
 
 async function request(path, opt) {
   const r = await fetch('/api/' + path, opt);                     // the session cookie travels with every same-origin request
   if (!r.ok) {
     if (r.status === 401 && onUnauthorized && !path.startsWith('auth/')) onUnauthorized();
-    let msg; try { msg = (await r.json()).detail; } catch { msg = r.statusText; }
-    const e = new Error(typeof msg === 'string' ? msg : JSON.stringify(msg)); e.status = r.status;
+    let msg, body = {}; try { body = await r.json(); msg = body.detail; } catch { msg = r.statusText; }
+    const e = new Error(errorText(body.error, typeof msg === 'string' ? msg : JSON.stringify(msg))); e.status = r.status; e.key = body.error?.key;
     throw e;
   }
   return r.json();
@@ -22,6 +29,10 @@ export const api = {
     changePassword: (current_password, new_password) => send('POST', 'auth/password', {current_password, new_password}),
   },
   state: () => request('state'),
+  events: {
+    list: (userId, unreadOnly = false) => request(`events?unread_only=${unreadOnly ? 1 : 0}` + (userId == null ? '' : `&user_id=${userId}`)),
+    seen: userId => send('POST', 'events/seen', userId == null ? {} : {user_id: userId}),
+  },
   collector: {set: collecting => send('POST', 'collector', {collecting})},
   feeds: {set: enabled => send('POST', 'feeds', {enabled})},
   settings: {
@@ -88,6 +99,14 @@ export const api = {
     remove: id => send('DELETE', `markets/${id}`),
     history: (id, minutes) => request(`markets/${id}/history?minutes=${minutes}`),
     book: (id, depth) => request(`markets/${id}/book?depth=${depth}`),
+  },
+  triangular: {
+    list: userId => request(`triangular?user_id=${userId}`),
+    exchanges: () => request('triangular/exchanges'),
+    history: (id, minutes) => request(`triangular/${id}/history?minutes=${minutes}`),
+    add: body => send('POST', 'triangular', body),
+    patch: (id, body) => send('PATCH', `triangular/${id}`, body),
+    remove: id => send('DELETE', `triangular/${id}`),
   },
   watchlist: {
     list: userId => request(`watchlist?user_id=${userId}`),

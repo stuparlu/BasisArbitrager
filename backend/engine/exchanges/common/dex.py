@@ -6,6 +6,8 @@ import requests
 from ....repository import settings
 from .base import Exchange
 from .swap import SwapQuote
+from ....strings import T
+from ....util.errors import BadRequest, Upstream
 
 
 class DexExchange(Exchange):
@@ -86,19 +88,19 @@ class DexExchange(Exchange):
         if self.quote_has_usd:
             if b[0] in self._usd and q[0] in self._usd: return
             pq = self.quote_swap(api_base, b[0], q[0], 10 ** max(b[1] - 2, 0), chain)
-            if pq is None: raise RuntimeError("no swap route")
+            if pq is None: raise Upstream(T.errors.dex.noSwapRoute)
             self._learn(pq, b, q)
-            if b[0] not in self._usd or q[0] not in self._usd: raise RuntimeError(f"{self.name} gave no USD value for the tokens")
+            if b[0] not in self._usd or q[0] not in self._usd: raise Upstream(T.errors.dex.noUsdValue, name=self.name)
             return
         now = time.time(); limit = self.setting("price_max_age_s")
         if all(a in self._usd and now - self._usd_at.get(a, 0) <= limit for a in (b[0], q[0])): return
         prices = self.token_prices([b[0], q[0]])
         for a in (b[0], q[0]):
-            if not prices.get(a): raise RuntimeError(f"{self.name} has no USD price for token {a}")
+            if not prices.get(a): raise Upstream(T.errors.dex.noUsdPrice, name=self.name, token=a)
             self._usd[a] = float(prices[a]); self._usd_at[a] = now
 
     def _market(self, m):
-        if not m.get("base_address") or not m.get("quote_address"): raise ValueError("this market has no tokens (add it again with its two tokens)")
+        if not m.get("base_address") or not m.get("quote_address"): raise BadRequest(T.errors.dex.marketNoTokens)
         b, q = (m["base_address"], m["base_decimals"]), (m["quote_address"], m["quote_decimals"])
         self._ensure_prices(m["api_base"], b, q, m.get("chain"))
         return m["api_base"], b, q, m.get("chain")
@@ -115,7 +117,7 @@ class DexExchange(Exchange):
     def fetch(self, m):
         base, b, q, chain = self._market(m)
         qs, qb = self._sized(base, b, q, self.setting("quote_usd"), chain)              # a DEX has no order book: bid/ask come from swap quotes of this size
-        if not qs or not qb: raise RuntimeError("no swap route")
+        if not qs or not qb: raise Upstream(T.errors.dex.noSwapRoute)
         bid = (qs.amount_out / 10 ** q[1]) / (qs.amount_in / 10 ** b[1])       # sell base -> quote
         ask = (qb.amount_in / 10 ** q[1]) / (qb.amount_out / 10 ** b[1])       # buy base with quote
         routes = list(dict.fromkeys(f"{x.router} {x.swap_type}".strip() for x in (qs, qb) if x.router or x.swap_type))
@@ -125,14 +127,14 @@ class DexExchange(Exchange):
 
     def book(self, m, depth):
         """A DEX has no order book, and the live view reads the latest stored quote (service/books.py) instead of calling the venue."""
-        raise ValueError(f"{self.name} is a DEX: it has no live order book")
+        raise BadRequest(T.errors.dex.noOrderBook, name=self.name)
 
     def validate(self, ex, market_type, symbol, quote, tokens=None):
-        if market_type != "dex": raise ValueError(f"{self.name} only has dex markets")
-        if not tokens: raise ValueError(f"a {self.name} market needs its base and quote token")
+        if market_type != "dex": raise BadRequest(T.errors.dex.dexMarketsOnly, name=self.name)
+        if not tokens: raise BadRequest(T.errors.dex.needsTokens, name=self.name)
         b, q = [(t.address, t.decimals) for t in tokens]
         try: self._ensure_prices(ex.api_base, b, q, getattr(ex, "chain", None))
-        except RuntimeError as e: raise ValueError(f"{self.name} knows these tokens but cannot quote them ({e})")
+        except RuntimeError as e: raise BadRequest(T.errors.dex.cannotQuote, name=self.name, reason=e)
         usd = self.setting("validate_usd")
         if not self.quote_swap(ex.api_base, q[0], b[0], round(usd / self._usd[q[0]] * 10 ** q[1]), getattr(ex, "chain", None)):          # a token without a swap route is useless
-            raise ValueError(f"{self.name} has no swap route for that pair at this size (too illiquid to quote)")
+            raise BadRequest(T.errors.dex.noRouteAtSize, name=self.name)

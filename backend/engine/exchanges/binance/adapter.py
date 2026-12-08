@@ -5,6 +5,8 @@ import requests
 from ....repository import settings
 from ..common.base import BookStream, Exchange
 from ..common.http import get_json
+from ....strings import T
+from ....util.errors import BadRequest, Upstream
 
 
 class BinanceBook(BookStream):
@@ -32,7 +34,7 @@ class Binance(Exchange):
 
     @staticmethod
     def _spot_only(market_type):
-        if market_type != "spot": raise ValueError("binance supports spot markets only")
+        if market_type != "spot": raise BadRequest(T.errors.binance.spotOnly)
 
     def fetch(self, m):
         self._spot_only(m["market_type"])
@@ -63,7 +65,7 @@ class Binance(Exchange):
             for m in ms:
                 r = rows.get(m["market_symbol"])
                 try:
-                    if r is None: raise RuntimeError("symbol not in bookTicker")
+                    if r is None: raise Upstream(T.errors.books.symbolMissing, venue=self.name, symbol=m["market_symbol"])
                     bp, ap = float(r["bidPrice"]), float(r["askPrice"])
                     out[m["id"]] = dict(bid=bp, ask=ap, price=(bp + ap) / 2, bid_depth=float(r["bidQty"]), ask_depth=float(r["askQty"]))
                 except Exception as e: out[m["id"]] = e
@@ -101,7 +103,7 @@ class Binance(Exchange):
     def book_stream(self, m): return BinanceBook(m["market_symbol"]) if m["market_type"] == "spot" else None
 
     def validate(self, ex, market_type, symbol, quote, tokens=None):
-        if market_type != "spot": raise ValueError("binance markets are 'spot' only")
+        if market_type != "spot": raise BadRequest(T.errors.binance.marketsSpotOnly)
         r = requests.get(f"{ex.api_base}/api/v3/ticker/bookTicker", params=dict(symbol=symbol), timeout=settings.value("http.timeout_s"))
-        if r.status_code in (400, 404): raise ValueError(f"Binance has no spot symbol {symbol}")
+        if r.status_code in (400, 404): raise BadRequest(T.errors.binance.noSymbol, symbol=symbol)
         r.raise_for_status()

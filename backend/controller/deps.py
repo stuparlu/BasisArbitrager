@@ -6,17 +6,19 @@ route cannot become public by accident:
   session_only  a logged-in user even if they must still change the password (only /api/auth/*)
 The live websocket (controller/ws.py) is the one public-looking route that guards itself.
 Status codes: 401 not logged in, 403 not allowed (or password change pending), 429 too many logins."""
-from fastapi import Depends, HTTPException, Request
+from fastapi import Depends, Request
 
 from ..engine import hub, scheduler
 from ..service import auth
+from ..strings import T
+from ..util.errors import HttpError
 
 COOKIE = "th_session"
 
 
 def session_only(request: Request):
     r = auth.session_user(request.cookies.get(COOKIE))
-    if not r: raise HTTPException(401, "not logged in")
+    if not r: raise HttpError(401, T.errors.auth.notLoggedIn)
     request.state.session_id = r[1]
     return r[0]
 
@@ -29,24 +31,23 @@ def announce(request: Request):
 
 
 def user(u=Depends(session_only), _=Depends(announce)):
-    if u.must_change_password: raise HTTPException(403, "password change required")
+    if u.must_change_password: raise HttpError(403, T.errors.auth.passwordChange)
     return u
 
 
 def admin(u=Depends(user)):
-    if not u.is_admin: raise HTTPException(403, "administrator only")
+    if not u.is_admin: raise HttpError(403, T.errors.auth.adminOnly)
     return u
 
 
 def admin_writes(request: Request, u=Depends(user)):
-    if request.method not in ("GET", "HEAD") and not u.is_admin: raise HTTPException(403, "administrator only")
+    if request.method not in ("GET", "HEAD") and not u.is_admin: raise HttpError(403, T.errors.auth.adminOnly)
     return u
 
 
 def allowed(check, *args):
-    """Run a service.access check; PermissionError -> 403 (unknown ids stay LookupError -> 404 in the app)."""
-    try: return check(*args)
-    except PermissionError as e: raise HTTPException(403, str(e))
+    """Run a service.access check; a PermissionError is answered with 403 by the app (unknown ids stay LookupError -> 404)."""
+    return check(*args)
 
 
 def client_ip(request: Request):

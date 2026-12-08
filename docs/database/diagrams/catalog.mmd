@@ -1,0 +1,72 @@
+erDiagram
+    exchanges {
+        bigint id PK
+        text name UK
+        exchange_kind kind
+        text api_base
+        int enabled
+        bigint created_at
+        int stream_enabled
+        text chain
+    }
+    tokens {
+        bigint id PK
+        text chain
+        text address
+        text symbol
+        int decimals
+        int enabled
+        bigint created_at
+    }
+    accounts {
+        bigint id PK
+        bigint user_id FK
+        bigint exchange_id FK
+        text label
+        int is_demo
+        int enabled
+        bigint created_at
+    }
+    exchange_credentials {
+        bigint id PK
+        bigint account_id FK
+        bigint exchange_id FK
+        text credential_key
+        text credential_value
+        bigint created_at
+    }
+    pairs {
+        bigint id PK
+        text base_symbol
+        text quote_symbol
+        bigint created_at
+    }
+    pair_markets {
+        bigint id PK
+        bigint pair_id FK
+        bigint exchange_id FK
+        market_type market_type
+        text market_symbol
+        double fee_taker_bps
+        int enabled
+        bigint created_at
+        bigint updated_at
+        bigint base_token_id FK
+        bigint quote_token_id FK
+    }
+    exchange_pair_mapping {
+        bigint pair_id PK,FK
+        bigint exchange_id PK,FK
+        bigint created_at
+    }
+
+    users ||--o{ accounts : "user_id — ON DELETE CASCADE"
+    exchanges ||--o{ accounts : "exchange_id — ON DELETE CASCADE"
+    accounts ||--o{ exchange_credentials : "(account_id, exchange_id) — CASCADE"
+    exchanges ||--o{ exchange_credentials : "exchange_id — CASCADE"
+    pairs ||--o{ pair_markets : "pair_id — CASCADE"
+    exchanges ||--o{ pair_markets : "exchange_id — CASCADE"
+    tokens ||--o{ pair_markets : "base_token_id — CASCADE"
+    tokens ||--o{ pair_markets : "quote_token_id — CASCADE"
+    pairs ||--o{ exchange_pair_mapping : "pair_id — trigger-maintained"
+    exchanges ||--o{ exchange_pair_mapping : "exchange_id — trigger-maintained"

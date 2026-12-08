@@ -1,0 +1,11 @@
+classDiagram
+    class DexExchange
+    class Jupiter {
+        +str name = jupiter
+        +dict chains = solana
+        +quote_swap(api_base, mint_in, mint_out, amount_in, chain)
+        +_wait(response, attempt, cap)
+        +describe_token(api_base, address, chain)
+    }
+    DexExchange <|-- Jupiter
+    note for Jupiter "Quote: GET {api_base}/swap/v2/order<br/>inputMint · outputMint · amount (no taker = quote only)<br/>Reply: inAmount · outAmount · inUsdValue · outUsdValue<br/>feeBps · priceImpactPct · router · swapType<br/>429 wait from x-ratelimit-reset<br/>Token: GET /tokens/v2/search?query=address<br/>Settings: dex.jupiter.* · sched.jupiter.*"

@@ -1,4 +1,6 @@
 from abc import ABC, abstractmethod
+from ....strings import T
+from ....util.errors import BadRequest
 
 
 class BookGap(Exception):
@@ -75,11 +77,11 @@ class Exchange(ABC):
 
     def describe_token(self, api_base, address, chain=None) -> tuple[str, int]:
         """(symbol, decimals) of the token at `address`; ValueError when it is not a real token. Only DEX adapters implement it (Admin > Tokens)."""
-        raise ValueError(f"'{self.name}' cannot look up tokens")
+        raise BadRequest(T.errors.exchange.cannotLookUpTokens, name=self.name)
 
     def check_account(self, credentials, is_demo) -> tuple[bool, str]:
         """Read-only connection check with an account's stored credentials."""
-        return False, f"no connection test for '{self.name}' yet"
+        return False, T.accountCheck.noTest.fill(name=self.name)
 
     # ---- websocket feed (optional). An adapter that can stream sets `streamable = True` and implements the five methods below; the
     # limits (streams per connection, batch size, pauses, ping) are NOT here, they are the settings feed.<name>.* so nobody edits code when a venue changes them.

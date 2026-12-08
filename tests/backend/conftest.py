@@ -40,6 +40,13 @@ def clean_db(_migrated):
     yield
 
 
+class D:
+    """Equal to an error body whose plain `detail` text is `text`, whatever key and parameters it carries (errors answer {detail, error: {key, params}})."""
+    def __init__(self, text): self.text = text
+    def __eq__(self, other): return isinstance(other, dict) and other.get("detail") == self.text
+    def __repr__(self): return f"D({self.text!r})"
+
+
 class FakeExchange(Exchange):
     """Adapter without a network. `quotes` maps market_symbol -> quote dict (or an Exception to raise)."""
     def __init__(self, name):

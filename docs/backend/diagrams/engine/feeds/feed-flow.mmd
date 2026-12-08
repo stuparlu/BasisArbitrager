@@ -1,0 +1,28 @@
+sequenceDiagram
+    participant S as Scheduler
+    participant F as Feeds
+    participant C as Conn
+    participant X as Exchange adapter
+    participant W as venue websocket
+    participant L as LiveStore
+    participant K as Collector
+
+    S->>F: set_watched(watched markets)
+    F->>F: _plan(): group markets by venue + stream_group
+    F->>C: start / set_desired(group markets)
+    C->>X: stream_url(group)
+    C->>W: connect wss
+    C->>X: stream_subscribe(topics)
+    W-->>C: raw messages
+    C->>X: stream_parse(raw)
+    X-->>C: [(topic, quote)]
+    C->>L: put(market id, quote, ts)
+    C->>C: _ping() every interval
+    Note over C,W: Recycle before the venue maximum connection age
+    K->>F: quote(market id)
+    F-->>K: latest streamed quote or None
+    alt no streamed quote
+        K->>K: market goes to the REST queue
+    end
+    S->>F: resync() after a write
+    F->>F: _reconcile(): desired vs running connections

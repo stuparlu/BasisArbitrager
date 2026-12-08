@@ -1,4 +1,5 @@
 import { api } from '../../../api/index.js';
+import { S, fill } from '../../../strings.js';
 import { Button } from '../../../components/button.js';
 import { Card } from '../../../components/card.js';
 import { LineChart } from '../../../components/chart.js';
@@ -7,31 +8,33 @@ import { OrderBook } from '../../../components/order-book.js';
 import { toast } from '../../../components/toast.js';
 import { h, patch, render } from '../../../core/dom.js';
 import { fmtPx, shortSymbol } from '../../../core/format.js';
-import { lifecycle } from '../../../core/lifecycle.js';
+import { View } from '../../../core/view.js';
 import { setting } from '../../../core/settings.js';
 import { socket } from '../../../core/socket.js';
 
 const opts = values => values.map(v => ({value: v, label: String(v)}));
-const RANGES = [[15, '15 min'], [60, '1 hour'], [360, '6 hours'], [1440, '24 hours']].map(([value, label]) => ({value, label}));
+const RANGES = [[15, S.live.range.min15], [60, S.live.range.hour1], [360, S.live.range.hour6], [1440, S.live.range.hour24]].map(([value, label]) => ({value, label}));
 
 /** Live order book / DEX price ladder of one market, with its stored price chart. The book is PUSHED by the server while this view is open; nothing is stored. */
-export function createLive(ctx) {
-  const life = lifecycle();
+export class LiveView extends View {
+  constructor(ctx) {
+    super({id: 'live', label: S.nav.tabs.arbitrage.live});
+    const life = this.life;
   let pairs = [], unsubBook = null, watching = null, latestRun = null;
   let ticks = {}, stored = null, chartKey = '', needStored = true;          // chart data: stored history (fetched again when the collector finishes a cycle), or ticks collected while this view is open
 
-  const pair = new SelectField({label: 'Pair'}).onChange(() => syncMarkets());
-  const market = new SelectField({label: 'Exchange / market'}).onChange(() => watchBook());
-  const depth = new SelectField({label: 'Levels', options: opts([10, 20, 50]), value: 20}).onChange(() => watchBook());
-  const range = new SelectField({label: 'Chart range', options: RANGES, value: 60}).onChange(() => { chartKey = ''; drawChart(); });
-  const auto = new CheckboxField({label: 'live', checked: true}).onChange(() => watchBook());
+  const pair = new SelectField({label: S.common.label.pair}).onChange(() => syncMarkets());
+  const market = new SelectField({label: S.live.label.market}).onChange(() => watchBook());
+  const depth = new SelectField({label: S.live.label.levels, options: opts([10, 20, 50]), value: 20}).onChange(() => watchBook());
+  const range = new SelectField({label: S.live.label.chartRange, options: RANGES, value: 60}).onChange(() => { chartKey = ''; drawChart(); });
+  const auto = new CheckboxField({label: S.live.label.live, checked: true}).onChange(() => watchBook());
   const info = h('span', {class: 'mut'}), src = h('span', {class: 'mut'}), note = h('p', {class: 'mut'}), body = h('div', {class: 'scroll-x'});
   const chart = LineChart({tall: true});
-  const el = h('section', {}, h('h1', {text: 'Live market'}),
-    h('div', {class: 'toolbar toolbar--end'}, pair.el, market.el, depth.el, range.el, auto.el, Button({label: 'Reload', variant: 'secondary', onClick: () => watchBook()}), info),
+  const el = h('section', {}, h('h1', {text: S.nav.tabs.arbitrage.live}),
+    h('div', {class: 'toolbar toolbar--end'}, pair.el, market.el, depth.el, range.el, auto.el, Button({label: S.live.btn.reload, variant: 'secondary', onClick: () => watchBook()}), info),
     h('div', {class: 'live-grid'},
-      Card({title: ['Price ', src]}, chart.el, note),
-      Card({title: 'Order book'}, body)));
+      Card({title: [S.live.title.price, src]}, chart.el, note),
+      Card({title: S.live.title.orderBook}, body)));
   const fail = e => toast(e.message, 'bad');
 
   async function load() { pairs = await api.pairs.list(); sync(); }
@@ -40,14 +43,14 @@ export function createLive(ctx) {
   function sync() {
     const go = ctx.takeLiveTarget();
     const pv = go ? String(go.pair) : pair.value, mv = go ? String(go.market) : market.value;
-    pair.setOptions(pairs.length ? pairs.map(p => ({value: p.id, label: p.name})) : [{value: '', label: '(no pairs)'}], {keep: false});
+    pair.setOptions(pairs.length ? pairs.map(p => ({value: p.id, label: p.name})) : [{value: '', label: S.live.placeholder.noPairs}], {keep: false});
     if (pv && pairs.some(p => String(p.id) === pv)) pair.value = pv;
     syncMarkets(mv);
   }
 
   function syncMarkets(keep) {
     const p = pairs.find(x => String(x.id) === pair.value), ms = p ? p.markets : [];
-    market.setOptions(ms.length ? ms.map(m => ({value: m.id, label: `${m.exchange} · ${m.market_type} · ${shortSymbol(m.symbol_label)}`})) : [{value: '', label: '(no markets)'}], {keep: false});
+    market.setOptions(ms.length ? ms.map(m => ({value: m.id, label: fill(S.live.msg.marketOption, {exchange: m.exchange, type: m.market_type, symbol: shortSymbol(m.symbol_label)})})) : [{value: '', label: S.live.placeholder.noMarkets}], {keep: false});
     if (keep && ms.some(m => String(m.id) === keep)) market.value = keep;
     watchBook();
   }
@@ -57,11 +60,11 @@ export function createLive(ctx) {
     unsubBook?.(); unsubBook = null; watching = null;
     const mid = market.value;
     if (!mid) {
-      render(body, h('p', {class: 'mut', text: 'This pair has no markets yet. Add one on the Pairs & markets page.'}));
+      render(body, h('p', {class: 'mut', text: S.live.msg.noMarkets}));
       info.textContent = ''; chart.draw([], []); src.textContent = ''; note.textContent = ''; return;
     }
     drawChart();
-    if (!auto.value) { info.textContent = 'paused: tick "live" to receive updates'; return; }
+    if (!auto.value) { info.textContent = S.live.msg.paused; return; }
     watching = Number(mid);
     unsubBook = socket.subscribe('book', {market_id: watching, depth: Number(depth.value)}, onBook);
   }
@@ -72,7 +75,7 @@ export function createLive(ctx) {
     patch(body, OrderBook(b));                                                      // same book shape: the nodes (and the scroll position) stay, only numbers change
     (ticks[b.market_id] ||= []).push([b.ts, b.summary.bid, b.summary.ask, b.summary.mid]); if (ticks[b.market_id].length > setting('ui.live_ticks_max')) ticks[b.market_id].shift();
     drawChart();
-    info.textContent = `updated ${new Date(b.ts).toLocaleTimeString()}${b.cached ? ' (cached)' : ''} · live`;
+    info.textContent = fill(b.cached ? S.live.msg.updatedCached : S.live.msg.updated, {time: new Date(b.ts).toLocaleTimeString()});
   }
 
   /** A finished collector cycle adds a stored point: fetch the chart history again (once per cycle, not on every book tick). */
@@ -91,19 +94,18 @@ export function createLive(ctx) {
     }
     const useStored = stored && stored.ts.length >= 2;
     const ts = useStored ? stored.ts : (ticks[mid] || []).map(t => t[0]), mids = useStored ? stored.mid : (ticks[mid] || []).map(t => t[3]);
-    chart.draw(ts, [{name: 'mid', values: mids}], [], fmtPx);
-    src.textContent = useStored ? '· stored history (mid)' : '· live ticks since you opened this view (mid)';
-    note.textContent = useStored ? `${stored.raw_points} stored snapshots in this range.` : 'No stored history for this market. Put its pair on the watchlist with this exchange and start the collector to keep history; until then the chart fills in from the live ticks.';
+    chart.draw(ts, [{name: S.live.label.mid, values: mids}], [], fmtPx);
+    src.textContent = useStored ? S.live.msg.storedSource : S.live.msg.liveSource;
+    note.textContent = useStored ? fill(S.live.msg.storedCount, {n: stored.raw_points}) : S.live.msg.noStored;
   }
 
-  return {
-    id: 'live', label: 'Live market', el,
-    show() {
-      life.stop(); latestRun = null; load().catch(fail);
+    this.el = el;
+    this.onShow = () => {
+      latestRun = null; load().catch(fail);
       life.live('state', {}, onState);
       life.changed(['pairs', 'markets', 'tokens'], () => load().catch(() => {}));
       life.on(window, 'resize', () => drawChart());
-    },
-    hide() { life.stop(); unsubBook?.(); unsubBook = null; watching = null; },
-  };
+    };
+    this.onHide = () => { unsubBook?.(); unsubBook = null; watching = null; };
+  }
 }

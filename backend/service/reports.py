@@ -8,6 +8,8 @@ from datetime import datetime
 from ..repository import quotes, reports as repo, settings, users, watchlist
 from . import costs, validation as v
 from .dashboard import route_net
+from ..strings import T
+from ..util.errors import BadRequest, NotFound
 
 GAP_FACTOR = 2.5
 
@@ -48,7 +50,7 @@ def _analyse(w, markets, rows, thr, fallback_s, max_windows):
                 if a == b: continue
                 n = route_net(dict(row[a], fee_taker_bps=fee[a]), dict(row[b], fee_taker_bps=fee[b]))
                 if not n or n[1] <= thr: continue
-                net = n[1]; tag = f"buy {label[a]} → sell {label[b]}"
+                net = n[1]; tag = T.common.route.buySell.fill(buy=label[a], sell=label[b])
                 routes.setdefault((a, b), _Run()).hit(i, ts, net, tag, period_ms, limit_ms)
                 if best is None or net > best[0]: best = (net, tag)
         if best: pair.hit(i, ts, best[0], best[1], period_ms, limit_ms)
@@ -69,19 +71,19 @@ def _analyse(w, markets, rows, thr, fallback_s, max_windows):
 def _period(minutes, from_ts, to_ts, now_ms):
     days = settings.value("collector.history_days"); cap = days * 1440          # nothing older than the retention exists
     if from_ts is not None or to_ts is not None:
-        if from_ts is None or to_ts is None: raise ValueError("give both from_ts and to_ts, or minutes")
-        if to_ts <= from_ts: raise ValueError("the period must end after it starts")
+        if from_ts is None or to_ts is None: raise BadRequest(T.errors.reports.needBothOrMinutes)
+        if to_ts <= from_ts: raise BadRequest(T.errors.reports.periodOrder)
         return int(from_ts), int(to_ts)
     minutes = 1440 if minutes is None else minutes
-    if not 1 <= minutes <= cap: raise ValueError(f"the period must be between 1 minute and {days} days: price history is kept {days} days (change it in Admin > Settings)")
+    if not 1 <= minutes <= cap: raise BadRequest(T.errors.reports.periodRange, days=days)
     return now_ms - minutes * 60_000, now_ms
 
 
 def create(user_id, name=None, minutes=None, from_ts=None, to_ts=None, min_net_bps=0.0):
-    if not users.get(user_id): raise LookupError(f"user {user_id} not found")
-    if not -1000 <= min_net_bps <= 100000: raise ValueError("min_net_bps must be between -1000 and 100000")
+    if not users.get(user_id): raise NotFound(T.errors.reports.userNotFound, user_id=user_id)
+    if not -1000 <= min_net_bps <= 100000: raise BadRequest(T.errors.reports.minNetBpsRange)
     frm, to = _period(minutes, from_ts, to_ts, int(time.time() * 1000))
-    name = v.text(name, "name") if name else "Report " + datetime.now().strftime("%Y-%m-%d %H:%M")
+    name = v.text(name, T.errors.common.what.name) if name else T.common.report.defaultName.fill(time=datetime.now().strftime("%Y-%m-%d %H:%M"))
     ws = watchlist.list_all(user_id); out, samples = [], 0
     for w in ws:
         ms = [m for m in quotes.pair_markets(w.pair_id) if m["exchange_id"] in w.exchange_ids]
@@ -90,8 +92,7 @@ def create(user_id, name=None, minutes=None, from_ts=None, to_ts=None, min_net_b
         samples += n
         if entry: out.append(entry)
     if not samples:
-        raise ValueError(f"no stored quotes in that period for this user's watchlist (history is kept {settings.value('collector.history_days')} days, "
-                         "and only for pairs on a watchlist while the collector runs)")
+        raise BadRequest(T.errors.reports.noQuotes, days=settings.value('collector.history_days'))
     return repo.get(repo.save(user_id, name, frm, to, min_net_bps, len(ws), samples, out))
 
 
@@ -100,7 +101,7 @@ def list_reports(user_id=None): return repo.list_all(user_id)
 
 def get(rid):
     r = repo.get(rid)
-    if not r: raise LookupError(f"report {rid} not found")
+    if not r: raise NotFound(T.errors.reports.reportNotFound, rid=rid)
     return r
 
 

@@ -3,6 +3,8 @@ import time
 from ..common.dex import DexExchange
 from ..common.http import get_json
 from ..common.swap import SwapQuote
+from ....strings import T
+from ....util.errors import BadRequest
 
 
 class Jupiter(DexExchange):
@@ -33,5 +35,5 @@ class Jupiter(DexExchange):
 
     def describe_token(self, api_base, address, chain=None):
         toks = {t["id"]: t for t in get_json(f"{api_base}/tokens/v2/search", query=address)}
-        if address not in toks: raise ValueError("Jupiter does not know that token address")
+        if address not in toks: raise BadRequest(T.errors.jupiter.unknownToken)
         return toks[address]["symbol"], int(toks[address]["decimals"])

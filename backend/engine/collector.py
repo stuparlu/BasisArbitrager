@@ -6,7 +6,9 @@ from typing import Any
 from ..repository import quotes, settings
 from .feeds import feeds
 from .hub import hub
+from .events import detect as detect_events
 from .scheduler import scheduler
+from .triangular import triangular
 
 
 class Collector:
@@ -45,6 +47,11 @@ class Collector:
         """One pass over the watched markets (also used by POST /api/refresh): the scheduler decides, fetches and stores; this records the outcome."""
         t0 = time.time()
         out = scheduler.run(t0)
+        now = int(time.time() * 1000)
+        try: triangular.run(now)        # triangles among the watched markets, from the board the scheduler just filled
+        except Exception as e: out = dict(out, triangular_error=f"{type(e).__name__}: {e}")
+        try: detect_events(getattr(scheduler, "opportunities", []), now)      # rising edges of both opportunity types
+        except Exception as e: out = dict(out, events_error=f"{type(e).__name__}: {e}")
         if t0 - self._last_prune > settings.value("collector.prune_every_s"): quotes.prune_history(settings.value("collector.history_days")); self._last_prune = t0
         with self._lock:
             self.errors.clear(); self.errors.update(scheduler.registry.errors())

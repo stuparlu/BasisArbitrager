@@ -1,0 +1,43 @@
+sequenceDiagram
+    participant C as Collector.run_cycle
+    participant S as Scheduler.run
+    participant R as Registry
+    participant F as Feeds
+    participant L as Limiter
+    participant A as Exchange adapter
+    participant Q as quotes repo
+    participant B as QuoteBoard
+    participant T as Triangular tracker
+    participant E as events.detect
+    participant H as Hub
+
+    C->>S: run(t0)
+    S->>S: refresh()
+    S->>S: load enabled opportunities
+    S->>R: sync(watched markets)
+    S->>F: set_watched(watched)
+    S->>B: prune(watched ids)
+    S->>F: quote(market) for each market
+    alt fresh streamed quote
+        S->>S: streamed list, mode=stream
+    else no streamed quote
+        S->>S: due list, mode=rest
+        S->>L: begin(interval)
+        S->>S: _plan(due): group by exchange/pair, cost, stalest first
+        S->>L: take(venue, cost)
+        S->>A: fetch / fetch_many via worker pool
+        A-->>S: quote or error
+    end
+    S->>Q: save_many(good quotes) in one transaction
+    Q-->>S: lost market ids
+    S->>R: ok(ts) / fail(error)
+    S->>B: put(exchange, market id, edges)
+    S-->>C: markets · streamed · queued · deferred
+    C->>T: run(now_ms)
+    T->>B: get edges of the three markets
+    T->>T: scan + track rising edges
+    C->>E: detect(opportunities, now_ms)
+    E->>B: cross hits
+    E->>T: triangular hits
+    E->>E: repository/events.sync
+    C->>H: notify()

@@ -1,0 +1,140 @@
+classDiagram
+    class Entity {
+        +tuple BOOLS
+        +from_row(row) Entity
+    }
+    class User {
+        +int id
+        +str username
+        +int created_at
+        +str|None email
+        +bool is_admin
+        +bool is_active
+        +bool must_change_password
+        +bool has_password
+        +int|None last_login_at
+        +int accounts_count
+        +int watchlist_count
+    }
+    class Exchange {
+        +int id
+        +str name
+        +str kind
+        +str api_base
+        +bool enabled
+        +int created_at
+        +str|None chain
+        +int accounts_count
+        +int markets_count
+        +bool stream_enabled
+        +bool fetcher
+        +bool streamable
+        +str stream_state
+        +list capabilities
+        +str stream_reason
+    }
+    class Account {
+        +int id
+        +int user_id
+        +int exchange_id
+        +str label
+        +bool is_demo
+        +bool enabled
+        +str user
+        +str exchange
+        +list credential_keys
+    }
+    class Token {
+        +int id
+        +str chain
+        +str address
+        +str symbol
+        +int decimals
+        +bool enabled
+        +int created_at
+        +int markets_count
+    }
+    class Pair {
+        +int id
+        +str base_symbol
+        +str quote_symbol
+        +list supported_exchanges
+        +int created_at
+        +str name
+        +list markets
+        +int watchers
+    }
+    class PairMarket {
+        +int id
+        +int pair_id
+        +int exchange_id
+        +str exchange
+        +str kind
+        +str api_base
+        +str market_type
+        +str|None market_symbol
+        +float fee_taker_bps
+        +bool enabled
+        +int|None base_token_id
+        +int|None quote_token_id
+        +str symbol_label
+    }
+    class Watch {
+        +int id
+        +int user_id
+        +int pair_id
+        +list exchange_ids
+        +float min_gap_bps
+        +bool enabled
+        +int created_at
+        +str pair
+        +str type
+    }
+    class TriangleWatch {
+        +int id
+        +int user_id
+        +int exchange_id
+        +int market_1_id
+        +int market_2_id
+        +int market_3_id
+        +float min_net_bps
+        +bool enabled
+        +int created_at
+        +str exchange
+        +market_ids() list
+    }
+    class Setting {
+        +str key
+        +str group
+        +str label
+        +str type
+        +object default
+        +float|None min
+        +float|None max
+        +str unit
+        +str help
+        +parse(value)
+        +dump()
+        +public()
+    }
+    class settings_registry {
+        +list SETTINGS
+        +dict BY_KEY
+        +_s(...)
+        +_feed(...)
+        +_dex(...)
+        +_sched(...)
+    }
+
+    Entity <|-- User
+    Entity <|-- Exchange
+    Entity <|-- Account
+    Entity <|-- Token
+    Entity <|-- Pair
+    Entity <|-- PairMarket
+    Entity <|-- Watch
+    Entity <|-- TriangleWatch
+    Pair "1" o-- "many" PairMarket : markets
+    Exchange "1" o-- "many" PairMarket : lists
+    Token "0..1" <-- "many" PairMarket : base_token_id
+    Token "0..1" <-- "many" PairMarket : quote_token_id

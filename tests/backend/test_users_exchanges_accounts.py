@@ -4,6 +4,7 @@ import pytest
 from backend.repository import accounts as accounts_repo
 from backend.service import accounts, exchanges, users
 from . import helpers as H
+from .conftest import D
 
 
 # ---- users
@@ -14,7 +15,7 @@ def test_first_start_has_only_admin(client):
 
 def test_user_lifecycle(client):
     s, u = client.post("/api/users", {"username": "  bob  "}); assert s == 200 and u["username"] == "bob" and u["id"] > 1     # trimmed
-    assert client.post("/api/users", {"username": "bob"}) == (400, {"detail": "user 'bob' already exists"})
+    assert client.post("/api/users", {"username": "bob"}) == (400, D("user 'bob' already exists"))
     assert client.post("/api/users", {"username": "   "})[0] == 400
     assert client.post("/api/users", {"username": "x" * 65})[0] == 400
     assert client.post("/api/users", {"name": "old-field"})[0] == 422                                                     # the field is `username` now

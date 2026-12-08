@@ -1,0 +1,10 @@
+flowchart TB
+    PAGE["ReportsPage"] --> NEW["New report card<br/>period select · custom days<br/>threshold bps · name"]
+    NEW --> CREATE["api.reports.create({user_id, minutes, min_net_bps, name})"]
+    CREATE --> SCAN["backend scans quote_history<br/>of the active user's opportunities"]
+    SCAN --> SAVE["reports + report_pairs<br/>+ report_routes + report_windows"]
+    PAGE --> LIST["Saved reports table<br/>api.reports.list(activeId)"]
+    LIST --> OPEN["api.reports.get(id)"]
+    OPEN --> DETAIL["Report detail<br/>stats · pair table · sort<br/>routes · windows"]
+    PAGE --> DELETE["api.reports.remove(id)"]
+    DETAIL --> PAIR["Pair detail<br/>routes table · windows table"]

@@ -11,6 +11,7 @@ import asyncio, logging
 from starlette.concurrency import run_in_threadpool
 
 from ..repository import settings
+from ..strings import T
 
 log = logging.getLogger("uvicorn.error")
 
@@ -112,10 +113,10 @@ class Hub:
         self._call(self._announce, what)
 
     def drop_user(self, user_id, keep_session=None):
-        self._call(self._drop, lambda c: c.user.id == user_id and c.session_id != keep_session, 4401, "session ended")
+        self._call(self._drop, lambda c: c.user.id == user_id and c.session_id != keep_session, 4401, T.ws.close.sessionEnded)
 
     def drop_session(self, session_id):
-        self._call(self._drop, lambda c: c.session_id == session_id, 4401, "logged out")
+        self._call(self._drop, lambda c: c.session_id == session_id, 4401, T.ws.close.loggedOut)
 
     def _drop(self, match, code, reason):
         for c in list(self.clients):
@@ -145,7 +146,7 @@ class Hub:
                         if key in c.subs: c.put(key, msg)
                 if not self._again: return
                 await asyncio.sleep(1 / max(1, settings.value("ws.push_hz")))          # a burst of changes costs at most ws.push_hz passes a second
-        except Exception: log.exception("hub refresh failed")
+        except Exception: log.exception(T.log.hub.refreshFailed)
         finally: self._refreshing = False
 
 

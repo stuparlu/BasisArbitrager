@@ -3,6 +3,8 @@ import time
 from ..common.evm import EVM_CHAIN_IDS, EvmAggregator
 from ..common.http import get_json
 from ..common.swap import SwapQuote
+from ....strings import T
+from ....util.errors import BadRequest
 
 
 class Velora(EvmAggregator):
@@ -31,5 +33,5 @@ class Velora(EvmAggregator):
     def describe_token(self, api_base, address, chain=None):
         d = get_json(f"{api_base}/tokens/{self._chain(chain)}")
         tok = next((t for t in d.get("tokens", []) if t.get("address", "").lower() == address.lower()), None)
-        if not tok: raise ValueError("Velora does not list that token address")
+        if not tok: raise BadRequest(T.errors.velora.unlistedToken)
         return tok["symbol"], int(tok["decimals"])

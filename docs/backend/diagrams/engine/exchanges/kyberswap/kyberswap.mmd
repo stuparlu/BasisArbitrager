@@ -1,0 +1,12 @@
+classDiagram
+    class EvmAggregator
+    class KyberSwap {
+        +str name = kyberswap
+        +dict chains = ethereum · arbitrum · base · bsc · polygon
+        +str TOKENS_API = ks-setting.kyberswap.com
+        +quote_swap(api_base, token_in, token_out, amount_in, chain)
+        +_wait(response, attempt, cap)
+        +describe_token(api_base, address, chain)
+    }
+    EvmAggregator <|-- KyberSwap
+    note for KyberSwap "Quote: GET {api_base}/{chain}/api/v1/routes<br/>tokenIn · tokenOut · amountIn<br/>amountInUsd · amountOutUsd in reply<br/>429 wait from x-ratelimit-reset-after<br/>Token: TOKENS_API?chainIds&query<br/>Settings: dex.kyberswap.* · sched.kyberswap.*"

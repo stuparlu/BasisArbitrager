@@ -6,19 +6,20 @@ import { loadSettings } from './core/settings.js';
 import { socket } from './core/socket.js';
 import { refreshUsers, session, setMe } from './core/session.js';
 import { forcePasswordChange, showLogin } from './pages/login.js';
-import { createAdminPage } from './pages/admin/index.js';
-import { createArbitragePage } from './pages/arbitrage/index.js';
-import { createReportsPage } from './pages/reports/index.js';
+import { AdminPage } from './pages/admin/index.js';
+import { ArbitragePage } from './pages/arbitrage/index.js';
+import { ReportsPage } from './pages/reports/index.js';
+import { S, fill } from './strings.js';
 
 /** Old URLs still work: #dashboard, #credentials, #arbitrage/users ... open the view in the page it lives in now. */
-const LEGACY = {dashboard: ['arbitrage', 'dashboard'], watchlist: ['arbitrage', 'watchlist'], history: ['arbitrage', 'history'], pairs: ['arbitrage', 'pairs'], live: ['arbitrage', 'live'],
+const LEGACY = {dashboard: ['arbitrage', 'dashboard'], watchlist: ['arbitrage', 'opportunities'], history: ['arbitrage', 'history'], pairs: ['arbitrage', 'pairs'], live: ['arbitrage', 'live'], triangular: ['arbitrage', 'triangular'],
   exchanges: ['admin', 'exchanges'], users: ['admin', 'users'], credentials: ['admin', 'accounts']};
 const MOVED_TO_ADMIN = new Set(['users', 'exchanges', 'accounts']);
 
 const nav = isAdmin => [
-  {id: 'arbitrage', label: 'Arbitrage', icon: '⇄', href: '#arbitrage'},
-  {id: 'reports', label: 'Reports', icon: '▤', href: '#reports'},
-  {id: 'admin', label: isAdmin ? 'Admin' : 'Account', icon: '⚙', href: '#admin'},          // a normal user gets their accounts and password here, nothing else
+  {id: 'arbitrage', label: S.nav.pages.arbitrage, icon: '⇄', href: '#arbitrage'},
+  {id: 'reports', label: S.nav.pages.reports, icon: '▤', href: '#reports'},
+  {id: 'admin', label: isAdmin ? S.nav.pages.admin : S.nav.pages.account, icon: '⚙', href: '#admin'},          // a normal user gets their accounts and password here, nothing else
 ];
 
 export async function startApp(root = document.body) {
@@ -30,10 +31,10 @@ export async function startApp(root = document.body) {
   await loadSettings();
   const version = await api.info().then(i => i.version, () => null);          // image version baked in at docker build time ('dev' outside docker)
 
-  const pages = {arbitrage: createArbitragePage(), reports: createReportsPage(), admin: createAdminPage({isAdmin: session.isAdmin})};
-  const userName = h('b', {text: `${me.username}${me.is_admin ? ' (admin)' : ''}`});
-  const logout = Button({label: 'Log out', variant: 'secondary', size: 'sm', onClick: async () => { await api.auth.logout().catch(() => {}); location.hash = ''; location.reload(); }});
-  const sidebar = Sidebar({brand: 'BasisArbitrager', subtitle: version ? (/^\d/.test(version) ? `v${version}` : version) : '', items: nav(session.isAdmin), footer: ['Logged in as', h('br'), userName, h('div', {class: 'sidebar__switch'}, logout)]});
+  const pages = {arbitrage: new ArbitragePage(), reports: new ReportsPage(), admin: new AdminPage({isAdmin: session.isAdmin})};
+  const userName = h('b', {text: me.is_admin ? fill(S.app.msg.userAdmin, {name: me.username}) : me.username});
+  const logout = Button({label: S.app.btn.logout, variant: 'secondary', size: 'sm', onClick: async () => { await api.auth.logout().catch(() => {}); location.hash = ''; location.reload(); }});
+  const sidebar = Sidebar({brand: S.nav.brand, subtitle: version ? (/^\d/.test(version) ? fill(S.app.msg.version, {version}) : version) : '', items: nav(session.isAdmin), footer: [S.app.msg.loggedInAs, h('br'), userName, h('div', {class: 'sidebar__switch'}, logout)]});
   const banner = h('div', {class: 'live-banner', hidden: true, role: 'alert'});             // the page is live-only: say so when the connection is down
   const main = h('main', {}, banner, Object.values(pages).map(p => p.el));
   root.append(sidebar.el, main);
@@ -43,7 +44,7 @@ export async function startApp(root = document.body) {
   socket.onStatus((connected, refused) => {
     clearTimeout(bannerTimer);
     if (connected) { banner.hidden = true; return; }
-    banner.textContent = refused ? `Live updates were refused (${refused}). Reload the page.` : 'Connection to the server lost. Live data is paused, reconnecting…';
+    banner.textContent = refused ? fill(S.app.msg.refused, {reason: refused}) : S.app.msg.connectionLost;
     bannerTimer = setTimeout(() => { banner.hidden = false; }, refused ? 0 : 1500);          // not for a blink during page load or a quick reconnect
   });
   socket.start();

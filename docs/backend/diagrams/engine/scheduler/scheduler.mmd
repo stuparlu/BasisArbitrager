@@ -1,0 +1,62 @@
+classDiagram
+    class Scheduler {
+        +Registry registry
+        +Limiter limiter
+        +list opportunities
+        +dict last
+        +refresh() list
+        +resync()
+        +status() dict
+        +run(t0) dict
+        +_plan(due, interval) tuple
+        +_oldest(markets) int
+        +_run_task(task, ts)
+        +_msg(error) str
+        +_store(results, ts)
+        +_board(market, quote, ts)
+    }
+    class Registry {
+        +dict _d
+        +Lock _lock
+        +sync(watched)
+        +mode(market_id, mode)
+        +ok(market_id, ts_ms)
+        +fail(market_id, message)
+        +last(market_id) int
+        +errors() dict
+        +status() dict
+    }
+    class Limiter {
+        +begin(interval)
+        +take(venue, cost) bool
+        +slot(venue) contextmanager
+        +status() dict
+    }
+    class Opportunity {
+        +markets()
+        +evaluate(board, now)
+        +view()
+        +detect(result)
+    }
+    class CrossExchangeOpportunity
+    class TriangularOpportunity
+    class Exchange {
+        +bool batch
+        +int calls_per_fetch
+        +fetch(market)
+        +fetch_many(markets)
+        +max_age_s(market)
+        +gas_bps(market)
+    }
+    class QuoteBoard {
+        +put(venue, key, edges)
+        +get(venue, key)
+    }
+
+    Scheduler --> Registry
+    Scheduler --> Limiter
+    Scheduler --> Opportunity
+    Opportunity <|-- CrossExchangeOpportunity
+    Opportunity <|-- TriangularOpportunity
+    Scheduler ..> Exchange : fetches through
+    Scheduler ..> QuoteBoard : writes edges

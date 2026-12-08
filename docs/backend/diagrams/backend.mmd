@@ -1,0 +1,79 @@
+flowchart TB
+    subgraph ENTRY["backend/app.py — 9 lines"]
+        APP["FastAPI(title=BasisArbitrager)<br/>lifespan=lifespan"]
+        REG["errors.register(app)<br/>HttpError · PermissionError · LookupError<br/>ValueError · RuntimeError"]
+        INC["for r in ROUTERS: include_router(r)"]
+        APP --> REG --> INC
+    end
+
+    subgraph STR["backend/strings.py"]
+        MSG["Msg — frozen text + fill(params)"]
+        GROUP["Group — property access by key"]
+        TXT["T: errors · common · settings · log<br/>feeds · ws · accountCheck"]
+        MSG --> GROUP --> TXT
+    end
+
+    subgraph L1["controller + dto — HTTP"]
+        CTRL["controller/<br/>one APIRouter per area"]
+        DEPS["deps.py<br/>session_only · user · admin_writes · admin<br/>announce() -> hub.changed + scheduler.resync"]
+        ERR["errors.py<br/>Coded -> status + key/params"]
+        DTO["dto/<br/>pydantic request bodies"]
+        CTRL --> DEPS
+        CTRL --> ERR
+        CTRL --> DTO
+    end
+
+    subgraph L2["service — rules and read models"]
+        SVC["service/<br/>access · auth · users · exchanges · tokens<br/>accounts · pairs · settings · watchlist<br/>triangular · dashboard · history · books<br/>reports · collector · live · database<br/>events · costs · validation"]
+    end
+
+    subgraph L3["repository — SQL only"]
+        REPO["repository/<br/>one module per table group<br/>returns entities or dict rows"]
+    end
+
+    subgraph L4["db + entity + util"]
+        DB["db/postgres.py<br/>PostgresDatabase · tx() · gate"]
+        ENT["entity/<br/>dataclass-like rows"]
+        UTIL["util/<br/>coded errors · security"]
+    end
+
+    subgraph ENG["engine — processes and adapters"]
+        COL["collector.Collector<br/>one thread"]
+        SCH["scheduler.Scheduler<br/>Registry · Limiter"]
+        FEED["feeds.Feeds<br/>one thread + event loop"]
+        TRI["triangular.Triangular"]
+        EVT["events.detect()"]
+        GRAPH["graph/<br/>Edge · QuoteBoard · evaluate"]
+        ADP["exchanges/<br/>Binance · Bybit · Jupiter · Raydium<br/>KyberSwap · Velora · OpenOcean"]
+        HUB["hub.Hub<br/>asyncio fan-out"]
+        LIFE["lifespan()<br/>db.init · bootstrap.seed_defaults<br/>collector.start/stop"]
+        LIFE --> COL
+        COL --> SCH
+        COL --> TRI
+        COL --> EVT
+        SCH --> FEED
+        SCH --> GRAPH
+        SCH --> ADP
+        TRI --> GRAPH
+        EVT --> GRAPH
+        FEED --> ADP
+        COL --> HUB
+    end
+
+    INC --> CTRL
+    CTRL --> SVC
+    SVC --> REPO
+    SVC --> ENG
+    SVC --> ENT
+    REPO --> DB
+    REPO --> ENT
+    DB --> PG[("PostgreSQL<br/>UNIX socket only")]
+    CTRL --> UTIL
+    SVC --> UTIL
+    REPO --> UTIL
+    STR -. "texts by property" .-> CTRL
+    STR -. "texts by property" .-> SVC
+    STR -. "texts by property" .-> ENG
+    HUB -. "dashboard · state · book · changed" .-> CTRL
+    CTRL --> WS["controller/ws.py<br/>/api/ws<br/>per-session Client"]
+    WS --> HUB

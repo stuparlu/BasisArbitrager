@@ -1,0 +1,23 @@
+classDiagram
+    class Msg {
+        +str text
+        +dict params
+        +fill(**params) str
+    }
+    class Group {
+        +dict _data
+        +__getattr__(key) Msg|Group
+        +__setattr__()
+    }
+    class T {
+        errors
+        common
+        settings
+        log
+        feeds
+        ws
+        accountCheck
+    }
+    T --> Group : root
+    Group --> Msg : leaves
+    note for T "errors: coded API errors, one key per raise<br/>common: nouns, labels, units, messages<br/>settings: group/label/unit/help<br/>log: log lines<br/>feeds: feed state reasons<br/>ws: websocket close reasons<br/>accountCheck: adapter account test messages"

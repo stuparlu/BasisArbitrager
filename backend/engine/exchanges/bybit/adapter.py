@@ -5,6 +5,8 @@ import requests
 from ....repository import settings
 from ..common.base import BookGap, BookStream, Exchange
 from ..common.http import get_json
+from ....strings import T
+from ....util.errors import BadRequest, Upstream
 
 
 class BybitBook(BookStream):
@@ -51,7 +53,7 @@ class Bybit(Exchange):
 
     def fetch(self, m):
         r = get_json(f"{m['api_base']}/v5/market/orderbook", category=self._category(m), symbol=m["market_symbol"], limit=1)["result"]
-        if not r["b"] or not r["a"]: raise RuntimeError("empty order book")
+        if not r["b"] or not r["a"]: raise Upstream(T.errors.books.emptyBook, venue=self.name)
         (bp, bq), (ap, aq) = r["b"][0], r["a"][0]
         bp, ap = float(bp), float(ap)
         return dict(bid=bp, ask=ap, price=(bp + ap) / 2, bid_depth=float(bq), ask_depth=float(aq))      # depth in coins at the best level
@@ -71,8 +73,8 @@ class Bybit(Exchange):
             for m in ms:
                 t = rows.get(m["market_symbol"])
                 try:
-                    if t is None: raise RuntimeError("symbol not in tickers")
-                    if not t.get("bid1Price") or not t.get("ask1Price"): raise RuntimeError("empty order book")
+                    if t is None: raise Upstream(T.errors.books.symbolMissing, venue=self.name, symbol=m["market_symbol"])
+                    if not t.get("bid1Price") or not t.get("ask1Price"): raise Upstream(T.errors.books.emptyBook, venue=self.name)
                     bp, ap = float(t["bid1Price"]), float(t["ask1Price"])
                     out[m["id"]] = dict(bid=bp, ask=ap, price=(bp + ap) / 2, bid_depth=float(t["bid1Size"]), ask_depth=float(t["ask1Size"]))
                 except Exception as e: out[m["id"]] = e
@@ -109,21 +111,21 @@ class Bybit(Exchange):
     def book_stream(self, m): return BybitBook(self._category(m), m["market_symbol"])
 
     def validate(self, ex, market_type, symbol, quote, tokens=None):
-        if market_type not in ("spot", "perp"): raise ValueError("bybit markets are 'spot' or 'perp'")
+        if market_type not in ("spot", "perp"): raise BadRequest(T.errors.bybit.marketTypes)
         r = get_json(f"{ex.api_base}/v5/market/tickers", category="spot" if market_type == "spot" else "linear", symbol=symbol)
-        if r.get("retCode") != 0 or not (r.get("result") or {}).get("list"): raise ValueError(f"Bybit has no {market_type} symbol {symbol}")
+        if r.get("retCode") != 0 or not (r.get("result") or {}).get("list"): raise BadRequest(T.errors.bybit.noSymbol, market_type=market_type, symbol=symbol)
 
     def check_account(self, credentials, is_demo):
         """Signed GET /v5/account/wallet-balance (read-only)."""
         key, secret = credentials.get("api_key"), credentials.get("api_secret")
-        if not key or not secret: return False, "needs credentials named api_key and api_secret"
+        if not key or not secret: return False, T.accountCheck.needsCredentials
         base = "https://api-demo.bybit.com" if is_demo else "https://api.bybit.com"
         ts, recv, qs = str(int(time.time() * 1000)), "5000", "accountType=UNIFIED"
         sign = hmac.new(secret.encode(), (ts + key + recv + qs).encode(), hashlib.sha256).hexdigest()
         try:
             r = requests.get(f"{base}/v5/account/wallet-balance?{qs}", timeout=settings.value("http.timeout_s"),
                              headers={"X-BAPI-API-KEY": key, "X-BAPI-TIMESTAMP": ts, "X-BAPI-RECV-WINDOW": recv, "X-BAPI-SIGN": sign}).json()
-            if r.get("retCode") != 0: return False, f"Bybit error {r.get('retCode')}: {r.get('retMsg')}"[:200]
-            return True, f"connected ({'demo' if is_demo else 'live'}), equity {float(r['result']['list'][0]['totalEquity']):,.2f}"
+            if r.get("retCode") != 0: return False, T.accountCheck.bybitError.fill(code=r.get('retCode'), message=r.get('retMsg'))[:200]
+            return True, T.accountCheck.connected.fill(mode=T.accountCheck.mode.demo if is_demo else T.accountCheck.mode.live, equity=f"{float(r['result']['list'][0]['totalEquity']):,.2f}")
         except Exception as e:
             return False, f"{type(e).__name__}: {str(e)[:200]}"

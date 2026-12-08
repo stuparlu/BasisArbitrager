@@ -1,0 +1,13 @@
+classDiagram
+    class DexExchange
+    class Raydium {
+        +str name = raydium
+        +dict chains = solana
+        +bool quote_has_usd = false
+        +str DATA_BASE = api-v3.raydium.io
+        +quote_swap(api_base, mint_in, mint_out, amount_in, chain)
+        +token_prices(addresses)
+        +describe_token(api_base, address, chain)
+    }
+    DexExchange <|-- Raydium
+    note for Raydium "Quote: GET {api_base}/compute/swap-base-in<br/>inputMint · outputMint · amount · slippageBps=0<br/>no USD in reply: token prices from DATA_BASE/mint/price<br/>Token: DATA_BASE/mint/ids<br/>Settings: dex.raydium.* · sched.raydium.*"

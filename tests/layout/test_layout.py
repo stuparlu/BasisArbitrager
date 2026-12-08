@@ -5,7 +5,7 @@
 A violation names the page, the table, the column and the distance in pixels."""
 import pytest
 
-VIEWS = ["arbitrage/dashboard", "arbitrage/watchlist", "arbitrage/history", "arbitrage/pairs", "arbitrage/live", "reports",
+VIEWS = ["arbitrage/dashboard", "arbitrage/watchlist", "arbitrage/triangular", "arbitrage/history", "arbitrage/pairs", "arbitrage/live", "reports",
          "admin/general", "admin/users", "admin/exchanges", "admin/tokens", "admin/accounts", "admin/settings", "admin/login"]
 TOL = 3          # px
 

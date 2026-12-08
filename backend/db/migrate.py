@@ -4,6 +4,8 @@ transaction, and recorded in the schema_migrations table (version, checksum, app
 CLI (project root): python -m backend.db.migrate [status|up]"""
 import hashlib, logging, re, sys
 
+from ..strings import T
+
 log = logging.getLogger("basisarbitrager.migrate")
 _NAME = re.compile(r"^\d{4}_[A-Za-z0-9_]+$")
 
@@ -12,10 +14,10 @@ def files(db):
     """[(version, path)] sorted; refuses badly named files and duplicate numbers."""
     out = []
     for p in sorted(db.migrations.glob("*.sql")):
-        if not _NAME.match(p.stem): raise RuntimeError(f"bad migration name '{p.name}' (expected 0001_description.sql)")
+        if not _NAME.match(p.stem): raise RuntimeError(T.errors.migrations.badName.fill(name=p.name))
         out.append((p.stem, p))
     nums = [v[:4] for v, _ in out]
-    if len(nums) != len(set(nums)): raise RuntimeError(f"duplicate migration number in {db.migrations}")
+    if len(nums) != len(set(nums)): raise RuntimeError(T.errors.migrations.duplicateNumber.fill(folder=db.migrations))
     return out
 
 
@@ -35,11 +37,11 @@ def run(db):
     for v, p in files(db):
         sql = p.read_text(); s = checksum(sql)
         if v in done:
-            if done[v] != s: log.warning("migration %s was edited after it was applied", v)
+            if done[v] != s: log.warning(T.log.migration.edited, v)
         else: todo.append((v, s, sql))
     if not todo: return []
     for v, s, sql in todo:
-        db.apply(v, s, sql); log.info("applied migration %s", v)
+        db.apply(v, s, sql); log.info(T.log.migration.applied, v)
     return [v for v, _, _ in todo]
 
 
@@ -49,5 +51,5 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "status"
     if cmd == "status":
         for v, st in status(database): print(f"{st:8} {v}")
-    elif cmd == "up": print("applied:", run(database) or "nothing to do")
-    else: sys.exit("usage: python -m backend.db.migrate [status|up]")
+    elif cmd == "up": print(T.log.migration.appliedList, run(database) or T.log.migration.nothingToDo)
+    else: sys.exit(T.log.migration.usage)

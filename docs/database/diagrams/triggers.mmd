@@ -1,0 +1,38 @@
+flowchart TB
+    subgraph PM["pair_markets"]
+        PM_INS["AFTER INSERT trg_pm_ins"]
+        PM_DEL["AFTER DELETE trg_pm_del"]
+        PM_UPD["AFTER UPDATE OF pair_id, exchange_id trg_pm_upd"]
+        PM_TOUCH["BEFORE UPDATE trg_pm_touch<br/>updated_at := clock_timestamp()"]
+        PM_CHAIN["BEFORE INSERT/UPDATE OF exchange_id, base_token_id, quote_token_id<br/>trg_pm_chain: token chain must equal exchange chain"]
+    end
+    MAP["exchange_pair_mapping<br/>(pair_id, exchange_id)"]
+    PM_INS -->|"map_pair_exchange()"| MAP
+    PM_DEL -->|"unmap_pair_exchange()"| MAP
+    PM_UPD -->|"map new + unmap old"| MAP
+    PM_CHAIN -.->|"raises 23514"| ERR["bad request"]
+
+    subgraph OPPS["opportunities"]
+        OPP_TYPE["trg_opp_child_type(type)<br/>child row must match opportunities.type"]
+        CO_PAIR["trg_co_unique_pair<br/>one cross opportunity per user and pair"]
+        COE_MARKET["trg_coe_market<br/>exchange must have a market for the pair"]
+        TO_MARKETS["trg_to_markets<br/>three different spot markets<br/>one exchange and one closed 3-asset loop"]
+    end
+    CO["cross_opportunities"]
+    TRI["triangular_opportunities"]
+    COE["cross_opportunity_exchanges"]
+    CO --> OPP_TYPE
+    TRI --> OPP_TYPE
+    CO --> CO_PAIR
+    COE --> COE_MARKET
+    TRI --> TO_MARKETS
+
+    subgraph GONE["cascade by trigger"]
+        COE_LAST["AFTER DELETE trg_coe_last<br/>no exchange left -> delete cross child"]
+        CROSS_GONE["AFTER DELETE trg_cross_gone<br/>cross/triangular child gone -> delete opportunities base row"]
+    end
+    COE --> COE_LAST
+    CO --> CROSS_GONE
+    TRI --> CROSS_GONE
+    COE_LAST -->|"DELETE cross_opportunities"| CO
+    CROSS_GONE -->|"DELETE opportunities"| BASE["opportunities<br/>ON DELETE CASCADE children"]

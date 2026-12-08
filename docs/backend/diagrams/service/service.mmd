@@ -1,0 +1,97 @@
+flowchart LR
+    subgraph HTTP["called by controller"]
+        S_ACCESS["access.py<br/>scope · scope_list · watch · account<br/>report · triangle"]
+        S_AUTH["auth.py<br/>Unauthorized · Throttled · check_password<br/>email · login · session_user<br/>logout · change_password"]
+        S_USERS["users.py<br/>list_users · add_user · update_user<br/>set_password · delete_user"]
+        S_EX["exchanges.py<br/>list_exchanges · add_exchange<br/>patch_exchange · delete_exchange"]
+        S_TOK["tokens.py<br/>list_tokens · add_token<br/>patch_token · delete_token"]
+        S_ACC["accounts.py<br/>list_accounts · add_account<br/>patch_account · delete_account<br/>set_credentials · delete_credential<br/>test_connection"]
+        S_PAIRS["pairs.py<br/>list_pairs · add_pair · delete_pair<br/>add_market · patch_market · delete_market"]
+        S_SET["settings.py<br/>list_settings · update · reset"]
+    end
+
+    subgraph TRADE["opportunity read models"]
+        S_WATCH["watchlist.py<br/>list_watchlist · add_watch<br/>patch_watch · delete_watch"]
+        S_TRI["triangular.py<br/>_num · _leg · _markets · _view<br/>list_watches · view · exchange_options<br/>add_watch · patch_watch · delete_watch · history"]
+        S_DASH["dashboard.py<br/>_edges · route_net · _routes<br/>_live · watch_view · dashboard"]
+        S_EV["events.py<br/>list_events · mark_seen"]
+        S_HIST["history.py<br/>_window · market_history · history"]
+        S_BOOK["books.py<br/>_summary · _stored_quote · _get_book<br/>market_book"]
+    end
+
+    subgraph RUN["runtime and pipeline"]
+        S_COL["collector.py<br/>get_state · switch · refresh_now<br/>switch_feeds"]
+        S_LIVE["live.py<br/>Refused · check_origin · authenticate<br/>recheck · parse · decode<br/>_dashboard · _state · _book"]
+        S_COSTS["costs.py<br/>_dex · gas_bps · all_in_bps · max_age_s"]
+        S_VALID["validation.py<br/>text · url · chain · kind · exchange_ids"]
+    end
+
+    subgraph OPS["reports and operations"]
+        S_REP["reports.py<br/>_Run(hit, close)<br/>_analyse · _period · create<br/>list_reports · get · delete"]
+        S_DB["database.py<br/>info · cleanup · backup_name<br/>backup_stream · _lines · _items · load"]
+    end
+
+    subgraph REPOS["repository modules"]
+        R_ID["auth · users · accounts · bootstrap"]
+        R_CAT["exchanges · tokens · pairs"]
+        R_OPP["opportunities · watchlist · triangles · events"]
+        R_Q["quotes"]
+        R_REP["reports"]
+        R_SET["settings · database"]
+    end
+
+    subgraph ENGINE["engine and graph"]
+        E_COL["collector"]
+        E_HUB["hub"]
+        E_FEEDS["feeds"]
+        E_TRI["triangular"]
+        E_GRAPH["graph<br/>Edge · board · evaluate · triangles"]
+        E_ADP["exchanges<br/>ADAPTERS"]
+    end
+
+    S_ACCESS --> R_ID
+    S_AUTH --> R_ID
+    S_AUTH --> E_HUB
+    S_USERS --> R_ID
+    S_USERS --> E_HUB
+    S_EX --> R_CAT
+    S_EX --> E_FEEDS
+    S_TOK --> R_CAT
+    S_TOK --> E_ADP
+    S_ACC --> R_ID
+    S_ACC --> E_ADP
+    S_PAIRS --> R_CAT
+    S_PAIRS --> E_ADP
+    S_SET --> R_SET
+    S_WATCH --> R_OPP
+    S_TRI --> R_OPP
+    S_TRI --> E_TRI
+    S_TRI --> E_GRAPH
+    S_DASH --> R_OPP
+    S_DASH --> R_Q
+    S_DASH --> E_COL
+    S_DASH --> E_FEEDS
+    S_DASH --> E_GRAPH
+    S_DASH --> S_COSTS
+    S_EV --> R_OPP
+    S_HIST --> R_OPP
+    S_HIST --> R_Q
+    S_HIST --> S_DASH
+    S_BOOK --> R_Q
+    S_BOOK --> E_FEEDS
+    S_BOOK --> E_ADP
+    S_COL --> R_SET
+    S_COL --> E_COL
+    S_LIVE --> E_HUB
+    S_LIVE --> S_ACCESS
+    S_LIVE --> S_AUTH
+    S_LIVE --> S_DASH
+    S_LIVE --> S_BOOK
+    S_COSTS --> E_ADP
+    S_REP --> R_REP
+    S_REP --> R_Q
+    S_REP --> S_DASH
+    S_REP --> S_COSTS
+    S_REP --> S_VALID
+    S_DB --> R_SET
+    S_DB --> S_REP

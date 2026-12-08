@@ -28,7 +28,7 @@ def save(user_id, name, period_from, period_to, min_net_bps, pairs_checked, samp
     """pairs: [{pair_id, pair, samples, hits, max_net_bps, avg_net_bps, first_seen, last_seen, available_s, longest_s, windows, best_route,
     routes: [...], window_list: [...]}]. Everything or nothing."""
     with tx() as c:
-        need(c, "users", user_id, "user")
+        need(c, "users", user_id)
         rid = c.execute("INSERT INTO reports(user_id, name, period_from, period_to, min_net_bps, pairs_checked, samples, created_at) VALUES(?,?,?,?,?,?,?,?)",
                         (user_id, name, period_from, period_to, min_net_bps, pairs_checked, samples, now())).lastrowid
         for p in pairs:
@@ -46,4 +46,4 @@ def save(user_id, name, period_from, period_to, min_net_bps, pairs_checked, samp
 
 
 def delete(rid):
-    with tx() as c: need(c, "reports", rid, "report"); c.execute("DELETE FROM reports WHERE id=?", (rid,))
+    with tx() as c: need(c, "reports", rid); c.execute("DELETE FROM reports WHERE id=?", (rid,))

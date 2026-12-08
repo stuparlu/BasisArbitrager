@@ -1,12 +1,14 @@
 """Who may see what: a normal user only touches their own watchlist, accounts and reports; an administrator may name any user.
 Each function returns normally or raises PermissionError (the controller maps it to 403); unknown ids raise LookupError (404)."""
-from ..repository import accounts, reports, watchlist
+from ..repository import accounts, reports, triangles, watchlist
+from ..strings import T
+from ..util.errors import Forbidden
 
 
 def scope(me, user_id):
     """The user id a list/create request acts for: the caller's own when none is named; naming someone else needs an administrator."""
     if user_id is None: return me.id
-    if user_id != me.id and not me.is_admin: raise PermissionError("you can only use your own data")
+    if user_id != me.id and not me.is_admin: raise Forbidden(T.errors.access.ownDataOnly)
     return user_id
 
 
@@ -16,7 +18,7 @@ def scope_list(me, user_id):
 
 
 def _owner(me, owner):
-    if owner != me.id and not me.is_admin: raise PermissionError("you can only use your own data")
+    if owner != me.id and not me.is_admin: raise Forbidden(T.errors.access.ownDataOnly)
 
 
 def watch(me, wid):
@@ -32,3 +34,8 @@ def account(me, aid):
 def report(me, rid):
     r = reports.get(rid)
     if r: _owner(me, r["user_id"])
+
+
+def triangle(me, tid):
+    t = triangles.get(tid)
+    if t: _owner(me, t.user_id)

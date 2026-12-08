@@ -3,6 +3,7 @@ import pytest
 
 from backend.service import pairs, settings as settings_service, watchlist
 from . import helpers as H
+from .conftest import D
 
 
 @pytest.fixture
@@ -39,7 +40,7 @@ def test_default_fee_follows_the_settings(client, ex):
 def test_pair_without_markets_and_duplicates(client, ex):
     assert client.post("/api/pairs", {"base": "ETH", "quote": "USDT"})[1]["markets"] == []
     assert client.post("/api/pairs", {"base": "eth", "quote": "usdt"})[0] == 400
-    assert client.post("/api/pairs", {"base": "BTC", "quote": "BTC"}) == (400, {"detail": "base and quote must differ"})
+    assert client.post("/api/pairs", {"base": "BTC", "quote": "BTC"}) == (400, D("base and quote must differ"))
     assert client.post("/api/pairs", {"base": " ", "quote": "USDT"})[0] == 400
     assert client.post("/api/pairs", {"base": "X" * 21, "quote": "USDT"})[0] == 400
 

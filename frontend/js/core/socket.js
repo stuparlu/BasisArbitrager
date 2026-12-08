@@ -41,7 +41,7 @@ function open() {
     if (mine !== ws) return;
     const was = ready; ws = null; ready = false;
     if (ev.code === 4401) { started = false; unauthorized?.(); return; }          // the session ended: back to the login page
-    if (ev.code === 4403) { started = false; refused = ev.reason || 'forbidden'; setStatus(false); return; }    // not allowed: retrying cannot help
+    if (ev.code === 4403) { started = false; refused = ev.reason || S.core.socket.msg.forbidden; setStatus(false); return; }    // not allowed: retrying cannot help
     if (was || retries === 0) setStatus(false);
     if (started) { retries++; reconnectTimer = setTimeout(open, Math.min(MAX_BACKOFF_MS, 500 * 2 ** Math.min(retries, 6)) * (0.7 + Math.random() * 0.6)); }
   };

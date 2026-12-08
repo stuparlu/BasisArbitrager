@@ -1,0 +1,157 @@
+erDiagram
+    users {
+        bigint id PK
+        text username UK
+    }
+    user_auth {
+        bigint user_id PK,FK
+        text email UK
+        int is_admin
+        int is_active
+    }
+    sessions {
+        bigint id PK
+        bigint user_id FK
+        text token_hash UK
+    }
+    login_attempts {
+        bigint id PK
+        text identifier
+        bigint ts
+    }
+    exchanges {
+        bigint id PK
+        text name UK
+        exchange_kind kind
+        text api_base
+        text chain
+    }
+    tokens {
+        bigint id PK
+        text chain
+        text address
+        text symbol
+        int decimals
+    }
+    accounts {
+        bigint id PK
+        bigint user_id FK
+        bigint exchange_id FK
+        text label
+    }
+    exchange_credentials {
+        bigint id PK
+        bigint account_id FK
+        bigint exchange_id FK
+        text credential_key
+    }
+    pairs {
+        bigint id PK
+        text base_symbol
+        text quote_symbol
+    }
+    pair_markets {
+        bigint id PK
+        bigint pair_id FK
+        bigint exchange_id FK
+        market_type market_type
+        text market_symbol
+    }
+    exchange_pair_mapping {
+        bigint pair_id PK,FK
+        bigint exchange_id PK,FK
+    }
+    opportunities {
+        bigint id PK
+        bigint user_id FK
+        opportunity_type type
+        double min_net_bps
+        int enabled
+    }
+    cross_opportunities {
+        bigint opportunity_id PK,FK
+        bigint pair_id FK
+    }
+    cross_opportunity_exchanges {
+        bigint opportunity_id PK,FK
+        bigint exchange_id PK,FK
+    }
+    triangular_opportunities {
+        bigint opportunity_id PK,FK
+        bigint exchange_id FK
+        bigint market_1_id FK
+        bigint market_2_id FK
+        bigint market_3_id FK
+    }
+    opportunity_events {
+        bigint id PK
+        bigint opportunity_id FK
+        bigint user_id FK
+        text label
+        bigint started_at
+        bigint ended_at
+        int seen
+    }
+    latest_quotes {
+        bigint pair_market_id PK,FK
+        bigint fetched_at
+    }
+    quote_history {
+        bigint pair_market_id PK,FK
+        bigint ts PK
+    }
+    reports {
+        bigint id PK
+        bigint user_id FK
+        text name
+    }
+    report_pairs {
+        bigint id PK
+        bigint report_id FK
+        bigint pair_id FK
+    }
+    report_routes {
+        bigint id PK
+        bigint report_pair_id FK
+    }
+    report_windows {
+        bigint id PK
+        bigint report_pair_id FK
+    }
+    settings {
+        text key PK
+        text value
+    }
+    schema_migrations {
+        text version PK
+        text checksum
+    }
+
+    users ||--|| user_auth : "login"
+    users ||--o{ sessions : "sessions"
+    users ||--o{ accounts : "accounts"
+    users ||--o{ opportunities : "opportunities"
+    users ||--o{ reports : "reports"
+    users ||--o{ opportunity_events : "events"
+    exchanges ||--o{ accounts : "accounts"
+    exchanges ||--o{ pair_markets : "markets"
+    exchanges ||--o{ exchange_credentials : "credentials"
+    exchanges ||--o{ exchange_pair_mapping : "mapping"
+    exchanges ||--o{ cross_opportunity_exchanges : "cross legs"
+    exchanges ||--o{ triangular_opportunities : "triangles"
+    accounts ||--o{ exchange_credentials : "keys"
+    pairs ||--o{ pair_markets : "markets"
+    pairs ||--o{ exchange_pair_mapping : "mapping"
+    pairs ||--o{ cross_opportunities : "cross pair"
+    pairs ||--o{ report_pairs : "report pair"
+    tokens ||--o{ pair_markets : "base/quote token"
+    pair_markets ||--|| latest_quotes : "latest"
+    pair_markets ||--o{ quote_history : "history"
+    pair_markets ||--o{ triangular_opportunities : "three legs"
+    opportunities ||--o| cross_opportunities : "cross child"
+    opportunities ||--o| triangular_opportunities : "triangular child"
+    opportunities ||--o{ opportunity_events : "events"
+    cross_opportunities ||--o{ cross_opportunity_exchanges : "legs"
+    reports ||--o{ report_pairs : "pairs"
+    report_pairs ||--o{ report_routes : "routes"
+    report_pairs ||--o{ report_windows : "windows"

@@ -1,6 +1,8 @@
 """Admin-tweakable settings: the registry (entity.setting) + the stored overrides (repository.settings)."""
 from ..entity import BY_KEY, SETTINGS
 from ..repository import settings as repo
+from ..strings import T
+from ..util.errors import BadRequest, NotFound
 
 
 def list_settings():
@@ -11,13 +13,13 @@ def list_settings():
 
 def update(values):
     """values: {key: value}. Everything is validated first; nothing is written when one entry is bad."""
-    if not isinstance(values, dict) or not values: raise ValueError("values must be a non-empty object {key: value}")
+    if not isinstance(values, dict) or not values: raise BadRequest(T.errors.settings.valuesShape, shape=T.common.shape.keyValue)
     unknown = [k for k in values if k not in BY_KEY]
-    if unknown: raise LookupError(f"unknown setting: {unknown[0]}")
+    if unknown: raise NotFound(T.errors.settings.unknownSetting, key=unknown[0])
     repo.set_many({k: BY_KEY[k].parse(v) for k, v in values.items()})
     return list_settings()
 
 
 def reset(key):
-    if key not in BY_KEY: raise LookupError(f"unknown setting: {key}")
+    if key not in BY_KEY: raise NotFound(T.errors.settings.unknownSetting, key=key)
     repo.reset(key); return list_settings()

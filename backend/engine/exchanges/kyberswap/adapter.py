@@ -3,6 +3,8 @@ import time
 from ..common.evm import EVM_CHAIN_IDS, EvmAggregator
 from ..common.http import get_json
 from ..common.swap import SwapQuote
+from ....strings import T
+from ....util.errors import BadRequest
 
 TOKENS_API = "https://ks-setting.kyberswap.com/api/v1/tokens"       # KyberSwap's token list service (symbol, decimals); a second host than the quote API
 
@@ -35,5 +37,5 @@ class KyberSwap(EvmAggregator):
         self._chain(chain)
         d = get_json(TOKENS_API, chainIds=EVM_CHAIN_IDS[chain], query=address.lower())          # `ids=` answers the chain's native coin first, `query=` finds the address
         tok = next((t for t in (d.get("data") or {}).get("tokens", []) if t.get("address", "").lower() == address.lower()), None)
-        if not tok: raise ValueError("KyberSwap does not know that token address")
+        if not tok: raise BadRequest(T.errors.kyberswap.unknownToken)
         return tok["symbol"], int(tok["decimals"])

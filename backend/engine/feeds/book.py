@@ -2,6 +2,7 @@
 import asyncio, logging, random, time
 
 from ...repository import settings
+from ...strings import T
 from . import common
 
 log = logging.getLogger("uvicorn.error")
@@ -34,7 +35,7 @@ class BookConn:
             except common.Recycle: wait = 0; self.error = None; continue
             except Exception as e:
                 self.state, self.error = "error", f"{type(e).__name__}: {e}"[:200]
-                log.warning("book feed %s %s: %s", self.adapter.name, self.m["market_symbol"], self.error)
+                log.warning(T.log.feed.bookError, self.adapter.name, self.m["market_symbol"], self.error)
             self.snapshot = None
             if time.time() - began > 60: wait = None
             lo, hi = settings.value("feed.reconnect_min_s"), settings.value("feed.reconnect_max_s")
@@ -56,7 +57,7 @@ class BookConn:
             try:
                 done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
                 for t in done: t.result()
-                raise ConnectionError("connection ended")
+                raise ConnectionError(T.feeds.msg.connectionEnded)
             finally:
                 for t in tasks: t.cancel()
                 await asyncio.gather(*tasks, return_exceptions=True)

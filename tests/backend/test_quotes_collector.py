@@ -125,7 +125,7 @@ def test_run_cycle_without_an_adapter(fakes, monkeypatch):
     from backend.engine import exchanges
     w = watched_world(fakes); monkeypatch.delitem(exchanges.ADAPTERS, "binance")
     c = Collector(); c.run_cycle()
-    assert "no fetcher for exchange 'binance'" in c.snapshot()["errors"][w["m_b"]] and count("latest_quotes") == 1
+    assert "no fetcher/validator for exchange 'binance'" in c.snapshot()["errors"][w["m_b"]] and count("latest_quotes") == 1
 
 
 @pytest.mark.parametrize("workers", [1, 4])

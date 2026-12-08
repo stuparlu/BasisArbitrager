@@ -7,6 +7,8 @@ from ..engine.feeds import feeds
 from ..repository import quotes
 
 from ..repository import settings
+from ..strings import T
+from ..util.errors import BadRequest, NotFound, Upstream
 
 BOOK_TTL = {"orderbook": "book.ttl_orderbook_s", "quote": "book.ttl_orderbook_s"}          # settings keys: how long a view is cached / how often a pushed view is read again
 _cache = {}
@@ -22,7 +24,7 @@ def _summary(b):
 def _stored_quote(m):
     """A DEX market: its latest stored quote (what the collector got from the venue); no request is made."""
     q = quotes.latest_quote(m["id"])
-    if not q or not (q["bid"] and q["ask"]): raise ValueError("no quote is stored for this market yet: the collector fetches it only while the market is on a watchlist and the collector is on")
+    if not q or not (q["bid"] and q["ask"]): raise BadRequest(T.errors.books.noQuote)
     a = adapters.get(m["exchange"])
     return dict(kind="quote", bid=q["bid"], ask=q["ask"], fetched_at=q["fetched_at"], ts=q["fetched_at"], route=q["route"], impact_bps=q["impact_bps"], quote_usd=a.setting("quote_usd") if hasattr(a, "setting") else None, cached=False)
 
@@ -30,7 +32,7 @@ def _stored_quote(m):
 def _get_book(m, depth):
     if m["market_type"] == "dex": b = _stored_quote(m); return dict(b, summary=_summary(b))
     adapter = adapters.get(m["exchange"])
-    if not adapter: raise ValueError(f"no order-book fetcher for exchange '{m['exchange']}' yet - add an adapter in backend/engine/exchanges/")
+    if not adapter: raise BadRequest(T.errors.books.noFetcher, exchange=m['exchange'])
     depth = max(1, min(int(depth), settings.value("book.max_depth"))); key = (m["id"], depth); now = time.time()
     if adapter.streamable and (s := feeds.book(m, depth)): return dict(s, cached=False, summary=_summary(s))        # live over the exchange websocket, nothing to cache
     hit = _cache.get(key)
@@ -43,8 +45,8 @@ def _get_book(m, depth):
 
 def market_book(mid, depth=20):
     m = quotes.get_market(mid)
-    if not m: raise LookupError(f"market {mid} not found")
+    if not m: raise NotFound(T.errors.books.marketNotFound, mid=mid)
     try: b = _get_book(m, depth)
     except (ValueError, LookupError): raise
-    except Exception as e: raise RuntimeError(f"{type(e).__name__}: {e}")
+    except Exception as e: raise Upstream(T.errors.books.fetchFailed, message=f"{type(e).__name__}: {e}")
     return b | {"market": {"id": m["id"], "pair": f"{m['base_symbol']}/{m['quote_symbol']}", "exchange": m["exchange"], "market_type": m["market_type"], "market_symbol": m["market_symbol"]}}

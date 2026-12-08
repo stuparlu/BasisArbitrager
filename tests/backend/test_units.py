@@ -44,8 +44,8 @@ def test_entity_from_row_maps_columns_and_bools():
 
 def test_need_and_now():
     with tx() as c:
-        assert need(c, "users", 1, "user")["username"] == "admin"
-        with pytest.raises(LookupError, match="user 99 not found"): need(c, "users", 99, "user")
+        assert need(c, "users", 1)["username"] == "admin"
+        with pytest.raises(LookupError, match="user 99 not found"): need(c, "users", 99)
     assert abs(now() - H.now_ms()) < 2000
 
 

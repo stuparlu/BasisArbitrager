@@ -296,8 +296,8 @@ def test_bybit_fetch_many_uses_one_tickers_call_per_category(net):
     out = Bybit().fetch_many([BM(1, "BTCUSDT"), BM(2, "ETHUSDT"), BM(3, "XRPUSDT"), BM(4, "BTCPERP", typ="perp"), BM(5, "ETHPERP", typ="perp")])
     assert [c["params"]["category"] for c in net.calls] == ["spot", "linear"]                                   # 5 markets, 2 requests
     assert out[1] == dict(bid=100.0, ask=102.0, price=101.0, bid_depth=2.0, ask_depth=3.0)
-    assert isinstance(out[2], RuntimeError) and "empty order book" in str(out[2]) and "not in tickers" in str(out[3])
-    assert "not in tickers" in str(out[4])
+    assert isinstance(out[2], RuntimeError) and "empty order book" in str(out[2]) and "bybit sends no quote for XRPUSDT" in str(out[3])
+    assert "bybit sends no quote for BTCPERP" in str(out[4])
 
 
 def test_bybit_fetch_many_single_market_and_failure(net):
@@ -311,7 +311,7 @@ def test_binance_fetch_many_sends_the_symbol_list_once(net):
     net.on("/api/v3/ticker/bookTicker", lambda url, p: Resp(200, [{"symbol": "BTCUSDT", "bidPrice": "100", "bidQty": "1", "askPrice": "101", "askQty": "2"}]))
     out = Binance().fetch_many([BM(1, "BTCUSDT", "https://api.binance.test"), BM(2, "ETHUSDT", "https://api.binance.test"), BM(3, "BTCPERP", "https://api.binance.test", "perp")])
     assert len(net.calls) == 1 and net.calls[0]["params"]["symbols"] == '["BTCUSDT","ETHUSDT"]'
-    assert out[1]["ask"] == 101.0 and "not in bookTicker" in str(out[2]) and "spot markets only" in str(out[3])
+    assert out[1]["ask"] == 101.0 and "binance sends no quote for ETHUSDT" in str(out[2]) and "spot markets only" in str(out[3])
 
 
 def test_binance_fetch_many_falls_back_per_market_on_http_400(net):

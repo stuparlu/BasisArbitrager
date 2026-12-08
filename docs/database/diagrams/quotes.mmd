@@ -1,0 +1,24 @@
+erDiagram
+    latest_quotes {
+        bigint pair_market_id PK,FK
+        double bid
+        double ask
+        double price
+        double bid_depth
+        double ask_depth
+        bigint fetched_at
+        text route
+        double impact_bps
+    }
+    quote_history {
+        bigint pair_market_id PK,FK
+        bigint ts PK
+        double bid
+        double ask
+        double price
+        double bid_depth
+        double ask_depth
+    }
+
+    pair_markets ||--|| latest_quotes : "pair_market_id — one row per market"
+    pair_markets ||--o{ quote_history : "pair_market_id — one row per cycle"

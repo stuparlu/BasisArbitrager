@@ -1,0 +1,33 @@
+classDiagram
+    class Coded {
+        +str key
+        +dict params
+        +body() dict
+    }
+    class BadRequest
+    class NotFound
+    class Forbidden
+    class Upstream
+    class HttpError {
+        +int status
+        +headers
+    }
+
+    Coded <|-- BadRequest
+    Coded <|-- NotFound
+    Coded <|-- Forbidden
+    Coded <|-- Upstream
+    HttpError <|-- BadRequest
+    HttpError <|-- NotFound
+    HttpError <|-- Forbidden
+    HttpError <|-- Upstream
+
+    class security {
+        +_b64(data) str
+        +_scrypt(password, salt, n, r, p, dklen) bytes
+        +hash_password(password) str
+        +verify_password(password, stored) bool
+        +new_token() str
+        +token_hash(token) str
+        +random_password(n) str
+    }

@@ -1,37 +1,45 @@
 import { CollectorStatus } from '../../components/collector-status.js';
 import { Tabs } from '../../components/tabs.js';
 import { h } from '../../core/dom.js';
-import { createDashboard } from './views/dashboard.js';
-import { createHistory } from './views/history.js';
-import { createLive } from './views/live.js';
-import { createPairs } from './views/pairs.js';
-import { createWatchlist } from './views/watchlist.js';
+import { Page } from '../../core/page.js';
+import { S } from '../../strings.js';
+import { DashboardView } from './views/dashboard.js';
+import { EventsView } from './views/events.js';
+import { HistoryView } from './views/history.js';
+import { LiveView } from './views/live.js';
+import { OpportunitiesView } from './views/opportunities.js';
+import { PairsView } from './views/pairs.js';
 
 export const DEFAULT_VIEW = 'dashboard';
+const VIEW_ALIASES = {watchlist: 'opportunities', triangular: 'opportunities'};          // old URLs keep working
 
-/** The arbitrage monitor: one tab per view. Each view is {id, label, el, show(), hide()}; only the active one is shown (and subscribed to live data). */
-export function createArbitragePage() {
-  let liveTarget = null, current = null;
-  const ctx = {
-    openLive(target) { liveTarget = target; location.hash = '#arbitrage/live'; },          // "View live" on a market
-    takeLiveTarget() { const t = liveTarget; liveTarget = null; return t; },
-  };
-  const views = new Map([createDashboard(), createWatchlist(), createHistory(), createPairs(ctx), createLive(ctx)]
-    .map(v => [v.id, v]));
-  const tabs = Tabs({tabs: [...views.values()].map(v => ({id: v.id, label: v.label, href: `#arbitrage/${v.id}`}))});
-  views.forEach(v => { v.el.hidden = true; });
-  const status = CollectorStatus();                                                         // collector on/off, visible on every tab
-  const el = h('div', {}, h('div', {class: 'page-head'}, h('h1', {text: 'Arbitrage'}), status.el), tabs.el, [...views.values()].map(v => v.el));
+/** The arbitrage monitor: one tab per view. Each view is a View subclass; only the active one is shown (and subscribed to live data). */
+export class ArbitragePage extends Page {
+  constructor() {
+    super();
+    let liveTarget = null;
+    const ctx = {
+      openLive(target) { liveTarget = target; location.hash = '#arbitrage/live'; },          // "View live" on a market
+      takeLiveTarget() { const t = liveTarget; liveTarget = null; return t; },
+    };
+    this.views = new Map([new DashboardView(), new OpportunitiesView(), new EventsView(), new HistoryView(), new PairsView(ctx), new LiveView(ctx)]
+      .map(v => [v.id, v]));
+    this.current = null;
+    this.tabs = Tabs({tabs: [...this.views.values()].map(v => ({id: v.id, label: v.label, href: `#arbitrage/${v.id}`}))});
+    this.views.forEach(v => { v.el.hidden = true; });
+    this.status = CollectorStatus();                                                         // collector on/off, visible on every tab
+    this.el = h('div', {}, h('div', {class: 'page-head'}, h('h1', {text: S.nav.pages.arbitrage}), this.status.el), this.tabs.el, [...this.views.values()].map(v => v.el));
+  }
 
-  return {
-    el,
-    /** sub: view id from the URL (unknown or empty falls back to the dashboard). Calling it again for the same view reloads it. */
-    show(sub) {
-      const view = views.get(sub) ?? views.get(DEFAULT_VIEW);
-      if (current && current !== view) { current.hide(); current.el.hidden = true; }
-      current = view; view.el.hidden = false; tabs.setActive(view.id);
-      status.start(); view.show();
-    },
-    hide() { status.stop(); if (current) { current.hide(); current.el.hidden = true; current = null; } },
-  };
+  /** sub: view id from the URL (unknown or empty falls back to the dashboard). Calling it again for the same view reloads it. */
+  onShow(sub) {
+    if (sub === 'triangular') history.replaceState(null, '', '#arbitrage/opportunities/triangular');   // old top-level tab
+    sub = VIEW_ALIASES[sub] ?? sub;
+    const view = this.views.get(sub) ?? this.views.get(DEFAULT_VIEW);
+    if (this.current && this.current !== view) { this.current.hide(); this.current.el.hidden = true; }
+    this.current = view; view.el.hidden = false; this.tabs.setActive(view.id);
+    this.status.start(); view.show();
+  }
+
+  onHide() { this.status.stop(); if (this.current) { this.current.hide(); this.current.el.hidden = true; this.current = null; } }
 }

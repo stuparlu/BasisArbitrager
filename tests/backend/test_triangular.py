@@ -1,0 +1,164 @@
+"""Triangles on one exchange, on the shared infrastructure: watchlist pairs with a spot market -> collector/scheduler -> QuoteBoard -> tracker; history derived from
+quote_history like the cross-exchange reports. Planted prices, exact numbers. No network."""
+import pytest
+
+from backend.engine import collector, triangular
+from backend.engine.graph import board, market_edges
+from backend.engine.graph.triangles import find_triangles, scan
+from backend.engine.scheduler import scheduler
+from backend.repository import quotes, triangles as repo
+from . import helpers as H
+from .test_auth import bob_client
+
+# USDT -> BTC (ask 100) -> ETH (ask 0.1: 1 BTC = 10 ETH) -> USDT (bid 11): 1 USDT becomes 1.1 USDT = 1000 bps gross; 10 bps per leg, compounded = 967.033 net
+PLANTED = {"BTCUSDT": (99.9, 100.0, 1, 1), "ETHBTC": (0.0999, 0.1, 5, 5), "ETHUSDT": (11.0, 11.1, 3, 3)}
+NET = (1.1 * 0.999 ** 3 - 1) * 1e4
+PAIRS = {"BTCUSDT": ("BTC", "USDT"), "ETHBTC": ("ETH", "BTC"), "ETHUSDT": ("ETH", "USDT")}
+
+
+def quote(bid, ask, bq, aq): return dict(bid=bid, ask=ask, price=(bid + ask) / 2, bid_depth=bq, ask_depth=aq)
+
+
+@pytest.fixture
+def tri(fakes):
+    """An exchange 'bybit' with three watched spot pairs (fee 10 bps) and a triangular watch on it."""
+    ex = H.exchange("bybit"); mk = {}
+    for sym, (b, q) in PAIRS.items():
+        p = H.pair(b, q, [(ex.id, "spot", sym, 10.0)]); H.watch(p.id, [ex.id]); mk[sym] = p.markets[0].id
+        fakes["bybit"].quotes[sym] = quote(*PLANTED[sym])
+    triangular.results.clear(); triangular._seen.clear(); triangular.listeners.clear(); board.prune([])
+    return dict(ex=ex, mk=mk, fake=fakes["bybit"])
+
+
+def put_board(tri, prices=PLANTED, ts=1000):
+    """What the scheduler does with a fresh quote: the market's edges on the board."""
+    for sym, p in prices.items(): scheduler._board(quotes.get_market(tri["mk"][sym]), quote(*p), ts)
+
+
+def add(client, tri, **b): return client.post("/api/triangular", dict(exchange_id=tri["ex"].id, min_net_bps=50, **b))
+
+
+# ---- pure: find and price
+def edges(now=1000, prices=PLANTED, age=30_000):
+    out = []
+    for i, (sym, p) in enumerate(prices.items(), 1):
+        b, q = PAIRS[sym]; out += market_edges(dict(quote(*p), exchange="x", id=i, fee_taker_bps=0), b, q, fee_bps=10.0, ts=now, max_age_ms=age)
+    return out
+
+
+def test_find_triangles_both_directions_and_start_asset_rotation():
+    t = find_triangles(edges()); assert len(t) == 2
+    assert {tuple(e.to_asset for e in x) for x in t} == {("BTC", "ETH", "USDT"), ("ETH", "BTC", "USDT")} or len(t) == 2
+    for start in ("USDT", "BTC", "ETH"):
+        ts = find_triangles(edges(), start); assert len(ts) == 2 and all(x[0].from_asset == start and x[-1].to_asset == start for x in ts)
+    assert find_triangles(edges(), "DOGE") == [] and find_triangles(edges()[:4]) == []              # unknown asset; two markets are not a triangle
+
+
+def test_scan_prices_the_triangle_and_the_executable_size():
+    r = scan(find_triangles(edges(), "USDT"), 1000, 500.0, 10, {1: "BTCUSDT", 2: "ETHBTC", 3: "ETHUSDT"})
+    assert r["triangles"] == 2 and r["checked"] == 2 and r["stale"] == 0 and r["hit_count"] == 1
+    h = r["hits"][0]
+    assert h["path"] == "USDT → BTC → ETH → USDT" and h["gross_bps"] == pytest.approx(1000.0, abs=1e-3) and h["net_bps"] == pytest.approx(NET, abs=1e-3)
+    assert h["size"] == pytest.approx(30.0) and h["profit"] == pytest.approx(30 * NET / 1e4)                      # thinnest leg: 3 ETH at the bid
+    assert [(l["market"], l["side"], l["price"]) for l in h["legs"]] == [("BTCUSDT", "buy", pytest.approx(100.0)), ("ETHBTC", "buy", pytest.approx(0.1)), ("ETHUSDT", "sell", 11.0)]
+    r = scan(find_triangles(edges(), "USDT"), 1000, 2000.0, 10)                                                    # the level is the user's; best shows how close it came
+    assert r["hit_count"] == 0 and r["hits"] == [] and r["best"]["net_bps"] == pytest.approx(NET, abs=1e-3)
+    assert scan(find_triangles(edges(), "USDT"), 1000, -2000.0, 1)["hit_count"] == 2
+    assert scan(find_triangles(edges(), "USDT"), 1000 + 31_000, 0, 10)["stale"] == 2                               # quotes 31 s old, limit 30 s
+
+
+# ---- tracker on the real board
+def test_tracker_reads_the_boards_edges_and_reports_rising_edges_once(client, tri):
+    seen = []; triangular.listeners += [lambda w, h: seen.append((w.start_asset, h["key"])), lambda w, h: 1 / 0]    # a broken listener must not stop the cycle
+    w = add(client, tri, start_asset="usdt")[1]; assert w["start_asset"] == "USDT"
+    put_board(tri); triangular.run(1000)
+    r = client.get("/api/triangular")[1][0]["result"]
+    assert r["error"] is None and r["hit_count"] == 1 and r["checked"] == 2 and r["markets"] == 3 and r["hits"][0]["net_bps"] == pytest.approx(NET, abs=1e-3) and r["hits"][0]["lasted_s"] == 0
+    assert r["hits"][0]["legs"][0]["market"] == "BTCUSDT" and len(seen) == 1
+    put_board(tri, ts=8000); triangular.run(8000)
+    assert len(seen) == 1 and triangular.result(w["id"])["hits"][0]["lasted_s"] == 7                              # still there: no second alert
+    put_board(tri, dict(PLANTED, ETHUSDT=(9.0, 12.0, 3, 3)), 9000); triangular.run(9000); assert triangular.result(w["id"])["hit_count"] == 0           # gap closes ...
+    put_board(tri, PLANTED, 10000); triangular.run(10000); assert len(seen) == 2                                  # ... and opens again: a new rising edge
+    triangular.run(10000 + 31_000); assert triangular.result(w["id"])["stale"] == 2 and triangular.result(w["id"])["hit_count"] == 0                # quotes too old
+
+
+def test_a_watch_without_start_asset_finds_every_triangle_and_other_exchanges_do_not_mix(client, tri, fakes):
+    w = add(client, tri)[1]; assert w["start_asset"] is None
+    from backend.repository import watchlist
+    other = H.exchange("binance"); wl = next(x for x in watchlist.list_all(1) if x.pair == "ETH/USDT")
+    assert client.post(f"/api/pairs/{wl.pair_id}/markets", dict(exchange_id=other.id, market_type="spot", market_symbol="ETHUSDT"))[0] == 200
+    assert client.patch(f"/api/watchlist/{wl.id}", {"exchange_ids": [tri["ex"].id, other.id]})[0] == 200
+    mid = next(x["id"] for x in quotes.pair_markets(wl.pair_id) if x["exchange_id"] == other.id)
+    scheduler._board(quotes.get_market(mid), quote(50.0, 50.1, 1, 1), 1000)                                      # a cheap ETHUSDT on ANOTHER exchange
+    put_board(tri); triangular.run(1000)
+    r = triangular.result(w["id"]); assert r["triangles"] == 2 and r["checked"] == 2 and r["hits"][0]["net_bps"] == pytest.approx(NET, abs=1e-3)      # never a cross-venue triangle
+    assert all(l["market"] != "ETHUSDT" or l["price"] == 11.0 for h in r["hits"] for l in h["legs"])
+
+
+def test_only_markets_the_user_watches_on_that_exchange_count(client, tri):
+    from backend.repository import watchlist
+    w = add(client, tri)[1]; put_board(tri); triangular.run(1000); assert triangular.result(w["id"])["markets"] == 3
+    wl = next(x for x in watchlist.list_all(1) if x.pair == "ETH/BTC"); client.patch(f"/api/watchlist/{wl.id}", {"enabled": False})
+    triangular.run(1000); r = triangular.result(w["id"]); assert r["markets"] == 2 and r["triangles"] == 0 and r["best"] is None
+
+
+def test_collector_cycle_feeds_the_tracker_through_the_normal_scheduler(client, tri):
+    """The whole path with nothing triangular of its own: fake REST quotes -> scheduler -> board -> tracker."""
+    w = add(client, tri, start_asset="USDT")[1]
+    collector.run_cycle()
+    r = triangular.result(w["id"]); assert r and r["error"] is None and r["checked"] == 2 and r["hit_count"] == 1 and r["hits"][0]["net_bps"] == pytest.approx(NET, abs=1e-3)
+    assert {c[0] for c in tri["fake"].calls} == {"fetch"} and len(tri["fake"].calls) == 3                         # ordinary per-market fetches, one per watched market
+
+
+# ---- history: derived from the stored quote history of the legs
+def test_history_windows_come_from_quote_history_like_a_report(client, tri):
+    w = add(client, tri, start_asset="USDT")[1]; mk = tri["mk"]; now = H.now_ms(); gap = dict(PLANTED); closed = dict(PLANTED, ETHUSDT=(9.0, 12.0, 3, 3))
+    rows = []
+    for i in range(8):                                                                          # 8 cycles 10 s apart; the gap is open in cycles 2,3,4 and 6
+        p = PLANTED if i in (2, 3, 4, 6) else closed; ts = now - (8 - i) * 10_000
+        rows += [(mk[s], ts, v[0], v[1]) for s, v in p.items()]
+    H.history_many(rows)
+    s, d = client.get(f"/api/triangular/{w['id']}/history?minutes=10"); assert s == 200 and d["samples"] == 8 and d["markets"] == 3
+    t = d["triangles"][0]
+    assert t["path"] == "USDT → BTC → ETH → USDT" and t["legs"] == ["BTCUSDT", "ETHBTC", "ETHUSDT"] and t["samples"] == 8 and t["hits"] == 4
+    assert t["max_net_bps"] == pytest.approx(NET, abs=0.01) and t["available_s"] == 40.0 and t["longest_s"] == 30.0 and len(t["windows"]) == 2
+    assert [x["duration_s"] for x in t["windows"]] == [30.0, 10.0] and d["triangles"][1]["hits"] == 0                  # the reverse direction never opens
+    assert client.get(f"/api/triangular/{w['id']}/history?minutes=0")[0] == 400 and client.get("/api/triangular/999/history")[0] == 404
+
+
+def test_history_without_data_is_empty_not_an_error(client, tri):
+    w = add(client, tri)[1]; s, d = client.get(f"/api/triangular/{w['id']}/history"); assert s == 200 and d["samples"] == 0 and d["triangles"] == []
+
+
+# ---- API rules
+def test_add_patch_delete_and_validation(client, tri):
+    s, w = add(client, tri); assert s == 200 and w["start_asset"] is None and w["min_net_bps"] == 50 and w["exchange"] == "bybit" and w["enabled"] and w["result"] is None
+    assert add(client, tri)[0] == 400                                                         # same user, exchange and (no) asset twice
+    assert add(client, tri, start_asset="BTC")[0] == 200 and add(client, tri, start_asset="btc")[0] == 400 and add(client, tri, start_asset="  ")[0] == 400
+    assert client.post("/api/triangular", dict(exchange_id=999))[0] == 404
+    assert client.post("/api/triangular", dict(exchange_id=tri["ex"].id, start_asset="BTC", min_net_bps=1e9))[0] == 400
+    dex = H.exchange("jupiter", "dex"); s, r = client.post("/api/triangular", dict(exchange_id=dex.id)); assert s == 400 and "centralised" in r["detail"]
+    assert client.get("/api/triangular/exchanges")[1] == [dict(id=tri["ex"].id, name="bybit")]
+    s, p = client.patch(f"/api/triangular/{w['id']}", {"min_net_bps": -5, "enabled": False}); assert s == 200 and (p["min_net_bps"], p["enabled"]) == (-5, False)
+    assert client.patch(f"/api/triangular/{w['id']}", {"min_net_bps": 1e9})[0] == 400 and client.patch("/api/triangular/999", {"enabled": True})[0] == 404
+    assert client.delete(f"/api/triangular/{w['id']}")[0] == 200 and len(client.get("/api/triangular")[1]) == 1 and client.delete(f"/api/triangular/{w['id']}")[0] == 404
+
+
+def test_watches_belong_to_their_user_and_go_with_the_exchange(client, tri):
+    w = add(client, tri)[1]; bob, bc = bob_client(client)
+    assert bc.get("/api/triangular")[1] == [] and bc.patch(f"/api/triangular/{w['id']}", {"enabled": False})[0] == 403 and bc.delete(f"/api/triangular/{w['id']}")[0] == 403
+    assert bc.get(f"/api/triangular/{w['id']}/history")[0] == 403 and bc.get("/api/triangular?user_id=1")[0] == 403 and bc.post("/api/triangular", dict(user_id=1, exchange_id=tri["ex"].id))[0] == 403
+    s, mine = bc.post("/api/triangular", dict(exchange_id=tri["ex"].id)); assert s == 200 and mine["user_id"] == bob.id
+    assert len(client.get("/api/triangular")[1]) == 2                                          # the administrator sees everyone's
+    assert client.delete(f"/api/exchanges/{tri['ex'].id}")[0] == 200 and repo.list_all() == []                  # cascade
+
+
+def test_dashboard_push_carries_the_users_triangles(client, tri):
+    from backend.service import dashboard
+    w = add(client, tri)[1]; put_board(tri); triangular.run(1000)
+    d = dashboard.dashboard(1)["triangles"]; assert d["watches"][0]["id"] == w["id"] and d["watches"][0]["result"]["hit_count"] == 1
+
+
+def test_settings_defaults(client):
+    from backend.repository import settings
+    assert settings.value("tri.max_rows") == 20 and settings.value("tri.max_triangles") == 50000

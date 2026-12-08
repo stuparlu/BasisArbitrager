@@ -1,0 +1,126 @@
+classDiagram
+    class LoginBody {
+        +str login
+        +str password
+    }
+    class PasswordBody {
+        +str current_password
+        +str new_password
+    }
+    class EventsSeen {
+        +int|None user_id
+    }
+    class AccountNew {
+        +int user_id
+        +int exchange_id
+        +str label
+        +bool is_demo
+    }
+    class AccountPatch {
+        +str|None label
+        +bool|None is_demo
+        +bool|None enabled
+    }
+    class CredsBody {
+        +dict credentials
+    }
+    class ExchangeNew {
+        +str name
+        +str kind
+        +str api_base
+        +str|None chain
+    }
+    class ExchangePatch {
+        +bool|None enabled
+        +str|None api_base
+        +str|None kind
+        +bool|None stream_enabled
+        +str|None chain
+    }
+    class MarketNew {
+        +int exchange_id
+        +str market_type
+        +str|None market_symbol
+        +int|None base_token_id
+        +int|None quote_token_id
+        +float|None fee_taker_bps
+    }
+    class PairNew {
+        +str base
+        +str quote
+        +list markets
+    }
+    class MarketPatch {
+        +float|None fee_taker_bps
+        +bool|None enabled
+        +str|None market_symbol
+    }
+    class ReportNew {
+        +int user_id
+        +str|None name
+        +int|None minutes
+        +int|None from_ts
+        +int|None to_ts
+        +float min_net_bps
+    }
+    class CollectorSwitch {
+        +bool collecting
+    }
+    class FeedSwitch {
+        +bool enabled
+    }
+    class SettingsPatch {
+        +dict values
+    }
+    class TokenNew {
+        +str chain
+        +str address
+        +int|None exchange_id
+    }
+    class TokenPatch {
+        +bool|None enabled
+    }
+    class TriangleNew {
+        +int|None user_id
+        +int exchange_id
+        +list market_ids
+        +float min_net_bps
+    }
+    class TrianglePatch {
+        +float|None min_net_bps
+        +bool|None enabled
+    }
+    class UsernameBody {
+        +str username
+    }
+    class UserNew {
+        +str username
+        +str|None email
+        +str|None password
+        +bool is_admin
+    }
+    class UserPatch {
+        +str|None username
+        +str|None email
+        +bool|None is_admin
+        +bool|None is_active
+    }
+    class SetPasswordBody {
+        +str new_password
+    }
+    class WatchNew {
+        +int user_id
+        +int pair_id
+        +list exchange_ids
+        +float min_gap_bps
+    }
+    class WatchPatch {
+        +list|None exchange_ids
+        +float|None min_gap_bps
+        +bool|None enabled
+    }
+
+    PairNew *-- MarketNew : markets
+    TriangleNew ..> TrianglePatch : same opportunity
+    WatchNew ..> WatchPatch : same watch
+    UserNew ..> UserPatch : same user

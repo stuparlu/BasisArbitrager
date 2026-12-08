@@ -20,7 +20,7 @@ def get_hash(uid):
 def set_password(uid, password_hash, must_change, keep_session=None):
     """Store a new hash and end every session of that user except `keep_session` (a session id)."""
     with tx() as c:
-        need(c, "users", uid, "user")
+        need(c, "users", uid)
         c.execute("INSERT INTO user_auth(user_id) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM user_auth WHERE user_id=?)", (uid, uid))
         c.execute("UPDATE user_auth SET password_hash=?, must_change_password=?, password_changed_at=? WHERE user_id=?", (password_hash, int(must_change), now(), uid))
         if keep_session is None: c.execute("DELETE FROM sessions WHERE user_id=?", (uid,))

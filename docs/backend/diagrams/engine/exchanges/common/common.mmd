@@ -1,0 +1,59 @@
+classDiagram
+    class Exchange {
+        <<abstract>>
+        +fetch()
+        +fetch_many()
+        +book()
+        +validate()
+        +describe_token()
+        +check_account()
+        +stream_*()
+    }
+    class BookStream {
+        <<abstract>>
+        +subscribe()
+        +ping()
+        +feed()
+        +top()
+    }
+    class BookGap
+    class DexExchange {
+        <<abstract>>
+        +quote_swap() abstract
+        +valid_address()
+        +normalize_address()
+        +describe_token()
+        +token_prices()
+        +fetch() built from quote_swap
+        +book() built from quote_swap
+    }
+    class EvmAggregator {
+        <<abstract>>
+        +EVM_CHAIN_IDS
+        +valid_address() 0x 40 hex
+        +normalize_address() lower
+        +_chain() name -> id
+    }
+    class SwapQuote {
+        +int amount_in
+        +int amount_out
+        +float|None in_usd
+        +float|None out_usd
+        +float|None price_impact_bps
+        +float|None fee_bps
+        +str|None router
+        +str|None swap_type
+        +bool|None gasless
+        +str|None request_id
+        +int ts
+    }
+    class get_json {
+        +get_json(url, params, timeout, retry) dict
+    }
+
+    Exchange <|-- DexExchange
+    DexExchange <|-- EvmAggregator
+    Exchange --> BookStream
+    DexExchange --> SwapQuote
+    DexExchange ..> get_json
+    EvmAggregator ..> get_json

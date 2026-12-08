@@ -15,3 +15,4 @@ class Watch(Entity):
     enabled: bool
     created_at: int
     pair: str = ""
+    type: str = "cross"

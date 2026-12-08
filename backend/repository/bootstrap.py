@@ -2,6 +2,7 @@
 (not in version control) or the UI fills the rest. Idempotent; never overwrites an existing password."""
 import logging, os
 
+from ..strings import T
 from ..util import security
 from ..db import tx
 from ._util import now
@@ -23,6 +24,6 @@ def seed_defaults():
         given = os.environ.get("ADMIN_PASSWORD", "")
         password = given or security.random_password()
         c.execute("UPDATE user_auth SET password_hash=?, must_change_password=1, password_changed_at=? WHERE user_id=?", (security.hash_password(password), now(), r[0]))
-    if given: log.warning("BasisArbitrager: password of administrator '%s' set from ADMIN_PASSWORD; it must be changed at the first login", r[1])
-    else: log.warning("BasisArbitrager: first start. Administrator '%s' has the one-time password: %s (change it at the first login; it is not shown again)", r[1], password)
+    if given: log.warning(T.log.bootstrap.passwordFromEnv, r[1])
+    else: log.warning(T.log.bootstrap.firstStart, r[1], password)
     return None if given else password

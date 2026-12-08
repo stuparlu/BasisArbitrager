@@ -1,8 +1,9 @@
 """Registry of every tweakable setting: key, group, type, default and allowed range. The database (table `settings`) stores only the
-values the admin changed; everything else uses the default here. Add a setting = add a line here (no migration needed)."""
+values the admin changed; everything else uses the default here. Add a setting = add a line here (no migration needed).
+Every text (group, label, unit, help) comes from strings.py, category `settings`, keyed by the setting key path."""
 from dataclasses import dataclass
-
-
+from ..strings import T
+from ..util.errors import BadRequest
 
 
 @dataclass(frozen=True)
@@ -24,7 +25,7 @@ class Setting:
             if isinstance(raw, bool): return raw
             if str(raw).strip().lower() in ("1", "true", "yes", "on"): return True
             if str(raw).strip().lower() in ("0", "false", "no", "off"): return False
-            raise ValueError(f"{k} must be true or false")
+            raise BadRequest(T.errors.setting.notBool, key=k)
         try:
             if isinstance(raw, bool): raise ValueError
             f = float(raw)
@@ -34,9 +35,9 @@ class Setting:
                 v = int(f)
             else: v = f
         except (TypeError, ValueError):
-            raise ValueError(f"{k} must be {'a whole number' if self.type == 'int' else 'a number'}")
+            raise BadRequest(T.errors.setting.notNumber, key=k, kind=T.settings.kind.int if self.type == "int" else T.settings.kind.float)
         if (self.min is not None and v < self.min) or (self.max is not None and v > self.max):
-            raise ValueError(f"{k} must be between {self.min:g} and {self.max:g}")
+            raise BadRequest(T.errors.setting.outOfRange, key=k, min=f'{self.min:g}', max=f'{self.max:g}')
         return v
 
     def dump(self, v):
@@ -49,83 +50,86 @@ class Setting:
         return v
 
 
+G, L, H, U = T.settings.group, T.settings.label, T.settings.help, T.settings.unit
+
+
 def _s(*a, **k): return Setting(*a, **k)
 
 
 def _feed(ex, label, streams, batch, pause, ping, age, markets, books):
     """Limits of one exchange's websocket feed. They are the exchange's rules (look them up in its API docs), so they are settings: when the exchange changes a limit nobody edits code."""
-    g = f"Feed: {label}"
+    g, h = G.feed.fill(label=label), lambda t: t.fill(label=label)
     return [
-        _s(f"feed.{ex}.max_streams", g, "Streams per connection", "int", streams, 1, 100000, "", f"{label} allows this many topics on one connection; more are spread over extra connections."),
-        _s(f"feed.{ex}.subscribe_batch", g, "Topics per subscribe message", "int", batch, 1, 1000, "", "Topics sent in one subscribe or unsubscribe message."),
-        _s(f"feed.{ex}.pause_s", g, "Pause between messages", "float", pause, 0, 10, "s", "Wait between two messages sent to the exchange (it limits incoming messages per second)."),
-        _s(f"feed.{ex}.ping_s", g, "Ping every", "int", ping, 5, 600, "s", "Keep-alive period; a connection that does not answer is closed and reopened."),
-        _s(f"feed.{ex}.max_age_s", g, "Reconnect after", "int", age, 0, 604800, "s", "Open a fresh connection after this long, before the exchange cuts the old one (0 = never)."),
-        _s(f"feed.{ex}.max_markets", g, "Max markets streamed", "int", markets, 0, 100000, "", "Markets of this exchange that may stream (lowest market id first); the rest keep using REST. 0 = none."),
-        _s(f"feed.{ex}.max_books", g, "Max live books streamed", "int", books, 0, 1000, "", "Live market order books of this exchange that may stream at the same time (one connection each); the rest are fetched over REST. 0 = none."),
+        _s(f"feed.{ex}.max_streams", g, L.feed.max_streams, "int", streams, 1, 100000, U.none, h(H.feed.max_streams)),
+        _s(f"feed.{ex}.subscribe_batch", g, L.feed.subscribe_batch, "int", batch, 1, 1000, U.none, H.feed.subscribe_batch),
+        _s(f"feed.{ex}.pause_s", g, L.feed.pause_s, "float", pause, 0, 10, U.second, H.feed.pause_s),
+        _s(f"feed.{ex}.ping_s", g, L.feed.ping_s, "int", ping, 5, 600, U.second, H.feed.ping_s),
+        _s(f"feed.{ex}.max_age_s", g, L.feed.max_age_s, "int", age, 0, 604800, U.second, H.feed.max_age_s),
+        _s(f"feed.{ex}.max_markets", g, L.feed.max_markets, "int", markets, 0, 100000, U.none, H.feed.max_markets),
+        _s(f"feed.{ex}.max_books", g, L.feed.max_books, "int", books, 0, 1000, U.none, H.feed.max_books),
     ]
 
 
 def _dex(ex, label, quote_usd, validate_usd, attempts, backoff, price_age=None):
     """Sizes and retry rules of one DEX adapter (a DexExchange subclass): they are the venue's rules and the user's choice, so they are settings."""
-    g = f"DEX: {label}"
+    g, h = G.dex.fill(label=label), lambda t: t.fill(label=label)
     return [
-        _s(f"dex.{ex}.quote_usd", g, "Quote size", "float", quote_usd, 10, 1000000, "USD", f"Size of the two {label} swap quotes (sell and buy) that make the bid and ask of a market."),
-        _s(f"dex.{ex}.validate_usd", g, "Validation size", "float", validate_usd, 1, 1000000, "USD", f"Swap size probed when a {label} market is added: a token without a route at this size is refused."),
-        _s(f"dex.{ex}.gas_usd", g, "Network fee per swap", "float", 0.0, 0, 1000, "USD", f"What one {label} swap costs on the network, in USD (0 for a gasless route). It is added to the cost of every route that has a swap here: gas / quote size, in bps."),
-        _s(f"dex.{ex}.max_quote_age_s", g, "Max quote age", "int", 0, 0, 86400, "s", f"A {label} quote older than this is shown but not used for gaps. 0 = use the global Max quote age (Admin > Settings)."),
-        *([_s(f"dex.{ex}.price_max_age_s", g, "Token price refresh", "int", price_age, 5, 86400, "s", f"{label} quotes carry no USD values: token prices (used to size the quotes) are fetched again when older than this.")] if price_age else []),
-        _s(f"dex.{ex}.max_attempts", g, "Attempts per quote", "int", attempts, 1, 10, "", "Tries on 429 or 5xx."),
-        _s(f"dex.{ex}.retry_backoff_s", g, "Retry backoff step", "float", backoff, 0, 30, "s", "Wait after the n-th failed try is n times this (a 429 with a rate-limit reset time waits until then instead)."),
+        _s(f"dex.{ex}.quote_usd", g, L.dex.quote_usd, "float", quote_usd, 10, 1000000, U.usd, h(H.dex.quote_usd)),
+        _s(f"dex.{ex}.validate_usd", g, L.dex.validate_usd, "float", validate_usd, 1, 1000000, U.usd, h(H.dex.validate_usd)),
+        _s(f"dex.{ex}.gas_usd", g, L.dex.gas_usd, "float", 0.0, 0, 1000, U.usd, h(H.dex.gas_usd)),
+        _s(f"dex.{ex}.max_quote_age_s", g, L.dex.max_quote_age_s, "int", 0, 0, 86400, U.second, h(H.dex.max_quote_age_s)),
+        *([_s(f"dex.{ex}.price_max_age_s", g, L.dex.price_max_age_s, "int", price_age, 5, 86400, U.second, h(H.dex.price_max_age_s))] if price_age else []),
+        _s(f"dex.{ex}.max_attempts", g, L.dex.max_attempts, "int", attempts, 1, 10, U.none, H.dex.max_attempts),
+        _s(f"dex.{ex}.retry_backoff_s", g, L.dex.retry_backoff_s, "float", backoff, 0, 30, U.second, H.dex.retry_backoff_s),
     ]
 
 
 def _sched(ex, label, rps, concurrent):
     """How hard the collector may call one exchange's REST API. Limits belong to the exchange (read its API docs), so they are settings."""
-    g = f"Scheduler: {label}"
+    g, h = G.scheduler.fill(label=label), lambda t: t.fill(label=label)
     return [
-        _s(f"sched.{ex}.rps", g, "Requests per second", "float", rps, 0.1, 10000, "/s", f"Budget of {label} REST calls per second, spent each collector cycle (a batch call counts as one); rows that do not fit wait for the next cycle, oldest quote first."),
-        _s(f"sched.{ex}.concurrent", g, "Concurrent requests", "int", concurrent, 1, 64, "", f"Most {label} calls in flight at the same time, however many runners there are."),
+        _s(f"sched.{ex}.rps", g, L.sched.rps, "float", rps, 0.1, 10000, U.perSecond, h(H.sched.rps)),
+        _s(f"sched.{ex}.concurrent", g, L.sched.concurrent, "int", concurrent, 1, 64, U.none, h(H.sched.concurrent)),
     ]
 
 
 SETTINGS = [
-    _s("collector.enabled", "Collector", "Collecting", "bool", False, help="Collector on/off. Survives restarts: when on, the backend starts collecting by itself after a restart."),
-    _s("collector.workers", "Collector", "Runners", "int", 1, 1, 16, "threads", "Runners fetch and store quotes in parallel, each writing its own results in one database transaction (1 = one after another). Each exchange also has its own request budget (Scheduler settings)."),
-    _s("collector.interval_s", "Collector", "Cycle interval", "int", 10, 5, 3600, "s", "Collector cycles start this far apart. A cycle that takes longer is followed by the next one at once (counted as an overrun)."),
-    _s("collector.max_quote_age_s", "Collector", "Max quote age", "int", 30, 0, 86400, "s", "A quote older than this is still shown but no longer used for gaps and alerts (a leg that stopped updating must not fake a gap). 0 = no limit. Suggested: 3 x the cycle interval."),
-    _s("collector.history_days", "Collector", "Keep history", "int", 7, 1, 90, "days", "Quote history older than this is pruned."),
-    _s("collector.prune_every_s", "Collector", "Prune every", "int", 600, 60, 86400, "s", "How often old history is deleted."),
-    _s("ui.live_ticks_max", "Frontend", "Live chart ticks kept", "int", 600, 50, 5000, "points", "Browser-side ticks kept per market on the Live market chart."),
-    _s("ws.recheck_s", "Live updates", "Session re-check", "int", 30, 5, 600, "s", "How often an open live connection re-checks that its session is still valid (logout, expiry, deleted user end it)."),
-    _s("ws.send_timeout_s", "Live updates", "Send timeout", "int", 10, 1, 300, "s", "A browser that does not take a pushed message within this time is disconnected (it reconnects by itself)."),
-    _s("book.ttl_orderbook_s", "Live books", "Order-book cache", "float", 2.0, 0, 60, "s", "Several viewers share one upstream order-book call within this time."),
-    _s("book.max_depth", "Live books", "Max order-book depth", "int", 50, 1, 200, "levels", "Upper limit of the depth parameter."),
-    _s("book.cache_entries", "Live books", "Cache entries", "int", 200, 10, 10000, "entries", "The live-book cache is emptied when it grows past this."),
-    _s("history.max_minutes", "History", "Max chart window", "int", 10080, 10, 525600, "min", "Upper limit of the minutes parameter of history charts."),
-    _s("history.default_points", "History", "Default chart points", "int", 600, 20, 20000, "points", "Points returned when a chart does not ask for a number."),
-    _s("history.max_points", "History", "Max chart points", "int", 2000, 100, 20000, "points", "Upper limit of the points parameter (downsampling keeps spikes)."),
-    _s("reports.max_windows", "Reports", "Windows kept per pair", "int", 100, 10, 5000, "windows", "A report keeps the longest availability windows of each pair up to this number (the totals still count all of them)."),
-    _s("auth.password_min_len", "Authentication", "Minimum password length", "int", 10, 6, 128, "characters", "Applies to new passwords (create user, set password, change password)."),
-    _s("auth.session_idle_h", "Authentication", "Idle session timeout", "float", 12.0, 0.1, 720, "h", "A session unused for this long ends."),
-    _s("auth.session_max_days", "Authentication", "Maximum session age", "float", 14.0, 0.01, 365, "days", "A session ends this long after login, however active."),
-    _s("auth.max_failures", "Authentication", "Failed logins before lockout", "int", 5, 1, 100, "", "Failed logins per user name (or per address) inside the window before further attempts get 429."),
-    _s("auth.lockout_window_s", "Authentication", "Lockout window", "int", 900, 10, 86400, "s", "Failures are counted over this period; a lockout ends when the old failures fall out of it."),
-    _s("fee.default_dex_bps", "Default taker fees", "DEX market", "float", 0.0, 0, 1000, "bps", "Used when a market is added without a fee."),
-    _s("fee.default_spot_bps", "Default taker fees", "Spot market", "float", 10.0, 0, 1000, "bps", "Used when a market is added without a fee."),
-    _s("fee.default_perp_bps", "Default taker fees", "Perp market", "float", 5.5, 0, 1000, "bps", "Used when a market is added without a fee."),
-    _s("cycles.max_len", "DEX cycles", "Longest cycle", "int", 3, 2, 4, "legs", "Longest closed path through the watched DEX markets that is looked at: 2 = buy on one DEX and sell on another, 3 = a triangle."),
-    _s("cycles.max_rows", "DEX cycles", "Cycles shown", "int", 10, 1, 100, "", "How many of the best cycles the dashboard lists."),
-    _s("db.max_connections", "Database", "Max connections", "int", 20, 1, 500, "", "Most database connections the backend opens at the same time (request threads, collector runners and feeds share them); a thread that needs one waits for a free slot. Keep it below the PostgreSQL max_connections."),
-    _s("http.timeout_s", "HTTP", "Request timeout", "int", 15, 2, 120, "s", "Timeout of every exchange API call."),
-    _s("http.max_attempts", "HTTP", "Attempts on 429", "int", 4, 1, 10, "", "Tries per GET when the exchange answers 429 (too many requests)."),
-    _s("http.backoff_s", "HTTP", "Backoff step", "float", 2.0, 0, 30, "s", "Wait after the n-th 429 is n times this."),
-    _s("feed.enabled", "Live feeds", "Exchange websocket feeds", "bool", False, help="Master switch: off closes every exchange websocket and the collector fetches quotes over REST. Each exchange also has its own switch (Admin > Exchanges) and the collector must be on."),
-    _s("feed.stale_s", "Live feeds", "Stale after", "int", 30, 5, 3600, "s", "A streamed market that has had no message for this long is fetched over REST instead (a quiet market may need a higher value)."),
-    _s("feed.reconnect_min_s", "Live feeds", "Reconnect wait, first", "float", 1.0, 0.1, 60, "s", "Wait before the first reconnect try; it doubles after every failure."),
-    _s("feed.reconnect_max_s", "Live feeds", "Reconnect wait, longest", "float", 60.0, 1, 3600, "s", "Upper limit of the reconnect wait."),
-    _s("feed.book_idle_s", "Live feeds", "Close idle live book after", "int", 10, 2, 600, "s", "A live order book stream is closed this long after the last viewer left the Live market page."),
-    _s("ws.push_hz", "Live updates", "Pushes per second", "int", 4, 1, 20, "/s", "At most this many dashboard updates per second are sent to the browsers while the feeds stream."),
+    _s("collector.enabled", G.collector, L.collector.enabled, "bool", False, help=H.collector.enabled),
+    _s("collector.workers", G.collector, L.collector.workers, "int", 1, 1, 16, U.threads, H.collector.workers),
+    _s("collector.interval_s", G.collector, L.collector.interval_s, "int", 10, 5, 3600, U.second, H.collector.interval_s),
+    _s("collector.max_quote_age_s", G.collector, L.collector.max_quote_age_s, "int", 30, 0, 86400, U.second, H.collector.max_quote_age_s),
+    _s("collector.history_days", G.collector, L.collector.history_days, "int", 7, 1, 90, U.days, H.collector.history_days),
+    _s("collector.prune_every_s", G.collector, L.collector.prune_every_s, "int", 600, 60, 86400, U.second, H.collector.prune_every_s),
+    _s("ui.live_ticks_max", G.frontend, L.ui.live_ticks_max, "int", 600, 50, 5000, U.points, H.ui.live_ticks_max),
+    _s("ws.recheck_s", G.liveUpdates, L.ws.recheck_s, "int", 30, 5, 600, U.second, H.ws.recheck_s),
+    _s("ws.send_timeout_s", G.liveUpdates, L.ws.send_timeout_s, "int", 10, 1, 300, U.second, H.ws.send_timeout_s),
+    _s("book.ttl_orderbook_s", G.liveBooks, L.book.ttl_orderbook_s, "float", 2.0, 0, 60, U.second, H.book.ttl_orderbook_s),
+    _s("book.max_depth", G.liveBooks, L.book.max_depth, "int", 50, 1, 200, U.levels, H.book.max_depth),
+    _s("book.cache_entries", G.liveBooks, L.book.cache_entries, "int", 200, 10, 10000, U.entries, H.book.cache_entries),
+    _s("history.max_minutes", G.history, L.history.max_minutes, "int", 10080, 10, 525600, U.minute, H.history.max_minutes),
+    _s("history.default_points", G.history, L.history.default_points, "int", 600, 20, 20000, U.points, H.history.default_points),
+    _s("history.max_points", G.history, L.history.max_points, "int", 2000, 100, 20000, U.points, H.history.max_points),
+    _s("reports.max_windows", G.reports, L.reports.max_windows, "int", 100, 10, 5000, U.windows, H.reports.max_windows),
+    _s("auth.password_min_len", G.authentication, L.auth.password_min_len, "int", 10, 6, 128, U.characters, H.auth.password_min_len),
+    _s("auth.session_idle_h", G.authentication, L.auth.session_idle_h, "float", 12.0, 0.1, 720, U.hour, H.auth.session_idle_h),
+    _s("auth.session_max_days", G.authentication, L.auth.session_max_days, "float", 14.0, 0.01, 365, U.days, H.auth.session_max_days),
+    _s("auth.max_failures", G.authentication, L.auth.max_failures, "int", 5, 1, 100, U.none, H.auth.max_failures),
+    _s("auth.lockout_window_s", G.authentication, L.auth.lockout_window_s, "int", 900, 10, 86400, U.second, H.auth.lockout_window_s),
+    _s("fee.default_dex_bps", G.defaultFees, L.fee.default_dex_bps, "float", 0.0, 0, 1000, U.bps, H.fee.default_dex_bps),
+    _s("fee.default_spot_bps", G.defaultFees, L.fee.default_spot_bps, "float", 10.0, 0, 1000, U.bps, H.fee.default_spot_bps),
+    _s("fee.default_perp_bps", G.defaultFees, L.fee.default_perp_bps, "float", 5.5, 0, 1000, U.bps, H.fee.default_perp_bps),
+    _s("tri.max_rows", G.triangular, L.tri.max_rows, "int", 20, 1, 200, U.none, H.tri.max_rows),
+    _s("tri.max_triangles", G.triangular, L.tri.max_triangles, "int", 50000, 100, 1000000, U.none, H.tri.max_triangles),
+    _s("db.max_connections", G.database, L.db.max_connections, "int", 20, 1, 500, U.none, H.db.max_connections),
+    _s("http.timeout_s", G.http, L.http.timeout_s, "int", 15, 2, 120, U.second, H.http.timeout_s),
+    _s("http.max_attempts", G.http, L.http.max_attempts, "int", 4, 1, 10, U.none, H.http.max_attempts),
+    _s("http.backoff_s", G.http, L.http.backoff_s, "float", 2.0, 0, 30, U.second, H.http.backoff_s),
+    _s("feed.enabled", G.liveFeeds, L.feed.enabled, "bool", False, help=H.feed.enabled),
+    _s("feed.stale_s", G.liveFeeds, L.feed.stale_s, "int", 30, 5, 3600, U.second, H.feed.stale_s),
+    _s("feed.reconnect_min_s", G.liveFeeds, L.feed.reconnect_min_s, "float", 1.0, 0.1, 60, U.second, H.feed.reconnect_min_s),
+    _s("feed.reconnect_max_s", G.liveFeeds, L.feed.reconnect_max_s, "float", 60.0, 1, 3600, U.second, H.feed.reconnect_max_s),
+    _s("feed.book_idle_s", G.liveFeeds, L.feed.book_idle_s, "int", 10, 2, 600, U.second, H.feed.book_idle_s),
+    _s("ws.push_hz", G.liveUpdates, L.ws.push_hz, "int", 4, 1, 20, U.perSecond, H.ws.push_hz),
 ] + _feed("bybit", "Bybit", 500, 10, 0.1, 20, 0, 200, 10) + _feed("binance", "Binance", 1000, 100, 0.25, 20, 86000, 200, 10) \
   + _sched("bybit", "Bybit", 20, 4) + _sched("binance", "Binance", 20, 4) + _sched("jupiter", "Jupiter", 1.5, 2) + _dex("jupiter", "Jupiter", 500.0, 100.0, 3, 1.0) \
   + _sched("raydium", "Raydium", 2, 2) + _dex("raydium", "Raydium", 500.0, 100.0, 3, 1.0, price_age=60) \

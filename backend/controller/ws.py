@@ -11,6 +11,8 @@ from starlette.concurrency import run_in_threadpool
 from ..engine import Client, hub
 from ..repository import settings
 from ..service import live
+from ..strings import T
+from ..util.errors import BadRequest, Coded
 from .deps import COOKIE
 
 router = APIRouter()
@@ -19,6 +21,11 @@ router = APIRouter()
 async def _close(ws, code, reason=""):
     try: await ws.close(code, reason)
     except Exception: pass                                       # already closed by the peer
+
+
+def _err(e):
+    """The websocket answer keeps `message` and adds `error: {key, params}` when the exception is a coded one."""
+    return {"error": e.body()["error"]} if isinstance(e, Coded) else {}
 
 
 @router.websocket("/api/ws")
@@ -32,16 +39,16 @@ async def connect(ws: WebSocket):
     async def handle(msg):
         op = msg["op"]
         if op == "ping": client.put("pong", {"op": "pong"}); return
-        if op not in ("sub", "unsub"): client.error({"op": "error", "message": f"unknown op: {op!r}"}); return
+        if op not in ("sub", "unsub"): e0 = BadRequest(T.errors.ws.unknownOp, op=repr(op)); client.error({"op": "error", "message": str(e0)} | _err(e0)); return
         try: topic, params, key = await run_in_threadpool(live.parse, user, msg)
-        except (ValueError, PermissionError, LookupError) as e: client.error({"op": "error", "topic": msg.get("topic"), "message": str(e).strip("'\"")}); return
+        except (ValueError, PermissionError, LookupError) as e: client.error({"op": "error", "topic": msg.get("topic"), "message": str(e).strip("'\"")} | _err(e)); return
         if op == "sub": await hub.subscribe(client, topic, params, key)
         else: hub.unsubscribe(client, key)
 
     async def receive():                                          # ends with WebSocketDisconnect when the browser goes away
         while True:
             try: msg = live.decode(await ws.receive_text())
-            except ValueError as e: client.error({"op": "error", "message": str(e)}); continue
+            except ValueError as e: client.error({"op": "error", "message": str(e)} | _err(e)); continue
             await handle(msg)
 
     async def send():

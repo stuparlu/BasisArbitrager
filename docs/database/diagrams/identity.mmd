@@ -1,0 +1,36 @@
+erDiagram
+    users {
+        bigint id PK
+        text username UK
+        bigint created_at
+    }
+    user_auth {
+        bigint user_id PK,FK
+        text email UK
+        text password_hash
+        int is_admin
+        int is_active
+        int must_change_password
+        bigint password_changed_at
+        bigint last_login_at
+    }
+    sessions {
+        bigint id PK
+        bigint user_id FK
+        text token_hash UK
+        bigint created_at
+        bigint last_seen_at
+        bigint expires_at
+        text user_agent
+        text ip
+    }
+    login_attempts {
+        bigint id PK
+        text identifier
+        text ip
+        bigint ts
+        int ok
+    }
+
+    users ||--|| user_auth : "user_id — login identity"
+    users ||--o{ sessions : "user_id — ON DELETE CASCADE"

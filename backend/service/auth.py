@@ -5,7 +5,9 @@ import time
 from ..util import security
 from ..engine import hub
 from ..repository import auth as repo, settings, users as users_repo
+from ..strings import T
 from . import validation as v
+from ..util.errors import BadRequest
 
 # hash of a throw-away password: an unknown user costs the same time as a wrong password (no user enumeration by timing)
 _DUMMY = None
@@ -15,7 +17,7 @@ class Unauthorized(Exception): pass
 
 
 class Throttled(Exception):
-    def __init__(self, retry_after): super().__init__("too many failed logins, try again later"); self.retry_after = retry_after
+    def __init__(self, retry_after): super().__init__(T.errors.auth.throttled); self.retry_after = retry_after
 
 
 def _ms(): return int(time.time() * 1000)
@@ -24,17 +26,17 @@ def _ms(): return int(time.time() * 1000)
 def check_password(password):
     """ValueError unless the new password is acceptable (length from setting auth.password_min_len)."""
     n = settings.value("auth.password_min_len")
-    if not isinstance(password, str) or len(password) < n: raise ValueError(f"password must have at least {n} characters")
-    if len(password) > security.MAX_PASSWORD_CHARS: raise ValueError("password is too long")
+    if not isinstance(password, str) or len(password) < n: raise BadRequest(T.errors.auth.passwordShort, n=n)
+    if len(password) > security.MAX_PASSWORD_CHARS: raise BadRequest(T.errors.auth.passwordLong)
     return password
 
 
 def email(value):
     """None for empty, else a trimmed lowercase address with an @ (no verification: it is only a login name and a contact)."""
     if value is None or not str(value).strip(): return None
-    e = v.text(str(value).lower(), "email", 200)
+    e = v.text(str(value).lower(), T.errors.common.what.email, 200)
     local, _, domain = e.partition("@")
-    if not local or "." not in domain or " " in e or domain.startswith(".") or domain.endswith("."): raise ValueError("email is not a valid address")
+    if not local or "." not in domain or " " in e or domain.startswith(".") or domain.endswith("."): raise BadRequest(T.errors.auth.emailInvalid)
     return e
 
 
@@ -53,13 +55,13 @@ def login(login_name, password, ip="", user_agent=""):
     """-> (token, user). The same Unauthorized for an unknown user, a wrong password and an inactive account."""
     global _DUMMY
     ident = (login_name or "").strip().lower()
-    if not ident or not isinstance(password, str): raise Unauthorized("invalid credentials")
+    if not ident or not isinstance(password, str): raise Unauthorized(T.errors.auth.invalidCredentials)
     _throttle(ident, ip)
     row = repo.get_login(ident)
     if _DUMMY is None: _DUMMY = security.hash_password("dummy-password")
     ok = security.verify_password(password[:security.MAX_PASSWORD_CHARS], (row or {}).get("password_hash") or _DUMMY)
     if not (row and row["password_hash"] and ok and row["is_active"]):
-        repo.record_attempt(ident, ip, False); raise Unauthorized("invalid credentials")
+        repo.record_attempt(ident, ip, False); raise Unauthorized(T.errors.auth.invalidCredentials)
     repo.clear_failures(ident); repo.record_attempt(ident, ip, True)
     token = security.new_token(); now = _ms()
     repo.create_session(row["id"], security.token_hash(token), now + int(settings.value("auth.session_max_days") * 86400_000), user_agent, ip)
@@ -97,9 +99,9 @@ def logout(token):
 def change_password(user, session_id, current, new):
     """The user changes their own password: needs the current one; every other session of theirs ends."""
     if not security.verify_password(current if isinstance(current, str) else "", repo.get_hash(user.id) or _DUMMY or security.hash_password("x")):
-        raise ValueError("the current password is wrong")
+        raise BadRequest(T.errors.auth.currentPasswordWrong)
     new = check_password(new)
-    if new == current: raise ValueError("the new password must differ from the current one")
+    if new == current: raise BadRequest(T.errors.auth.passwordSame)
     repo.set_password(user.id, security.hash_password(new), False, keep_session=session_id)
     hub.drop_user(user.id, keep_session=session_id)          # the other sessions ended, so do their live connections
     return {"changed": True}

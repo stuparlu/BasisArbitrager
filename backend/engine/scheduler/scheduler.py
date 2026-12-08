@@ -10,10 +10,12 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from ...repository import quotes, settings
+from ...strings import T
 from .. import exchanges
 from ..feeds import feeds
 from ..graph import asset_key, board, market_edges
 from .limiter import Limiter
+from ..opportunities import load
 from .registry import Registry
 
 
@@ -22,9 +24,13 @@ class Scheduler:
         self.registry, self.limiter = Registry(), Limiter()
         self.last = dict(due=0, queued=0, deferred=0)
 
-    # ---- the watched markets: read once here, shared with the registry and the feeds
+    # ---- the watched markets: expanded from the opportunities, read once here, shared with the registry and the feeds
     def refresh(self):
-        watched = quotes.watched_markets()
+        self.opportunities = load(enabled_only=True)
+        by_id = {}
+        for o in self.opportunities:
+            for m in o.markets(): by_id.setdefault(m["id"], m)
+        watched = [by_id[i] for i in sorted(by_id)]                 # one fetch per market, however many opportunities use it
         self.registry.sync(watched); feeds.set_watched(watched)
         return watched
 
@@ -35,7 +41,7 @@ class Scheduler:
         feeds.resync()
 
     def status(self):
-        return dict(self.registry.status(), **self.last, venues=self.limiter.status())
+        return dict(self.registry.status(), opportunities=len(getattr(self, "opportunities", [])), **self.last, venues=self.limiter.status())
 
     # ---- one cycle
     def run(self, t0):
@@ -63,7 +69,7 @@ class Scheduler:
         for m in due: by_ex.setdefault(m["exchange"], []).append(m)
         for name, group in by_ex.items():
             a = exchanges.get(name)
-            if not a: nofetcher += [(m, None, f"no fetcher for exchange '{name}'") for m in group]
+            if not a: nofetcher += [(m, None, T.errors.pairs.noAdapter.fill(name=name)) for m in group]
             elif a.batch and len(group) > 1: items.append((self._oldest(group), name, group, True, 1))
             else:
                 pairs = {}
@@ -109,7 +115,7 @@ class Scheduler:
             for m, _ in good: self.registry.fail(m["id"], self._msg(e))
             return
         for m, q in good:
-            if m["id"] in lost: self.registry.fail(m["id"], "market no longer exists")
+            if m["id"] in lost: self.registry.fail(m["id"], T.errors.books.marketGone)
             else: self.registry.ok(m["id"], ts); self._board(m, q, ts)
 
     @staticmethod

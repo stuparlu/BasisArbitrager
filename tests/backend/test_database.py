@@ -63,7 +63,7 @@ def test_reset_returns_to_the_first_start_state(client, full):
     client.relogin()                                                                                                            # the reset ended the session
     assert [x["value"] for x in client.get("/api/settings")[1] if x["key"] == "collector.interval_s"] == [10]              # settings are defaults again
     assert client.get("/api/state")[1]["collecting"] is False
-    assert db.applied() and len(db.applied()) == 9                                                                          # the schema stays migrated
+    assert db.applied() and len(db.applied()) == 10                                                                          # the schema stays migrated
 
 
 def test_reset_restarts_the_identity_counters(client, full):
@@ -90,7 +90,7 @@ def test_backup_is_a_complete_gzip_jsonl_stream(client, full):
     assert o["status"] == 200 and o["headers"]["content-type"] == "application/gzip" and o["headers"]["content-disposition"].startswith('attachment; filename="basisarbitrager-')
     lines = [json.loads(x) for x in gzip.decompress(o["body"]).decode().splitlines()]
     head, end = lines[0], lines[-1]
-    assert (head["app"], head["format"], head["engine"], len(head["migrations"])) == ("basisarbitrager", 1, db.engine, 9)
+    assert (head["app"], head["format"], head["engine"], len(head["migrations"])) == ("basisarbitrager", 1, db.engine, 10)
     tables = [x["t"] for x in lines[1:-1]]; assert tables == sorted(tables, key=dbrepo.TABLES.index)           # parents first
     assert end["end"] is True and end["rows"]["quote_history"] == 60 and "exchange_pair_mapping" not in end["rows"] and "schema_migrations" not in end["rows"]
     assert sum(len(x["r"]) for x in lines[1:-1] if x["t"] == "quote_history") == 60

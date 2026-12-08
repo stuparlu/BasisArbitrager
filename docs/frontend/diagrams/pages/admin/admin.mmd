@@ -1,0 +1,34 @@
+classDiagram
+    class Page
+    class View
+    class AdminPage {
+        +Map views
+        +View current
+        +Tabs tabs
+        +str home
+        +onShow(sub)
+        +onHide()
+    }
+    class GeneralView
+    class UsersView
+    class ExchangesView
+    class TokensView
+    class AccountsView
+    class SettingsView
+    class AccountView
+
+    Page <|-- AdminPage
+    View <|-- GeneralView
+    View <|-- UsersView
+    View <|-- ExchangesView
+    View <|-- TokensView
+    View <|-- AccountsView
+    View <|-- SettingsView
+    View <|-- AccountView
+    AdminPage *-- GeneralView
+    AdminPage *-- UsersView
+    AdminPage *-- ExchangesView
+    AdminPage *-- TokensView
+    AdminPage *-- AccountsView
+    AdminPage *-- SettingsView
+    AdminPage *-- AccountView

@@ -6,6 +6,7 @@ import pytest
 from backend.app import app
 from backend.db import tx
 from . import helpers as H
+from .conftest import D
 
 ROUTES = {   # who may call it: public | session (logged in, may still owe a password change) | user | admin (writes only when the router is admin_writes)
     ("GET", "/api/state"): "user",
@@ -45,6 +46,12 @@ ROUTES = {   # who may call it: public | session (logged in, may still owe a pas
     ("POST", "/api/watchlist"): "user",
     ("PATCH", "/api/watchlist/{wid}"): "user",
     ("DELETE", "/api/watchlist/{wid}"): "user",
+    ("GET", "/api/triangular"): "user",
+    ("GET", "/api/triangular/exchanges"): "user",
+    ("GET", "/api/triangular/{tid}/history"): "user",
+    ("POST", "/api/triangular"): "user",
+    ("PATCH", "/api/triangular/{tid}"): "user",
+    ("DELETE", "/api/triangular/{tid}"): "user",
     ("GET", "/api/dashboard"): "user",
     ("GET", "/api/history"): "user",
     ("GET", "/api/settings"): "user",
@@ -75,11 +82,11 @@ def test_route_inventory_is_covered():
 def test_error_mapping(client, monkeypatch):
     assert client.get("/api/users/999")[0] == 405                           # no such method on that path
     assert client.get("/api/nope")[0] == 404
-    assert client.patch("/api/users/999", {"username": "z"}) == (404, {"detail": "user 999 not found"})           # LookupError -> 404, quotes stripped
-    assert client.post("/api/users", {"username": " "}) == (400, {"detail": "username is required"})                # ValueError -> 400
+    assert client.patch("/api/users/999", {"username": "z"}) == (404, D("user 999 not found"))           # LookupError -> 404, quotes stripped
+    assert client.post("/api/users", {"username": " "}) == (400, D("username is required"))                # ValueError -> 400
     from backend.service import users
     monkeypatch.setattr(users, "list_users", lambda: (_ for _ in ()).throw(RuntimeError("upstream failed")))
-    assert client.get("/api/users") == (502, {"detail": "upstream failed"})                                         # RuntimeError -> 502
+    assert client.get("/api/users") == (502, D("upstream failed"))                                         # RuntimeError -> 502
     assert client.post("/api/users", {"username": 5})[0] == 422 and client.post("/api/users", None)[0] == 422       # schema errors
 
 
@@ -108,7 +115,7 @@ def test_get_routes_never_fail_on_a_populated_database(client, fakes):
     from backend.repository import quotes
     quotes.save_quote(w["m_a"], ts=now, bid=99.9, ask=100.0); a = accounts.add_account(1, w["ex_a"], "main"); reports.create(1, minutes=30)
     wl = client.get("/api/watchlist")[1][0]["id"]
-    paths = {"/api/state": "", "/api/info": "", "/api/users": "", "/api/exchanges": "", "/api/tokens": "", "/api/accounts": "", "/api/pairs": "", "/api/watchlist": "",
+    paths = {"/api/state": "", "/api/info": "", "/api/users": "", "/api/exchanges": "", "/api/tokens": "", "/api/accounts": "", "/api/pairs": "", "/api/watchlist": "", "/api/triangular": "", "/api/triangular/exchanges": "",
              "/api/settings": "", "/api/reports": "", "/api/database": "", "/api/dashboard": "?user_id=1", "/api/history": f"?watch_id={wl}",
              f"/api/markets/{w['m_a']}/history": "", f"/api/markets/{w['m_a']}/book": "", f"/api/reports/{reports.repo.list_all(1)[0]['id']}": ""}
     for p, q in paths.items():

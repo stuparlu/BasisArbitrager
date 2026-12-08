@@ -1,0 +1,22 @@
+flowchart LR
+    subgraph VIEWS["View subclasses"]
+        DASH["DashboardView<br/>collector state and controls<br/>start/stop · interval · refresh"]
+        OPP["OpportunitiesView<br/>Cross-Exchange subtab<br/>watched table + add form at top<br/>compact cards below"]
+        TRI["TriangularView<br/>Triangular subtab<br/>watches + add form at top<br/>compact cards below; history moved to History"]
+        EV["EventsView<br/>event log · unread only · mark seen"]
+        HIST["HistoryView<br/>two subtabs: Cross-Exchange charts<br/>and Triangular history tables"]
+        PAIRS["PairsView<br/>pairs · markets · tokens"]
+        LIVE["LiveView<br/>order book and trades"]
+    end
+
+    DASH --> S1["life.live('dashboard')<br/>api.collector.set<br/>api.settings.patch"]
+    OPP --> S2["life.live('dashboard')<br/>life.every(1000, tickCards)<br/>api.watchlist.*<br/>api.pairs.list · api.exchanges.list"]
+    OPP --> TRI
+    TRI --> S3["life.live('dashboard')<br/>api.triangular.*<br/>api.pairs.list<br/>api.triangular.history"]
+    EV --> S4["life.live('dashboard')<br/>api.events.list · api.events.seen"]
+    HIST --> S5["life.live('state')<br/>api.watchlist.list · api.exchanges.list<br/>chart data"]
+    PAIRS --> S6["life.changed(['pairs','markets','exchanges','tokens'])<br/>api.pairs.* · api.markets.* · api.tokens.list"]
+    LIVE --> S7["life.live('state') and book subscription<br/>api.markets.history · api.markets.book"]
+
+    S2 --> C1["CrossExchangeOpportunityCard"]
+    S3 --> C2["TriangularOpportunityCard"]

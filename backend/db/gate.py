@@ -2,6 +2,8 @@
 (the gate cannot read settings itself: reading them needs a connection). A thread that already holds a connection (a nested tx) does not take a second slot."""
 import threading
 from contextlib import contextmanager
+from ..strings import T
+from ..util.errors import Upstream
 
 WAIT_S = 30
 
@@ -16,7 +18,7 @@ class Gate:
     def hold(self):
         if getattr(self._local, "depth", 0): yield; return
         with self._cv:
-            if not self._cv.wait_for(lambda: self.used < self.limit, WAIT_S): raise RuntimeError(f"all {self.limit} database connections are in use")
+            if not self._cv.wait_for(lambda: self.used < self.limit, WAIT_S): raise Upstream(T.errors.gate.poolExhausted, limit=self.limit)
             self.used += 1
         self._local.depth = 1
         try: yield

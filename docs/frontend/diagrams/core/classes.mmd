@@ -1,0 +1,69 @@
+classDiagram
+    class View {
+        +str id
+        +str label
+        +Element el
+        +lifecycle life
+        +show()
+        +hide()
+        +onShow()
+        +onHide()
+    }
+    class Page {
+        +Element el
+        +show(sub)
+        +hide()
+        +onShow(sub)
+        +onHide()
+    }
+    class ArbitragePage {
+        +Map views
+        +View current
+        +Tabs tabs
+        +CollectorStatus status
+        +onShow(sub)
+        +onHide()
+    }
+    class AdminPage {
+        +Map views
+        +View current
+        +Tabs tabs
+        +str home
+        +onShow(sub)
+        +onHide()
+    }
+    class ReportsPage {
+        +List reports
+        +Report open
+        +onShow(sub)
+    }
+    class DashboardView
+    class OpportunitiesView
+    class EventsView
+    class HistoryView
+    class PairsView
+    class LiveView
+    class GeneralView
+    class UsersView
+    class ExchangesView
+    class TokensView
+    class AccountsView
+    class SettingsView
+    class AccountView
+
+    Page <|-- ArbitragePage
+    Page <|-- AdminPage
+    Page <|-- ReportsPage
+    View <|-- DashboardView
+    View <|-- OpportunitiesView
+    View <|-- EventsView
+    View <|-- HistoryView
+    View <|-- PairsView
+    View <|-- LiveView
+    View <|-- GeneralView
+    View <|-- UsersView
+    View <|-- ExchangesView
+    View <|-- TokensView
+    View <|-- AccountsView
+    View <|-- SettingsView
+    View <|-- AccountView

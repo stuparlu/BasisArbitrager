@@ -1,4 +1,5 @@
 import { api } from '../../../api/index.js';
+import { S, fill } from '../../../strings.js';
 import { Badge, Chips } from '../../../components/badge.js';
 import { Button, CloseButton, whileBusy } from '../../../components/button.js';
 import { Card, Note } from '../../../components/card.js';
@@ -9,10 +10,9 @@ import { Form, FormRow } from '../../../components/form.js';
 import { act, toast } from '../../../components/toast.js';
 import { session } from '../../../core/session.js';
 import { h, render } from '../../../core/dom.js';
-import { lifecycle } from '../../../core/lifecycle.js';
+import { View } from '../../../core/view.js';
 
 const TYPES = ['spot', 'perp', 'dex'].map(t => ({value: t, label: t}));
-const SYMBOL_LABEL = 'Market symbol';
 const tokenLabel = t => `${t.symbol} (${t.address.slice(0, 4)}…${t.address.slice(-4)})`;
 
 const adminOnly = el => { el.classList.add('admin-only'); return el; };                       // hidden for normal users (the server refuses these writes anyway)
@@ -21,8 +21,8 @@ const locked = field => { if (!session.isAdmin) field.input.disabled = true; ret
 /** What names a market: a CEX/perp market has a venue symbol, a DEX market its two tokens (those added on Admin > Tokens, on the chain of the chosen exchange).
  *  Shared by the add-pair rows and the markets card: `.els` go into the form, `.complete()` / `.body()` read it, `.sync()` re-reads exchanges and tokens. */
 function identity(exchange, type, {exchanges, tokens}) {
-  const symbol = new TextField({label: SYMBOL_LABEL, width: 'sym'});
-  const baseTok = new SelectField({label: 'Base token', placeholder: '— choose —'}), quoteTok = new SelectField({label: 'Quote token', placeholder: '— choose —'});
+  const symbol = new TextField({label: S.pairs.label.symbol, width: 'sym'});
+  const baseTok = new SelectField({label: S.pairs.label.baseToken, placeholder: S.common.choose}), quoteTok = new SelectField({label: S.pairs.label.quoteToken, placeholder: S.common.choose});
   const isDex = () => type.value === 'dex';
   function sync() {
     const chain = exchanges().find(e => e.id === exchange.number)?.chain ?? null;
@@ -38,61 +38,63 @@ function identity(exchange, type, {exchanges, tokens}) {
 
 /** One repeatable line of the "add pair" form: exchange, market type, symbol or tokens, remove. */
 function marketRow(exchangeOptions, data, onRemove) {
-  const exchange = new SelectField({label: 'Exchange', options: exchangeOptions, placeholder: '— choose —'});
-  const type = new SelectField({label: 'Type', options: TYPES});
+  const exchange = new SelectField({label: S.common.label.exchange, options: exchangeOptions, placeholder: S.common.choose});
+  const type = new SelectField({label: S.pairs.label.type, options: TYPES});
   const id = identity(exchange, type, data);
   const row = FormRow(exchange.el, type.el, ...id.els, CloseButton(() => { row.remove(); onRemove(row); }));
   return {el: row, isComplete: id.complete, toBody: () => ({exchange_id: exchange.number, market_type: type.value, ...id.body()})};
 }
 
 /** Pairs and the markets (exchange + symbol) they trade on. */
-export function createPairs(ctx) {
+export class PairsView extends View {
+  constructor(ctx) {
+    super({id: 'pairs', label: S.nav.tabs.arbitrage.pairs});
   let pairs = [], exchanges = [], tokens = [], detailId = null, rows = [];
   const data = {exchanges: () => exchanges, tokens: () => tokens};
   const exchangeOptions = () => exchanges.map(e => ({value: e.id, label: e.name}));
   const exName = id => exchanges.find(e => e.id === id)?.name ?? `#${id}`;
 
   // ---- add pair form
-  const base = new TextField({label: 'Base', placeholder: 'BTC'}), quote = new TextField({label: 'Quote', placeholder: 'USDC', value: 'USDC'});
-  const marketsHost = h('div'), addBtn = Button({label: 'Add pair', submit: true});
+  const base = new TextField({label: S.pairs.label.base, placeholder: 'BTC'}), quote = new TextField({label: S.pairs.label.quote, placeholder: 'USDC', value: 'USDC'});
+  const marketsHost = h('div'), addBtn = Button({label: S.pairs.btn.addPair, submit: true});
   const addForm = Form({onSubmit: addPair, layout: 'column'},
     h('div', {class: 'row'}, base.el, quote.el), marketsHost,
-    h('div', {class: 'row'}, Button({label: '+ market', variant: 'secondary', onClick: addRow}), addBtn));
+    h('div', {class: 'row'}, Button({label: S.pairs.btn.addRow, variant: 'secondary', onClick: addRow}), addBtn));
   const pairsHost = h('div'), detail = Card({hidden: true});
-  const el = h('section', {}, h('h1', {text: 'Pairs & markets'}),
-    Card({title: 'Add pair', class: 'admin-only'}, addForm, Note('No markets are added by default: click "+ market" for each one. Each market is checked against its exchange before saving (Jupiter: swap route between the two tokens; Bybit: symbol exists). A DEX market names its base and quote token: add the tokens first on Admin > Tokens.')),
-    Card({title: 'Pairs'}, pairsHost), detail);
+  const el = h('section', {}, h('h1', {text: S.nav.tabs.arbitrage.pairs}),
+    Card({title: S.pairs.title.addPair, class: 'admin-only'}, addForm, Note(S.pairs.note.addPair)),
+    Card({title: S.common.label.pairs}, pairsHost), detail);
 
   function addRow() { const r = marketRow(exchangeOptions(), data, gone => { rows = rows.filter(x => x.el !== gone); }); rows.push(r); marketsHost.append(r.el); }
 
   async function addPair() {
-    if (rows.some(r => !r.isComplete())) { toast('Each market needs an exchange and a symbol (a DEX: both tokens), or remove the row (✕)', 'bad'); return; }
-    const r = await whileBusy(addBtn, () => act(() => api.pairs.add({base: base.value, quote: quote.value, markets: rows.map(x => x.toBody())}), 'Pair added'));
+    if (rows.some(r => !r.isComplete())) { toast(S.pairs.msg.rowIncomplete, 'bad'); return; }
+    const r = await whileBusy(addBtn, () => act(() => api.pairs.add({base: base.value, quote: quote.value, markets: rows.map(x => x.toBody())}), S.pairs.msg.pairAdded));
     if (r) { base.clear(); rows = []; render(marketsHost); detailId = r.id; load(); }
   }
 
-  const life = lifecycle();
+  const life = this.life;
   async function load() {
     [pairs, exchanges, tokens] = await Promise.all([api.pairs.list(), api.exchanges.list(), api.tokens.list()]);
     drawPairs(); drawDetail();
   }
 
   function drawPairs() {
-    showTable(pairsHost, {rows: pairs, empty: 'no pairs yet', columns: [
-      {label: 'ID', key: 'id'}, {label: 'Pair', key: 'name', align: 'left'},
-      {label: 'Exchanges', align: 'left', render: p => p.supported_exchanges.length ? Chips(p.supported_exchanges.map(i => Badge(exName(i)))) : '–'},
-      {label: 'Markets', render: p => p.markets.length}, {label: 'Watchers', key: 'watchers'},
+    showTable(pairsHost, {rows: pairs, empty: S.pairs.empty.pairs, columns: [
+      {label: S.pairs.col.id, key: 'id'}, {label: S.common.label.pair, key: 'name', align: 'left'},
+      {label: S.common.label.exchanges, align: 'left', render: p => p.supported_exchanges.length ? Chips(p.supported_exchanges.map(i => Badge(exName(i)))) : '–'},
+      {label: S.common.label.markets, render: p => p.markets.length}, {label: S.pairs.col.watchers, key: 'watchers'},
       actionsColumn(p => [
-        Button({label: 'Markets', variant: 'secondary', size: 'sm', onClick: () => { detailId = p.id; drawDetail(); detail.scrollIntoView({behavior: 'smooth', block: 'nearest'}); }}),
-        adminOnly(Button({label: 'Delete', variant: 'danger', size: 'sm', onClick: () => removePair(p)})),
+        Button({label: S.common.label.markets, variant: 'secondary', size: 'sm', onClick: () => { detailId = p.id; drawDetail(); detail.scrollIntoView({behavior: 'smooth', block: 'nearest'}); }}),
+        adminOnly(Button({label: S.common.btn.delete, variant: 'danger', size: 'sm', onClick: () => removePair(p)})),
       ]),
     ]});
 
   }
 
   async function removePair(p) {
-    if (!await askConfirm(`Delete pair ${p.name}?\n\nThis also deletes its ${p.markets.length} market(s) and removes it from ${p.watchers} watchlist(s). This cannot be undone.`, 'Delete pair')) return;
-    if (await act(() => api.pairs.remove(p.id), `${p.name} deleted`)) { if (detailId === p.id) detailId = null; load(); }
+    if (!await askConfirm(fill(S.pairs.confirm.deletePair, {name: p.name, markets: p.markets.length, watchers: p.watchers}), S.pairs.confirm.deletePairTitle)) return;
+    if (await act(() => api.pairs.remove(p.id), fill(S.pairs.msg.pairDeleted, {name: p.name}))) { if (detailId === p.id) detailId = null; load(); }
   }
 
   // ---- markets of the selected pair
@@ -109,37 +111,42 @@ export function createPairs(ctx) {
   function buildDetail(first) {
     let cur = first;
     const saveMarket = async (m, body, okMsg) => { await act(() => api.markets.patch(m.id, body), okMsg); load(); };
-    const exchange = new SelectField({label: 'Exchange', options: exchangeOptions(), placeholder: '— choose —'});
-    const type = new SelectField({label: 'Type', options: TYPES});
+    const exchange = new SelectField({label: S.common.label.exchange, options: exchangeOptions(), placeholder: S.common.choose});
+    const type = new SelectField({label: S.pairs.label.type, options: TYPES});
     const id = identity(exchange, type, data);
-    const fee = new NumberField({label: 'Fee bps (blank = default)', min: 0, step: 0.5});
+    const fee = new NumberField({label: S.pairs.label.fee, min: 0, step: 0.5});
     const addMarket = async () => {
-      if (!id.complete()) { toast('Choose an exchange and a symbol (a DEX: both tokens)', 'bad'); return; }
-      const r = await act(() => api.pairs.addMarket(cur.id, {exchange_id: exchange.number, market_type: type.value, ...id.body(), fee_taker_bps: fee.number}), 'Market added');
+      if (!id.complete()) { toast(S.pairs.msg.chooseMarket, 'bad'); return; }
+      const r = await act(() => api.pairs.addMarket(cur.id, {exchange_id: exchange.number, market_type: type.value, ...id.body(), fee_taker_bps: fee.number}), S.pairs.msg.marketAdded);
       if (r) load();
     };
     const title = h('h2'), tableHost = h('div');
-    render(detail, title, tableHost, h('div', {class: 'form-row form-row--spaced admin-only'}, exchange.el, type.el, ...id.els, fee.el, Button({label: 'Add market', onClick: addMarket})));
+    render(detail, title, tableHost, h('div', {class: 'form-row form-row--spaced admin-only'}, exchange.el, type.el, ...id.els, fee.el, Button({label: S.pairs.btn.addMarket, onClick: addMarket})));
     return {id: first.id, update(p) {
-      cur = p; title.textContent = `Markets of ${p.name}`;
+      cur = p; title.textContent = fill(S.pairs.title.marketsOf, {name: p.name});
       exchange.setOptions(exchangeOptions()); id.sync();
-      showTable(tableHost, {rows: p.markets, empty: 'no markets', columns: [
-        {label: 'ID', key: 'id'}, {label: 'Exchange', key: 'exchange', align: 'left'}, {label: 'Type', key: 'market_type'},
-        {label: 'Symbol', align: 'left', render: m => h('code', {text: m.symbol_label})},
-        {label: 'Taker fee bps', render: m => locked(new NumberField({min: 0, step: 0.5, value: m.fee_taker_bps}).onChange(e => saveMarket(m, {fee_taker_bps: +e.target.value}, 'Fee saved'))).el},
-        {label: 'Enabled', render: m => locked(new CheckboxField({checked: m.enabled}).onChange(e => saveMarket(m, {enabled: e.target.checked}, e.target.checked ? 'Market enabled' : 'Market paused'))).el},
+      showTable(tableHost, {rows: p.markets, empty: S.pairs.empty.markets, columns: [
+        {label: S.pairs.col.id, key: 'id'}, {label: S.common.label.exchange, key: 'exchange', align: 'left'}, {label: S.pairs.label.type, key: 'market_type'},
+        {label: S.common.label.symbol, align: 'left', render: m => h('code', {text: m.symbol_label})},
+        {label: S.pairs.col.takerFee, render: m => locked(new NumberField({min: 0, step: 0.5, value: m.fee_taker_bps}).onChange(e => saveMarket(m, {fee_taker_bps: +e.target.value}, S.pairs.msg.feeSaved))).el},
+        {label: S.common.label.enabled, render: m => locked(new CheckboxField({checked: m.enabled}).onChange(e => saveMarket(m, {enabled: e.target.checked}, e.target.checked ? S.pairs.msg.marketEnabled : S.pairs.msg.marketPaused))).el},
         actionsColumn(m => [
-          Button({label: 'View live', variant: 'secondary', size: 'sm', onClick: () => ctx.openLive({pair: cur.id, market: m.id})}),
-          adminOnly(Button({label: 'Remove', variant: 'danger', size: 'sm', onClick: () => removeMarket(m)})),
+          Button({label: S.pairs.btn.viewLive, variant: 'secondary', size: 'sm', onClick: () => ctx.openLive({pair: cur.id, market: m.id})}),
+          adminOnly(Button({label: S.common.btn.remove, variant: 'danger', size: 'sm', onClick: () => removeMarket(m)})),
         ]),
       ]});
     }};
   }
 
   async function removeMarket(m) {
-    if (!await askConfirm("Remove this market?\n\nWatchlists lose this exchange if it was the pair's last market there.", 'Remove market')) return;
-    if (await act(() => api.markets.remove(m.id), 'Market removed')) load();
+    if (!await askConfirm(S.pairs.confirm.removeMarket, S.pairs.confirm.removeMarketTitle)) return;
+    if (await act(() => api.markets.remove(m.id), S.pairs.msg.marketRemoved)) load();
   }
 
-  return {id: 'pairs', label: 'Pairs & markets', el, show() { life.stop(); load().catch(e => toast(e.message, 'bad')); life.changed(['pairs', 'markets', 'exchanges', 'tokens'], () => load().catch(() => {})); }, hide() { life.stop(); }};
+    this.el = el;
+    this.onShow = () => {
+      load().catch(e => toast(e.message, 'bad'));
+      life.changed(['pairs', 'markets', 'exchanges', 'tokens'], () => load().catch(() => {}));
+    };
+  }
 }

@@ -3,6 +3,8 @@ import time
 from ..common.dex import DexExchange
 from ..common.http import get_json
 from ..common.swap import SwapQuote
+from ....strings import T
+from ....util.errors import BadRequest, Upstream
 
 DATA_BASE = "https://api-v3.raydium.io"      # Raydium's token metadata and prices live on a second host than its quote service (the exchange row's api_base)
 
@@ -30,11 +32,11 @@ class Raydium(DexExchange):
 
     def token_prices(self, addresses):
         d = get_json(f"{DATA_BASE}/mint/price", mints=",".join(addresses))
-        if not d.get("success"): raise RuntimeError("Raydium refused the price request")
+        if not d.get("success"): raise Upstream(T.errors.raydium.priceRefused)
         return {a: float(v) for a, v in (d.get("data") or {}).items() if v}
 
     def describe_token(self, api_base, address, chain=None):
         d = get_json(f"{DATA_BASE}/mint/ids", mints=address)
         tok = next((t for t in (d.get("data") or []) if t and t.get("address") == address), None)
-        if not tok: raise ValueError("Raydium does not know that token address")
+        if not tok: raise BadRequest(T.errors.raydium.unknownToken)
         return tok["symbol"], int(tok["decimals"])

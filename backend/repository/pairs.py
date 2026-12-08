@@ -13,7 +13,7 @@ def _markets(c, pair_id):
 
 def _pair(c, p):
     return Pair.from_row(p, name=f"{p['base_symbol']}/{p['quote_symbol']}", supported_exchanges=[r[0] for r in c.execute("SELECT exchange_id FROM exchange_pair_mapping WHERE pair_id=? ORDER BY exchange_id", (p["id"],))], markets=_markets(c, p["id"]),
-                         watchers=c.execute("SELECT COUNT(*) FROM watchlist WHERE pair_id=?", (p["id"],)).fetchone()[0])
+                         watchers=c.execute("SELECT COUNT(*) FROM cross_opportunities WHERE pair_id=?", (p["id"],)).fetchone()[0])
 
 
 def list_all():
@@ -27,7 +27,7 @@ def get(pid):
 
 
 def _insert_market(c, pid, m):
-    need(c, "exchanges", m["exchange_id"], "exchange")
+    need(c, "exchanges", m["exchange_id"])
     return c.execute("INSERT INTO pair_markets(pair_id, exchange_id, market_type, market_symbol, base_token_id, quote_token_id, fee_taker_bps, created_at) VALUES(?,?,?,?,?,?,?,?)",
                      (pid, m["exchange_id"], m["market_type"], m.get("market_symbol"), m.get("base_token_id"), m.get("quote_token_id"), m["fee_taker_bps"], now())).lastrowid
 
@@ -43,12 +43,12 @@ def add(base, quote, markets=()):
 
 
 def delete(pid):
-    with tx() as c: need(c, "pairs", pid, "pair"); c.execute("DELETE FROM pairs WHERE id=?", (pid,))
+    with tx() as c: need(c, "pairs", pid); c.execute("DELETE FROM pairs WHERE id=?", (pid,))
 
 
 def add_market(pid, m):
     with tx() as c:
-        need(c, "pairs", pid, "pair")
+        need(c, "pairs", pid)
         try: _insert_market(c, pid, m)
         except IntegrityError as e: raise readable(e)
     return get(pid)
@@ -56,7 +56,7 @@ def add_market(pid, m):
 
 def update_market(mid, fee_taker_bps=None, enabled=None, market_symbol=None):
     with tx() as c:
-        m = need(c, "pair_markets", mid, "market")
+        m = need(c, "pair_markets", mid)
         try:
             if fee_taker_bps is not None: c.execute("UPDATE pair_markets SET fee_taker_bps=? WHERE id=?", (fee_taker_bps, mid))
             if enabled is not None: c.execute("UPDATE pair_markets SET enabled=? WHERE id=?", (int(bool(enabled)), mid))
@@ -67,5 +67,5 @@ def update_market(mid, fee_taker_bps=None, enabled=None, market_symbol=None):
 
 def delete_market(mid):
     with tx() as c:
-        m = need(c, "pair_markets", mid, "market"); c.execute("DELETE FROM pair_markets WHERE id=?", (mid,))
+        m = need(c, "pair_markets", mid); c.execute("DELETE FROM pair_markets WHERE id=?", (mid,))
     return get(m["pair_id"])

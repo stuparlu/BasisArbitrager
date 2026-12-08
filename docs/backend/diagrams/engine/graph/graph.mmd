@@ -1,0 +1,53 @@
+classDiagram
+    class Edge {
+        +str venue
+        +str from_asset
+        +str to_asset
+        +float rate
+        +float fee_bps
+        +float gas_bps
+        +float|None max_in
+        +int|None ts
+        +int|None max_age_ms
+        +str source
+        +int|None market_id
+        +str side
+    }
+    class PathResult {
+        +str start_asset
+        +float gross_bps
+        +float net_bps
+        +float|None executable_start
+        +int|None oldest_ts
+        +int|None skew_ms
+        +tuple problems
+        +tuple legs
+        +ok() bool
+    }
+    class QuoteBoard {
+        +dict _edges
+        +Lock _lock
+        +put(venue, key, edges)
+        +drop(venue, key)
+        +prune(keep)
+        +edges(venue, from_asset, to_asset) list
+        +get(venue, key) list
+        +status() dict
+    }
+    class functions {
+        +asset_key(symbol, chain, address) str
+        +buy_edge(market, base, quote, fee_bps, gas_bps, ts, max_age_ms, source) Edge
+        +sell_edge(market, base, quote, fee_bps, gas_bps, ts, max_age_ms, source) Edge
+        +market_edges(market, base, quote, fee_bps, gas_bps, ts, max_age_ms, source) tuple
+        +evaluate(path, now_ms, max_skew_ms, compound) PathResult
+        +find_cycles(edges, length, limit) list
+        +find_triangles(edges, start, limit) list
+        +triangle_key(path) str
+        +row(result, now_ms, labels) dict
+        +scan(triangles, now_ms, min_net_bps, max_rows, labels) dict
+    }
+
+    QuoteBoard o-- Edge : stores
+    functions ..> Edge : builds
+    functions ..> PathResult : returns
+    functions ..> QuoteBoard : reads

@@ -1,0 +1,38 @@
+classDiagram
+    class Page
+    class View
+    class ArbitragePage {
+        +Map views
+        +View current
+        +Tabs tabs
+        +CollectorStatus status
+        +onShow(sub)
+        +onHide()
+    }
+    class DashboardView
+    class OpportunitiesView
+    class EventsView
+    class HistoryView
+    class PairsView
+    class LiveView
+    class TriangularView
+    class CrossExchangeOpportunityCard
+    class TriangularOpportunityCard
+
+    Page <|-- ArbitragePage
+    View <|-- DashboardView
+    View <|-- OpportunitiesView
+    View <|-- EventsView
+    View <|-- HistoryView
+    View <|-- PairsView
+    View <|-- LiveView
+    View <|-- TriangularView
+    ArbitragePage *-- DashboardView
+    ArbitragePage *-- OpportunitiesView
+    ArbitragePage *-- EventsView
+    ArbitragePage *-- HistoryView
+    ArbitragePage *-- PairsView
+    ArbitragePage *-- LiveView
+    OpportunitiesView *-- TriangularView : triangular subtab
+    OpportunitiesView *-- CrossExchangeOpportunityCard : cross cards
+    TriangularView *-- TriangularOpportunityCard : triangular cards

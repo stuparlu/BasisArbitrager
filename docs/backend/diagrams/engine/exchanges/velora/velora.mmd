@@ -1,0 +1,10 @@
+classDiagram
+    class EvmAggregator
+    class Velora {
+        +str name = velora
+        +dict chains = EVM_CHAIN_IDS
+        +quote_swap(api_base, token_in, token_out, amount_in, chain)
+        +describe_token(api_base, address, chain)
+    }
+    EvmAggregator <|-- Velora
+    note for Velora "Quote: GET {api_base}/prices?side=SELL<br/>srcToken · destToken · amount · network=chain id<br/>destAmountAfterFee (partner fee ~1 bps) · srcUSD/destUSD<br/>Token: GET {api_base}/tokens/{chain id}<br/>Settings: dex.velora.* · sched.velora.*"

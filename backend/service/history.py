@@ -5,6 +5,8 @@ import time
 from ..repository import quotes, settings, watchlist
 from . import costs
 from .dashboard import route_net
+from ..strings import T
+from ..util.errors import BadRequest, NotFound
 
 
 def _window(minutes, points):
@@ -27,17 +29,17 @@ def history(watch_id, minutes=60, points=None, from_ts=None, to_ts=None):
     (each bucket keeps the moment with the best net gap, so spikes survive). Fees are the CURRENT ones.
     Window: the last `minutes` (capped by history.max_minutes), or an explicit from_ts..to_ts in unix ms (not capped, so the
     whole retention can be shown; `to_ts` in the future is clamped to now). Also returns `bounds` (oldest/newest stored row)."""
-    if (from_ts is None) != (to_ts is None): raise ValueError("give both from_ts and to_ts, or minutes")
+    if (from_ts is None) != (to_ts is None): raise BadRequest(T.errors.history.needBothOrMinutes)
     minutes, points = _window(minutes, points)
     w = watchlist.get(watch_id)
-    if not w: raise LookupError(f"watch {watch_id} not found")
+    if not w: raise NotFound(T.errors.history.watchNotFound, watch_id=watch_id)
     ms = [m for m in quotes.pair_markets(w.pair_id) if m["exchange_id"] in w.exchange_ids]
     for m in ms: m["label"] = f"{m['exchange']} {m['market_type']}"
     ids = [m["id"] for m in ms]; now_ms = int(time.time() * 1000)
     if from_ts is None: frm, to = now_ms - minutes * 60_000, now_ms; rows = quotes.history_rows(ids, minutes)
     else:
         frm, to = int(from_ts), min(int(to_ts), now_ms)
-        if to <= frm: raise ValueError("the window must end after it starts")
+        if to <= frm: raise BadRequest(T.errors.history.windowOrder)
         rows = quotes.history_rows_between(ids, frm, to)
     first, last = quotes.history_bounds(ids)
     by_ts = {}
@@ -50,7 +52,7 @@ def history(watch_id, minutes=60, points=None, from_ts=None, to_ts=None):
             for b in row:
                 if a == b: continue
                 n = route_net(dict(row[a], fee_taker_bps=fee[a]), dict(row[b], fee_taker_bps=fee[b]))
-                if n: routes[f"buy {name[a]} → sell {name[b]}"] = round(n[1], 2)
+                if n: routes[T.common.route.buySell.fill(buy=name[a], sell=name[b])] = round(n[1], 2)
         pts.append((ts, row, routes, max(routes.values()) if routes else None))
     total = len(pts)
     if total > points:

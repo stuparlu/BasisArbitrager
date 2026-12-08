@@ -41,10 +41,17 @@ TOKENS = [dict(id=1, chain="solana", address="3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6v
           dict(id=2, chain="solana", address="Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", symbol="USDT", decimals=6, enabled=True, created_at=NOW, markets_count=1)]
 REPORTS = [dict(id=1, user_id=1, name="week", created_at=NOW, minutes=10080, min_net_bps=0.0, pairs=1)]
 
+TRIANGLES = dict(watches=[dict(id=1, user_id=1, exchange_id=1, exchange="bybit", start_asset="USDT", min_net_bps=5.0, enabled=True,
+                               result=dict(error=None, ts=NOW, markets=3, triangles=2, checked=2, stale=0, hit_count=1, best=dict(path="USDT → BTC → ETH → USDT", net_bps=12.34),
+                                           hits=[dict(path="USDT → BTC → ETH → USDT", key="1|2|3", net_bps=12.3456, gross_bps=42.5, size=1234.5678, profit=1.5242, start="USDT", age_s=0.5, lasted_s=7,
+                                                      legs=[dict(market="BTCUSDT", side="buy", price=100000.5, size=1.0), dict(market="ETHBTC", side="buy", price=0.03, size=2.0), dict(market="ETHUSDT", side="sell", price=3003.1, size=3.0)])])),
+                          dict(id=2, user_id=1, exchange_id=1, exchange="bybit", start_asset=None, min_net_bps=0.0, enabled=False, result=None)])
+TRI_WATCHES = [dict(w, result=None) for w in TRIANGLES["watches"]]
+DASHBOARD["triangles"] = TRIANGLES
 ROUTES = {"auth/me": ME, "users": USERS, "exchanges": EXCHANGES, "tokens": TOKENS, "pairs": PAIRS, "watchlist": WATCH, "accounts": ACCOUNTS, "reports": REPORTS,
           "state": STATE, "info": dict(version="test"), "settings": _settings(),
           "database": dict(engine="postgres", size_bytes=1048576, rows={"quote_history": 10, "users": 2}, connections=dict(limit=20, used=1)),
-          "dashboard": DASHBOARD}
+          "dashboard": DASHBOARD, "triangular": TRI_WATCHES, "triangular/exchanges": [dict(id=1, name="bybit"), dict(id=2, name="binance")]}
 
 
 def api_stub(route):

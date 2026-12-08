@@ -1,0 +1,74 @@
+flowchart TB
+    subgraph START["start-up / shutdown"]
+        LIFESPAN["lifespan(app)<br/>db.init() -> migrate<br/>bootstrap.seed_defaults()<br/>collector.start() / stop()"]
+    end
+
+    subgraph LOOP["collector thread"]
+        COLL["Collector<br/>state: runs · last_run_ms · took_s · overruns<br/>start · stop · snapshot · configure<br/>run_cycle · _enabled · _pace · _loop"]
+        SCH["Scheduler<br/>registry · limiter · opportunities · last<br/>refresh · resync · status · run<br/>_plan · _run_task · _store · _board"]
+        EV["events.detect(opportunities, now)<br/>_cross_hits · _triangular_hits"]
+        TRI["Triangular tracker<br/>run · _scan · _track · result<br/>listeners"]
+    end
+
+    subgraph FEED["feeds thread + asyncio loop"]
+        FEEDS["Feeds<br/>start · stop · set_watched · resync<br/>quote · book · status<br/>_plan · _plan_books · _reconcile · _main"]
+        CONN["Conn (quote stream)<br/>start · set_desired · stop<br/>_run · _receive · _sync · _ping · info"]
+        BOOKC["BookConn (order book)<br/>start · stop · _run · _receive<br/>_ping · serve"]
+        STORE["LiveStore<br/>put · get · drop · clear"]
+        COMMON["common<br/>now_ms() · Recycle"]
+    end
+
+    subgraph GRAPH["shared graph"]
+        EDGE["Edge (NamedTuple)<br/>venue · from_asset · to_asset · rate<br/>fee_bps · gas_bps · max_in · ts · max_age_ms<br/>source · market_id · side"]
+        BOARD["QuoteBoard<br/>put · drop · prune · edges · get · status"]
+        EVAL["evaluate(path, now_ms, max_skew_ms, compound)<br/>PathResult(gross/net/size/problems/legs)"]
+        CYCLES["find_cycles(edges, length, limit)"]
+        TRIS["find_triangles(edges, start, limit)<br/>triangle_key · row · scan"]
+    end
+
+    subgraph HUBS["push hub"]
+        HUB["Hub<br/>provide · register · unregister<br/>subscribe · unsubscribe · notify · changed<br/>drop_user · drop_session · _refresh"]
+        CLIENT["Client<br/>put · error · close · next"]
+    end
+
+    subgraph OPP["opportunity objects"]
+        OPPBASE["Opportunity<br/>markets · evaluate · view · detect"]
+        OPPC["CrossExchangeOpportunity"]
+        OPPT["TriangularOpportunity"]
+        LOAD["load(user_id, enabled_only)"]
+        EVHELP["events._market_label()"]
+        TRIHELP["triangular.markets_for(w)"]
+    end
+
+    subgraph ADP["exchange adapters"]
+        EXBASE["Exchange ABC + BookStream"]
+        ADAPTERS["ADAPTERS: Binance · Bybit · Jupiter<br/>Raydium · KyberSwap · Velora · OpenOcean"]
+    end
+
+    LIFESPAN --> COLL
+    COLL --> SCH
+    COLL --> TRI
+    COLL --> EV
+    COLL --> HUB
+    SCH --> OPPBASE
+    SCH --> FEEDS
+    SCH --> ADP
+    SCH --> BOARD
+    FEEDS --> CONN
+    FEEDS --> BOOKC
+    CONN --> STORE
+    BOOKC --> STORE
+    CONN --> ADP
+    BOOKC --> ADP
+    TRI --> BOARD
+    TRI --> TRIS
+    EV --> BOARD
+    EV --> TRI
+    EVAL --> EDGE
+    BOARD --> EDGE
+    CYCLES --> EDGE
+    TRIS --> EVAL
+    HUB --> CLIENT
+    OPPC -. "subclass" .-> OPPBASE
+    OPPT -. "subclass" .-> OPPBASE
+    LOAD --> OPPBASE

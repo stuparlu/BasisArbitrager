@@ -1,6 +1,8 @@
 import re
 
 from .dex import DexExchange
+from ....strings import T
+from ....util.errors import BadRequest
 
 _ADDRESS = re.compile(r"0x[0-9a-fA-F]{40}")
 # The EVM chains the three aggregators were measured on (a WETH -> USDC quote answered on every venue and chain): {our chain slug: chain id}.
@@ -19,5 +21,5 @@ class EvmAggregator(DexExchange):
 
     def _chain(self, chain):
         """The venue's own id of `chain`; ValueError when this venue was not set up for it."""
-        if chain not in self.chains: raise ValueError(f"{self.name} has no chain '{chain}' (known: {', '.join(self.chains)})")
+        if chain not in self.chains: raise BadRequest(T.errors.evm.unknownChain, name=self.name, chain=chain, known=", ".join(self.chains))
         return self.chains[chain]

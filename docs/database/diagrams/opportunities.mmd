@@ -1,0 +1,54 @@
+erDiagram
+    opportunities {
+        bigint id PK
+        bigint user_id FK
+        opportunity_type type
+        double min_net_bps
+        int enabled
+        bigint created_at
+    }
+    cross_opportunities {
+        bigint opportunity_id PK,FK
+        bigint pair_id FK
+    }
+    cross_opportunity_exchanges {
+        bigint opportunity_id PK,FK
+        bigint exchange_id PK,FK
+    }
+    triangular_opportunities {
+        bigint opportunity_id PK,FK
+        bigint exchange_id FK
+        bigint market_1_id FK
+        bigint market_2_id FK
+        bigint market_3_id FK
+    }
+    opportunity_events {
+        bigint id PK
+        bigint opportunity_id FK
+        bigint user_id FK
+        opportunity_type type
+        text label
+        bigint started_at
+        bigint last_seen_at
+        bigint ended_at
+        double net_bps_start
+        double net_bps_max
+        double size
+        text size_asset
+        text legs
+        text fees_bps
+        int seen
+    }
+
+    users ||--o{ opportunities : "user_id — CASCADE; owner is on the base only"
+    opportunities ||--o| cross_opportunities : "opportunity_id — type must be cross"
+    cross_opportunities ||--o{ cross_opportunity_exchanges : "opportunity_id — CASCADE"
+    exchanges ||--o{ cross_opportunity_exchanges : "exchange_id — CASCADE"
+    pairs ||--o{ cross_opportunities : "pair_id — CASCADE"
+    opportunities ||--o| triangular_opportunities : "opportunity_id — type must be triangular"
+    exchanges ||--o{ triangular_opportunities : "exchange_id — CASCADE"
+    pair_markets ||--o{ triangular_opportunities : "market_1_id — CASCADE"
+    pair_markets ||--o{ triangular_opportunities : "market_2_id — CASCADE"
+    pair_markets ||--o{ triangular_opportunities : "market_3_id — CASCADE"
+    opportunities ||--o{ opportunity_events : "opportunity_id — ON DELETE SET NULL"
+    users ||--o{ opportunity_events : "user_id — CASCADE"

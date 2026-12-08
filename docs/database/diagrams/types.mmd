@@ -1,0 +1,33 @@
+flowchart LR
+    K["exchange_kind<br/>cex · dex"]
+    M["market_type<br/>spot · perp · dex"]
+    O["opportunity_type<br/>cross · triangular"]
+
+    K --> EX["exchanges.kind"]
+    M --> PM["pair_markets.market_type"]
+    O --> OP["opportunities.type"]
+    O --> EV["opportunity_events.type"]
+
+    subgraph UNIQUE["unique constraints"]
+        U1["users.username"]
+        U2["exchanges.name"]
+        U3["accounts(user_id, exchange_id, label)"]
+        U4["exchange_credentials(account_id, credential_key)"]
+        U5["pairs(base_symbol, quote_symbol)"]
+        U6["pair_markets(pair_id, exchange_id, market_type)"]
+        U7["tokens(chain, address)"]
+        U8["user_auth.email"]
+        U9["sessions.token_hash"]
+        U10["report_pairs(report_id, pair)"]
+        U11["report_routes(report_pair_id, buy_label, sell_label)"]
+    end
+
+    subgraph COMPOSITE["composite keys"]
+        C1["exchange_pair_mapping(pair_id, exchange_id)"]
+        C2["quote_history(pair_market_id, ts)"]
+        C3["cross_opportunity_exchanges(opportunity_id, exchange_id)"]
+        C4["cross_opportunities(opportunity_id)"]
+        C5["triangular_opportunities(opportunity_id)"]
+        C6["user_auth(user_id)"]
+        C7["latest_quotes(pair_market_id)"]
+    end

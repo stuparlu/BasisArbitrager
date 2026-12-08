@@ -4,3 +4,4 @@ from .scheduler import Scheduler, scheduler
 from .collector import Collector, collector
 from .hub import Client, Hub, hub
 from .feeds import Feeds, feeds
+from .triangular import Triangular, triangular

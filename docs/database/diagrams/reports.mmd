@@ -1,0 +1,58 @@
+erDiagram
+    reports {
+        bigint id PK
+        bigint user_id FK
+        text name
+        bigint period_from
+        bigint period_to
+        double min_net_bps
+        bigint pairs_checked
+        bigint samples
+        bigint created_at
+    }
+    report_pairs {
+        bigint id PK
+        bigint report_id FK
+        bigint pair_id FK
+        text pair
+        bigint samples
+        bigint hits
+        double max_net_bps
+        double avg_net_bps
+        bigint first_seen
+        bigint last_seen
+        double available_s
+        double longest_s
+        bigint windows
+        text best_route
+    }
+    report_routes {
+        bigint id PK
+        bigint report_pair_id FK
+        text buy_label
+        text sell_label
+        double buy_fee_bps
+        double sell_fee_bps
+        bigint hits
+        double max_net_bps
+        double avg_net_bps
+        bigint first_seen
+        bigint last_seen
+        double available_s
+        double longest_s
+    }
+    report_windows {
+        bigint id PK
+        bigint report_pair_id FK
+        bigint start_ts
+        bigint end_ts
+        double duration_s
+        double max_net_bps
+        text best_route
+    }
+
+    users ||--o{ reports : "user_id — CASCADE"
+    reports ||--o{ report_pairs : "report_id — CASCADE"
+    pairs ||--o{ report_pairs : "pair_id — SET NULL (label kept in pair)"
+    report_pairs ||--o{ report_routes : "report_pair_id — CASCADE"
+    report_pairs ||--o{ report_windows : "report_pair_id — CASCADE"

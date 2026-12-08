@@ -1,0 +1,18 @@
+flowchart LR
+    BADGE["badge.css<br/>.badge · .badge--ok · .badge--bad"]
+    BUTTON["button.css<br/>.btn · primary/secondary/danger/link · sm"]
+    CARD["card.css<br/>.card · --inner · --collapsible<br/>__toggle · __caret · __body"]
+    CHART["chart.css<br/>.chartbox · --tall · --zoom<br/>.tip · .legend"]
+    FIELD["field.css<br/>.field · --inline · .input<br/>--num/--mid/--sym/--wide/--full<br/>.form-row"]
+    BANNER["live-banner.css<br/>.live-banner"]
+    LOGIN["login.css<br/>.login · __form · __error"]
+    MODAL["modal.css<br/>.modal · --dialog · __msg · __actions"]
+    BOOK["orderbook.css<br/>.bk · .stats"]
+    SIDEBAR["sidebar.css<br/>.sidebar · __brand · __item<br/>__foot · __switch"]
+    TABLE["table.css<br/>.table · .table-wrap · .stale<br/>.alert-row · .settings-value"]
+    TABS["tabs.css<br/>.tabs · .tabs__tab · .is-active"]
+    TOAST["toast.css<br/>.toast-host · .toast · .toast--bad"]
+
+    FIELD --> INPUT["shared .input look<br/>native select/input"]
+    CARD --> LAYOUT["layout.css"]
+    TABLE --> LAYOUT

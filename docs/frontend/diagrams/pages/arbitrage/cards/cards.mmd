@@ -1,0 +1,30 @@
+classDiagram
+    class OpportunityCard {
+        +int id
+        +Element el
+        +Element head
+        +Element body
+        +Element label
+        +Element summary
+        +setHeader(...content)
+        +setSummary(...content)
+        +setEnabled(enabled)
+        +update(data, ctx)
+        +tick(now)
+    }
+    class CrossExchangeOpportunityCard {
+        +object data
+        +Element mini
+        +update(w, now, dex)
+        +detail() modal
+        +tick()
+    }
+    class TriangularOpportunityCard {
+        +object data
+        +Element mini
+        +update(w)
+        +detail() modal
+    }
+
+    OpportunityCard <|-- CrossExchangeOpportunityCard
+    OpportunityCard <|-- TriangularOpportunityCard

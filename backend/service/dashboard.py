@@ -5,7 +5,9 @@ from dataclasses import asdict
 from ..engine import collector, feeds
 from ..engine.graph import buy_edge, evaluate, market_edges, sell_edge
 from ..repository import quotes, settings, users, watchlist
-from . import costs, cycles
+from . import costs, triangular
+from ..strings import T
+from ..util.errors import NotFound
 
 
 def _edges(m, base="BASE", quote="QUOTE", now_ms=None):
@@ -65,5 +67,5 @@ def watch_view(user_id):
 
 
 def dashboard(user_id):
-    if not users.get(user_id): raise LookupError(f"user {user_id} not found")
-    return {"state": collector.snapshot(), "watches": watch_view(user_id), "cycles": cycles.dex_cycles(user_id)}
+    if not users.get(user_id): raise NotFound(T.errors.dashboard.userNotFound, user_id=user_id)
+    return {"state": collector.snapshot(), "watches": watch_view(user_id), "triangles": triangular.view(user_id)}

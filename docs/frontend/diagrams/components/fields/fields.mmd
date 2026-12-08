@@ -1,0 +1,41 @@
+classDiagram
+    class Field {
+        +object opts
+        +Element input
+        +Element el
+        +widthClass() str
+        +mount(control, captionAfter) Field
+        +str value
+        +bool disabled
+        +focus() Field
+        +onChange(fn) Field
+    }
+    class TextField {
+        +str text
+        +clear() TextField
+    }
+    class PasswordField
+    class NumberField {
+        +float|None number
+    }
+    class SelectField {
+        +Dropdown dropdown
+        +float|None number
+        +setOptions(options, opts) SelectField
+    }
+    class CheckboxField {
+        +bool value
+    }
+    class CheckGroup {
+        +list boxes
+        +Element el
+        +list value
+        +setOptions(options, selected) CheckGroup
+    }
+
+    Field <|-- TextField
+    TextField <|-- PasswordField
+    Field <|-- NumberField
+    Field <|-- SelectField
+    Field <|-- CheckboxField
+    SelectField ..> Dropdown : wraps

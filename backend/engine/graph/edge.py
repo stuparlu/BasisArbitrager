@@ -1,16 +1,19 @@
-"""Assets and edges: the vocabulary every arbitrage calculation shares (docs/dex-arbitrage-plan.md section 4).
+"""Assets and edges: the vocabulary every arbitrage calculation shares.
 An ASSET is a node, named by an asset key: a plain upper-case symbol for a CEX asset ('BTC') or `chain:address` for a token ('solana:So111...').
 An EDGE is one directed swap `from_asset -> to_asset` at a venue, as quoted at one instant. A CEX market gives two edges (buy the base at the ask,
 sell it at the bid), a DEX market two edges at the quoted size. Pure data and arithmetic: no I/O."""
 from typing import NamedTuple
 
+from ...strings import T
+from ...util.errors import BadRequest
+
 
 def asset_key(symbol=None, *, chain=None, address=None):
     """'BTC' for a CEX asset (`asset_key("btc")`), 'solana:<address>' for a token (`asset_key(chain="solana", address=...)`)."""
     if chain or address:
-        if not (chain and address) or symbol: raise ValueError("a token key needs chain and address, and no symbol")
+        if not (chain and address) or symbol: raise BadRequest(T.errors.graph.tokenKey)
         return f"{chain.strip().lower()}:{address.strip()}"
-    if not symbol or not symbol.strip(): raise ValueError("an asset key needs a symbol")
+    if not symbol or not symbol.strip(): raise BadRequest(T.errors.graph.assetKey)
     return symbol.strip().upper()
 
 

@@ -6,6 +6,8 @@ opportunity at the quoted instant, never profit."""
 from typing import NamedTuple
 
 from .edge import Edge
+from ...strings import T
+from ...util.errors import BadRequest
 
 
 class PathResult(NamedTuple):
@@ -28,14 +30,14 @@ def evaluate(path, now_ms=None, *, max_skew_ms=None, compound=False) -> PathResu
     compound=True (triangles): net = gross * product of (1 - cost) - 1, each leg paying its cost on what it handles.
     `now_ms` switches the age check on (an edge older than its max_age_ms is a problem); `max_skew_ms` the spread between leg timestamps."""
     path = tuple(path)
-    if not path: raise ValueError("an empty path")
+    if not path: raise BadRequest(T.errors.graph.emptyPath)
     for a, b in zip(path, path[1:]):
-        if a.to_asset != b.from_asset: raise ValueError(f"the path is not connected: {a.to_asset} -> {b.from_asset}")
-    if path[0].from_asset != path[-1].to_asset: raise ValueError(f"the path does not close: {path[0].from_asset} .. {path[-1].to_asset}")
+        if a.to_asset != b.from_asset: raise BadRequest(T.errors.graph.notConnected, a=a.to_asset, b=b.from_asset)
+    if path[0].from_asset != path[-1].to_asset: raise BadRequest(T.errors.graph.notClosed, a=path[0].from_asset, b=path[-1].to_asset)
     mult, scale, cap, costs, kept = 1.0, 1.0, float("inf"), 0.0, 1.0
     unknown = False
     for e in path:
-        if e.rate <= 0: raise ValueError(f"edge {e.from_asset}->{e.to_asset} at {e.venue} has no positive rate")
+        if e.rate <= 0: raise BadRequest(T.errors.graph.noRate, a=e.from_asset, b=e.to_asset, venue=e.venue)
         if e.max_in is None: unknown = True
         else: cap = min(cap, e.max_in / scale)                 # `scale` = how much of e.from_asset one unit of the start asset has become
         scale *= e.rate; mult *= e.rate

@@ -9,6 +9,8 @@ import json, time, zlib
 from ..repository import database as repo, settings
 from .. import db
 from ..db import engine
+from ..strings import T
+from ..util.errors import BadRequest
 
 FORMAT = 1
 APP = "basisarbitrager"                                    # written into line 1 of every backup
@@ -50,9 +52,9 @@ def _lines(fileobj):
             buf += d.decompress(chunk)
             while (i := buf.find(b"\n")) >= 0:
                 yield buf[:i]; buf = buf[i + 1:]
-            if len(buf) > MAX_LINE: raise ValueError("damaged backup: a line is too long")
+            if len(buf) > MAX_LINE: raise BadRequest(T.errors.database.lineTooLong)
         buf += d.flush()
-    except zlib.error: raise ValueError("this is not a basisarbitrager backup (it is not a valid .gz file)")
+    except zlib.error: raise BadRequest(T.errors.database.notGzip)
     if buf.strip(): yield buf
 
 
@@ -61,23 +63,23 @@ def _items(fileobj, counts):
     for raw in _lines(fileobj):
         if not raw.strip(): continue
         try: o = json.loads(raw)
-        except ValueError: raise ValueError("damaged backup: a line is not valid JSON")
+        except ValueError: raise BadRequest(T.errors.database.lineNotJson)
         if first:
             first = False
-            if o.get("app") not in APPS or o.get("format") != FORMAT: raise ValueError("this is not a basisarbitrager backup of a supported format")
+            if o.get("app") not in APPS or o.get("format") != FORMAT: raise BadRequest(T.errors.database.unsupportedFormat)
             mine = repo.migrations()
             if o.get("migrations") != mine:
-                raise ValueError(f"the backup has schema {o.get('migrations')} but this database is at {mine}: load it into a backend of the same version")
+                raise BadRequest(T.errors.database.schemaMismatch, backup=o.get('migrations'), mine=mine)
             continue
-        if ended: raise ValueError("damaged backup: data after the end marker")
+        if ended: raise BadRequest(T.errors.database.dataAfterEnd)
         if o.get("end"):
             ended = True
-            if o.get("rows") != counts: raise ValueError("damaged backup: row counts do not match")
+            if o.get("rows") != counts: raise BadRequest(T.errors.database.countsMismatch)
             continue
         counts[o["t"]] = counts.get(o["t"], 0) + len(o["r"])
         yield o["t"], o["c"], o["r"]
-    if first: raise ValueError("the backup file is empty")
-    if not ended: raise ValueError("the backup is incomplete (no end marker): nothing was changed")
+    if first: raise BadRequest(T.errors.database.empty)
+    if not ended: raise BadRequest(T.errors.database.incomplete)
 
 
 def load(fileobj):

@@ -1,4 +1,5 @@
 import { h } from '../../core/dom.js';
+import { S } from '../../strings.js';
 import { Dropdown } from '../dropdown.js';
 import { Field } from './field.js';
 
@@ -16,7 +17,7 @@ export class SelectField extends Field {
 /** A set of check boxes (e.g. one per exchange). options: [{value, label}] with number values.
  *  `.value` is the array of checked values; `.setOptions(options, selected)` rebuilds it. */
 export class CheckGroup {
-  constructor({options = [], selected = [], empty = 'nothing to choose from'} = {}) {
+  constructor({options = [], selected = [], empty = S.components.select.empty} = {}) {
     this.empty = empty;
     this.el = h('div', {class: 'chips'});
     this.setOptions(options, selected);

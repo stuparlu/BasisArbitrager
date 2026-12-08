@@ -1,6 +1,8 @@
 from ..db import IntegrityError, tx
 from ..entity import Account
 from ._util import need, now
+from ..strings import T
+from ..util.errors import BadRequest, NotFound
 
 _SQL = """SELECT a.id, a.user_id, a.exchange_id, a.label, a.is_demo, a.enabled, u.username AS user, e.name AS exchange
           FROM accounts a JOIN users u ON u.id=a.user_id JOIN exchanges e ON e.id=a.exchange_id"""
@@ -26,31 +28,31 @@ def get(aid):
 
 def add(user_id, exchange_id, label, is_demo=False):
     with tx() as c:
-        need(c, "users", user_id, "user"); need(c, "exchanges", exchange_id, "exchange")
+        need(c, "users", user_id); need(c, "exchanges", exchange_id)
         try: i = c.execute("INSERT INTO accounts(user_id, exchange_id, label, is_demo, created_at) VALUES(?,?,?,?,?)", (user_id, exchange_id, label, int(bool(is_demo)), now())).lastrowid
-        except IntegrityError: raise ValueError("this user already has an account with that label on that exchange")
+        except IntegrityError: raise BadRequest(T.errors.accounts.exists)
     return get(i)
 
 
 def update(aid, label=None, is_demo=None, enabled=None):
     with tx() as c:
-        need(c, "accounts", aid, "account")
+        need(c, "accounts", aid)
         try:
             if label is not None: c.execute("UPDATE accounts SET label=? WHERE id=?", (label, aid))
             if is_demo is not None: c.execute("UPDATE accounts SET is_demo=? WHERE id=?", (int(bool(is_demo)), aid))
             if enabled is not None: c.execute("UPDATE accounts SET enabled=? WHERE id=?", (int(bool(enabled)), aid))
-        except IntegrityError: raise ValueError("duplicate account label")
+        except IntegrityError: raise BadRequest(T.errors.accounts.duplicateLabel)
     return get(aid)
 
 
 def delete(aid):
-    with tx() as c: need(c, "accounts", aid, "account"); c.execute("DELETE FROM accounts WHERE id=?", (aid,))
+    with tx() as c: need(c, "accounts", aid); c.execute("DELETE FROM accounts WHERE id=?", (aid,))
 
 
 def set_credentials(account_id, creds):
     """creds: {credential_key: value}, already validated. Upserts one row per key; keys not mentioned are kept."""
     with tx() as c:
-        a = need(c, "accounts", account_id, "account")
+        a = need(c, "accounts", account_id)
         for k, v in creds.items():
             c.execute("""INSERT INTO exchange_credentials(account_id, exchange_id, credential_key, credential_value, created_at) VALUES(?,?,?,?,?)
                          ON CONFLICT(account_id, credential_key) DO UPDATE SET credential_value=excluded.credential_value""", (account_id, a["exchange_id"], k, v, now()))
@@ -59,7 +61,7 @@ def set_credentials(account_id, creds):
 
 def delete_credential(account_id, key):
     with tx() as c:
-        if not c.execute("DELETE FROM exchange_credentials WHERE account_id=? AND credential_key=?", (account_id, key)).rowcount: raise LookupError(f"account {account_id} has no credential '{key}'")
+        if not c.execute("DELETE FROM exchange_credentials WHERE account_id=? AND credential_key=?", (account_id, key)).rowcount: raise NotFound(T.errors.accounts.noCredential, id=account_id, key=key)
     return get(account_id)
 
 

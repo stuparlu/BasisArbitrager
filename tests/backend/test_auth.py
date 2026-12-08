@@ -8,6 +8,7 @@ from backend.service import auth as auth_service, users as users_service
 from . import helpers as H
 from .conftest import ADMIN_PASSWORD
 from .test_app import ROUTES
+from .conftest import D
 
 PW = "bob-password-123"
 
@@ -31,8 +32,8 @@ def test_first_start_admin_can_log_in_but_must_change_the_password(anon):
     s, u = anon.login("admin", ADMIN_PASSWORD)
     assert s == 200 and u["username"] == "admin" and u["is_admin"] and u["must_change_password"] and "password_hash" not in u
     assert anon.get("/api/auth/me")[0] == 200
-    assert anon.get("/api/exchanges") == (403, {"detail": "password change required"})          # server-side, not only a modal
-    assert anon.post("/api/auth/password", {"current_password": "wrong-password", "new_password": "a-new-password-1"}) == (400, {"detail": "the current password is wrong"})
+    assert anon.get("/api/exchanges") == (403, D("password change required"))          # server-side, not only a modal
+    assert anon.post("/api/auth/password", {"current_password": "wrong-password", "new_password": "a-new-password-1"}) == (400, D("the current password is wrong"))
     assert anon.post("/api/auth/password", {"current_password": ADMIN_PASSWORD, "new_password": "short"})[0] == 400
     assert anon.post("/api/auth/password", {"current_password": ADMIN_PASSWORD, "new_password": ADMIN_PASSWORD})[0] == 400
     assert anon.post("/api/auth/password", {"current_password": ADMIN_PASSWORD, "new_password": "a-new-password-1"}) == (200, {"changed": True})
@@ -50,7 +51,7 @@ def test_failures_look_identical_and_never_leak(client):
     make_user(); make_user("dora", None, None)                      # dora has no password
     make_user("eve", "eve@x.io", PW); users_repo.update(users_repo.list_all()[-1].id, is_active=False)
     bodies = {repr(client.fork().login(i, p)) for i, p in [("bob", "wrong-password-x"), ("nobody", PW), ("dora", PW), ("eve", PW), ("", "x"), ("bob", "")]}
-    assert bodies == {repr((401, {"detail": "invalid credentials"}))}
+    assert bodies == {repr((401, {"detail": "invalid credentials", "error": {"key": "errors.auth.invalidCredentials", "params": {}}}))}
     assert client.fork().post("/api/auth/login", {"login": "bob"})[0] == 422
 
 
@@ -177,7 +178,7 @@ def test_there_is_no_sign_up(client, anon):
     assert anon.post("/api/users", {"username": "mallory", "password": "mallory-password-1"})[0] == 401
     assert anon.post("/api/auth/register", {"username": "x"})[0] in (404, 405)
     u, b = bob_client(client)
-    assert b.post("/api/users", {"username": "mallory", "password": "mallory-password-1"}) == (403, {"detail": "administrator only"})
+    assert b.post("/api/users", {"username": "mallory", "password": "mallory-password-1"}) == (403, D("administrator only"))
 
 
 def test_normal_user_is_limited(client):
@@ -241,8 +242,8 @@ def test_reports_are_private(client, fakes):
 def test_admin_creates_and_edits_users(client):
     s, u = client.post("/api/users", {"username": "bob", "email": " Bob@Example.com ", "password": PW})
     assert s == 200 and u["email"] == "bob@example.com" and u["has_password"] and u["must_change_password"] and not u["is_admin"] and u["is_active"] and "password_hash" not in u
-    assert client.post("/api/users", {"username": "bob2", "email": "bob@example.com", "password": PW}) == (400, {"detail": "e-mail 'bob@example.com' is already used"})
-    assert client.post("/api/users", {"username": "bob", "password": PW}) == (400, {"detail": "user 'bob' already exists"})
+    assert client.post("/api/users", {"username": "bob2", "email": "bob@example.com", "password": PW}) == (400, D("e-mail 'bob@example.com' is already used"))
+    assert client.post("/api/users", {"username": "bob", "password": PW}) == (400, D("user 'bob' already exists"))
     assert client.post("/api/users", {"username": "x1", "password": "short"})[0] == 400
     assert client.post("/api/users", {"username": "x2", "email": "not-an-email", "password": PW})[0] == 400
     s, u2 = client.post("/api/users", {"username": "nopass"}); assert s == 200 and not u2["has_password"] and client.fork().login("nopass", "")[0] == 401
@@ -259,12 +260,12 @@ def test_min_password_length_is_a_setting(client):
 
 
 def test_last_admin_is_protected(client):
-    assert client.delete("/api/users/1") == (400, {"detail": "there must be at least one active administrator"})
+    assert client.delete("/api/users/1") == (400, D("there must be at least one active administrator"))
     assert client.patch("/api/users/1", {"is_admin": False})[0] == 400 and client.patch("/api/users/1", {"is_active": False})[0] == 400
     assert client.get("/api/auth/me")[0] == 200 and users_repo.get(1).is_admin and users_repo.get(1).is_active          # rolled back
     u = make_user(admin=True)
     b = client.fork(); b.login("bob", PW)
-    assert client.patch("/api/users/1", {"is_admin": False})[0] == 200 and b.delete(f"/api/users/{u.id}") == (400, {"detail": "there must be at least one active administrator"})
+    assert client.patch("/api/users/1", {"is_admin": False})[0] == 200 and b.delete(f"/api/users/{u.id}") == (400, D("there must be at least one active administrator"))
 
 
 # ---- bootstrap, backup, reset

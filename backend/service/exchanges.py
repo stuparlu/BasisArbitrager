@@ -3,6 +3,8 @@ from dataclasses import replace
 from ..engine import exchanges as adapters, feeds
 from ..repository import exchanges as repo
 from . import validation as v
+from ..strings import T
+from ..util.errors import BadRequest, NotFound
 
 
 def _flag(e):
@@ -18,21 +20,21 @@ def _kind_chain(kind, chain):
     """(kind, chain) as stored: a dex names its chain, a cex has none."""
     kind = v.kind(kind)
     if kind == "dex":
-        if not chain: raise ValueError("a dex needs its chain (solana, ethereum, ...)")
+        if not chain: raise BadRequest(T.errors.exchanges.chainRequired)
         return kind, v.chain(chain)
-    if chain: raise ValueError("only a dex has a chain")
+    if chain: raise BadRequest(T.errors.exchanges.chainOnlyDex)
     return kind, None
 
 
 def _check_chain(name, chain):
     """An adapter that knows which chains it can quote refuses an exchange row on any other."""
     a = adapters.get(name)
-    if chain and a and getattr(a, "chains", None) and chain not in a.chains: raise ValueError(f"{name} cannot quote chain '{chain}' (it supports: {', '.join(a.chains)})")
+    if chain and a and getattr(a, "chains", None) and chain not in a.chains: raise BadRequest(T.errors.exchanges.chainUnsupported, name=name, chain=chain, chains=', '.join(a.chains))
 
 
 def add_exchange(name, kind, api_base, chain=None):
     name = (name or "").strip().lower()
-    if not name or len(name) > 32 or not name.replace("-", "").replace("_", "").isalnum(): raise ValueError("name must be 1-32 chars: a-z, 0-9, '-' or '_'")
+    if not name or len(name) > 32 or not name.replace("-", "").replace("_", "").isalnum(): raise BadRequest(T.errors.exchanges.badName)
     kind, chain = _kind_chain(kind, chain); _check_chain(name, chain)
     return _flag(repo.add(name, kind, v.url(api_base), chain))
 
@@ -40,9 +42,9 @@ def add_exchange(name, kind, api_base, chain=None):
 def patch_exchange(eid, enabled=None, api_base=None, kind=None, stream_enabled=None, chain=None):
     if stream_enabled:
         e = repo.get(eid)
-        if not e: raise LookupError(f"exchange {eid} not found")
+        if not e: raise NotFound(T.errors.exchanges.notFound, id=eid)
         a = adapters.get(e.name)
-        if not (a and a.streamable): raise ValueError(f"exchange '{e.name}' has no websocket feed (no adapter that streams)")
+        if not (a and a.streamable): raise BadRequest(T.errors.exchanges.noStream, name=e.name)
     if kind is not None: kind, chain = _kind_chain(kind, chain)
     elif chain is not None: chain = v.chain(chain)
     if chain:

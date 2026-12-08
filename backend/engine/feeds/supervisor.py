@@ -2,6 +2,7 @@
 import asyncio, logging, threading, time
 
 from ...repository import exchanges as exchanges_repo, settings
+from ...strings import T
 from .. import exchanges as adapters
 from ..hub import hub
 from . import common
@@ -115,7 +116,7 @@ class Feeds:
         watched = self._watched if on else []
         for e in exs:
             a = adapters.get(e.name)
-            why = "" if not e.stream_enabled else "feeds master switch is off" if not settings.value("feed.enabled") else "collector is off" if not settings.value("collector.enabled") else "exchange is disabled" if not e.enabled else ""
+            why = "" if not e.stream_enabled else T.feeds.reason.masterOff if not settings.value("feed.enabled") else T.feeds.reason.collectorOff if not settings.value("collector.enabled") else T.feeds.reason.exchangeDisabled if not e.enabled else ""
             info[e.name] = dict(supported=bool(a and a.streamable), active=bool(on and e.enabled and e.stream_enabled), enabled=e.stream_enabled, markets=0, capped=0, reason=why)      # reason: why a switched-on exchange is not streaming
         for e in exs:
             i, a = info[e.name], adapters.get(e.name)
@@ -171,7 +172,7 @@ class Feeds:
             while True:
                 try: await self._reconcile()
                 except asyncio.CancelledError: raise
-                except Exception: log.exception("feeds: plan failed")
+                except Exception: log.exception(T.log.feed.planFailed)
                 try: await asyncio.wait_for(self._poke.wait(), PLAN_EVERY_S)
                 except asyncio.TimeoutError: pass
                 self._poke.clear()

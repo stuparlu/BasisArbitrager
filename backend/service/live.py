@@ -9,6 +9,8 @@ from urllib.parse import urlsplit
 from ..engine import collector, hub
 from ..repository import quotes, settings
 from . import access, auth, books, dashboard as dash
+from ..strings import T
+from ..util.errors import BadRequest, NotFound
 
 TOPICS = ("dashboard", "state", "book", "changed")
 MAX_MESSAGE = 4096
@@ -31,7 +33,7 @@ def check_origin(origin, host, forwarded_host=None):
     if not origin: return
     try: o = urlsplit(origin).netloc.lower()
     except ValueError: o = ""
-    if not o or o not in {_host(host), _host(forwarded_host)} - {""}: raise Refused(4403, "origin not allowed")
+    if not o or o not in {_host(host), _host(forwarded_host)} - {""}: raise Refused(4403, T.ws.close.originNotAllowed)
 
 
 def authenticate(cookie, origin, host, forwarded_host=None):
@@ -43,37 +45,37 @@ def authenticate(cookie, origin, host, forwarded_host=None):
 def recheck(cookie):
     """Same test again while the socket is open: -> (user, session_id) or Refused."""
     r = auth.session_user(cookie)
-    if not r: raise Refused(4401, "not logged in")
-    if r[0].must_change_password: raise Refused(4403, "password change required")
+    if not r: raise Refused(4401, T.ws.close.notLoggedIn)
+    if r[0].must_change_password: raise Refused(4403, T.ws.close.passwordChange)
     return r
 
 
 # ---- what a message may ask for
 def _int(v, what):
-    if isinstance(v, bool) or not isinstance(v, int): raise ValueError(f"{what} must be a whole number")
+    if isinstance(v, bool) or not isinstance(v, int): raise BadRequest(T.errors.live.wholeNumber, what=what)
     return v
 
 
 def parse(user, msg):
     """Validated subscription request -> (topic, params, key). ValueError / PermissionError / LookupError carry the message for the browser."""
     topic = msg.get("topic")
-    if topic not in TOPICS: raise ValueError(f"unknown topic: {topic!r}")
+    if topic not in TOPICS: raise BadRequest(T.errors.live.unknownTopic, topic=repr(topic))
     if topic == "dashboard":
-        uid = access.scope(user, None if msg.get("user_id") is None else _int(msg["user_id"], "user_id"))
+        uid = access.scope(user, None if msg.get("user_id") is None else _int(msg["user_id"], T.errors.common.what.userId))
         return topic, {"user_id": uid}, f"dashboard:{uid}"
     if topic == "book":
-        mid = _int(msg.get("market_id"), "market_id"); depth = _int(msg.get("depth", 20), "depth"); depth = max(1, min(depth, settings.value("book.max_depth")))
-        if not quotes.get_market(mid): raise LookupError(f"market {mid} not found")
+        mid = _int(msg.get("market_id"), T.errors.common.what.marketId); depth = _int(msg.get("depth", 20), T.errors.common.what.depth); depth = max(1, min(depth, settings.value("book.max_depth")))
+        if not quotes.get_market(mid): raise NotFound(T.errors.live.marketNotFound, mid=mid)
         return topic, {"market_id": mid, "depth": depth}, f"book:{mid}:{depth}"
     return topic, {}, topic
 
 
 def decode(text):
     """One text frame -> dict, or ValueError."""
-    if len(text) > MAX_MESSAGE: raise ValueError("message too long")
+    if len(text) > MAX_MESSAGE: raise BadRequest(T.errors.live.tooLong)
     try: msg = json.loads(text)
-    except ValueError: raise ValueError("message is not JSON")
-    if not isinstance(msg, dict) or not isinstance(msg.get("op"), str): raise ValueError("message needs an op")
+    except ValueError: raise BadRequest(T.errors.live.notJson)
+    if not isinstance(msg, dict) or not isinstance(msg.get("op"), str): raise BadRequest(T.errors.live.needOp)
     return msg
 
 

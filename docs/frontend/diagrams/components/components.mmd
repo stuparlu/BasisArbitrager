@@ -1,0 +1,53 @@
+flowchart LR
+    subgraph PRIMITIVES["primitives"]
+        BADGE["Badge(content, tone)<br/>Chips(...items)"]
+        BUTTON["Button({label, variant, size, submit, onClick})<br/>setVariant · setLabel · CloseButton<br/>whileBusy"]
+        CARD["Card({title, meta, collapsible}, ...children)<br/>Note(text)"]
+        STATS["StatsRow(items)"]
+        TABS["Tabs({tabs})<br/>setActive(id)"]
+        SIDEBAR["Sidebar({brand, subtitle, items, footer})<br/>setActive(id)"]
+    end
+
+    subgraph DATA["data display"]
+        TABLE["DataTable({columns, rows, empty, minWidth, class})<br/>updateTable · showTable<br/>actionsColumn(render)"]
+        CHART["LineChart({...})<br/>Legend(...)"]
+        BOOK["OrderBook({market, depth})"]
+        COLL["CollectorStatus()<br/>start · stop"]
+        FEED["FeedState(exchange, state)<br/>updateFeedStates(root, states)"]
+    end
+
+    subgraph FORMS["forms and dialogs"]
+        FORM["Form({onSubmit, layout, class}, ...children)<br/>FormRow(...)"]
+        DROPDOWN["Dropdown({...})"]
+        DIALOG["dialog({...})<br/>askConfirm · askInput · askPassword<br/>openModal({title, content})"]
+        PASSWORD["PasswordForm({extra, onDone})"]
+        TOAST["toast(message, tone)<br/>act(fn, okMessage)"]
+        SETCARD["SettingsCard({title, ...})"]
+    end
+
+    subgraph CARDCLASS["opportunity cards"]
+        OPCARD["OpportunityCard<br/>id · el · head · body · label · summary<br/>setHeader · setSummary · setEnabled<br/>update · tick"]
+        CROSS["CrossExchangeOpportunityCard"]
+        TRI["TriangularOpportunityCard"]
+    end
+
+    subgraph FIELDS["components/fields"]
+        FIELD["Field<br/>label · input · el · err<br/>mount · focus · onChange"]
+        TEXT["TextField · PasswordField · NumberField"]
+        SELECT["SelectField · CheckGroup"]
+        CHECK["CheckboxField"]
+    end
+
+    BADGE --> DOM["core/dom h / render"]
+    BUTTON --> DOM
+    CARD --> DOM
+    TABLE --> DOM
+    FORM --> FIELD
+    PASSWORD --> FORM
+    SETCARD --> CARD
+    OPCARD --> CARD
+    CROSS --> OPCARD
+    TRI --> OPCARD
+    TEXT -. "subclass" .-> FIELD
+    SELECT -. "subclass" .-> FIELD
+    CHECK -. "subclass" .-> FIELD

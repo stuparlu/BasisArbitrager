@@ -1,4 +1,5 @@
 import { api } from '../../../api/index.js';
+import { S, fill } from '../../../strings.js';
 import { Badge } from '../../../components/badge.js';
 import { Button } from '../../../components/button.js';
 import { Card, Note } from '../../../components/card.js';
@@ -8,67 +9,74 @@ import { CheckboxField, PasswordField, TextField } from '../../../components/fie
 import { Form } from '../../../components/form.js';
 import { act, toast } from '../../../components/toast.js';
 import { h, render } from '../../../core/dom.js';
-import { lifecycle } from '../../../core/lifecycle.js';
+import { View } from '../../../core/view.js';
 import { refreshUsers, session } from '../../../core/session.js';
 
 const when = ms => ms ? new Date(ms).toLocaleString() : '–';
 
 /** Users of the app. Only an administrator creates accounts and sets passwords: there is no sign-up and no e-mail verification. */
-export function createUsers() {
+export class UsersView extends View {
+  constructor() {
+    super({id: 'users', label: S.nav.tabs.admin.users});
   const tableHost = h('div');
-  const name = new TextField({label: 'Username', placeholder: 'username'}), email = new TextField({label: 'E-mail (optional)', placeholder: 'name@example.com', width: 'wide'});
-  const password = new PasswordField({label: 'Password', width: 'mid'}), admin = new CheckboxField({label: 'administrator'});
-  const el = h('section', {}, h('h1', {text: 'Users'}), Card({title: 'Users'}, tableHost,
-      Note('Users log in with their username or e-mail and a password. A password you set here must be changed by the user at the next login. Setting a password, deactivating or deleting a user ends their sessions. The last active administrator cannot be removed.')),
-    Card({title: 'Create user'}, Form({onSubmit: add}, name.el, email.el, password.el, admin.el, Button({label: 'Create user', submit: true})),
-      Note('The password needs the minimum length set in Admin > Settings (Authentication).')));
+  const name = new TextField({label: S.admin.users.label.username, placeholder: S.admin.users.placeholder.username}), email = new TextField({label: S.admin.users.label.email, placeholder: S.admin.users.placeholder.email, width: 'wide'});
+  const password = new PasswordField({label: S.common.label.password, width: 'mid'}), admin = new CheckboxField({label: S.admin.users.label.admin});
+  const el = h('section', {}, h('h1', {text: S.nav.tabs.admin.users}), Card({title: S.common.label.users}, tableHost,
+      Note(S.admin.users.note.users)),
+    Card({title: S.admin.users.title.createUser}, Form({onSubmit: add}, name.el, email.el, password.el, admin.el, Button({label: S.admin.users.btn.createUser, submit: true})),
+      Note(S.admin.users.note.createUser)));
 
-  const life = lifecycle();
+  const life = this.life;
   async function load() { await refreshUsers(); draw(); }
 
   const flag = (u, key) => new CheckboxField({checked: u[key]}).onChange(async ev => { if (!await act(() => api.users.patch(u.id, {[key]: ev.target.checked}))) { ev.target.checked = !ev.target.checked; return; } load(); }).el;
 
   function draw() {
-    showTable(tableHost, {rows: session.users, empty: 'no users', columns: [
-      {label: 'ID', key: 'id'},
-      {label: 'Username', align: 'left', render: u => [u.username, u.id === session.activeId ? [' ', Badge('you', 'ok')] : null]},
-      {label: 'E-mail', align: 'left', render: u => u.email ?? '–'},
-      {label: 'Admin', render: u => flag(u, 'is_admin')}, {label: 'Active', render: u => flag(u, 'is_active')},
-      {label: 'Password', render: u => !u.has_password ? Badge('none', 'bad') : u.must_change_password ? Badge('must change') : Badge('set', 'ok')},
-      {label: 'Last login', render: u => when(u.last_login_at)},
-      {label: 'Accounts', key: 'accounts_count'}, {label: 'Watching', key: 'watchlist_count'},
+    showTable(tableHost, {rows: session.users, empty: S.admin.users.empty.users, columns: [
+      {label: S.admin.users.col.id, key: 'id'},
+      {label: S.admin.users.col.username, align: 'left', render: u => [u.username, u.id === session.activeId ? [' ', Badge(S.admin.users.badge.you, 'ok')] : null]},
+      {label: S.admin.users.col.email, align: 'left', render: u => u.email ?? '–'},
+      {label: S.admin.users.col.admin, render: u => flag(u, 'is_admin')}, {label: S.admin.users.col.active, render: u => flag(u, 'is_active')},
+      {label: S.common.label.password, render: u => !u.has_password ? Badge(S.admin.users.badge.none, 'bad') : u.must_change_password ? Badge(S.admin.users.badge.mustChange) : Badge(S.admin.users.badge.set, 'ok')},
+      {label: S.admin.users.col.lastLogin, render: u => when(u.last_login_at)},
+      {label: S.common.label.accounts, key: 'accounts_count'}, {label: S.common.label.watching, key: 'watchlist_count'},
       actionsColumn(u => [
-        Button({label: 'Rename', variant: 'secondary', size: 'sm', onClick: () => rename(u)}),
-        Button({label: 'E-mail', variant: 'secondary', size: 'sm', onClick: () => setEmail(u)}),
-        Button({label: 'Set password', variant: 'secondary', size: 'sm', onClick: () => setPassword(u)}),
-        Button({label: 'Delete', variant: 'danger', size: 'sm', onClick: () => remove(u)}),
+        Button({label: S.admin.users.btn.rename, variant: 'secondary', size: 'sm', onClick: () => rename(u)}),
+        Button({label: S.admin.users.btn.email, variant: 'secondary', size: 'sm', onClick: () => setEmail(u)}),
+        Button({label: S.admin.users.btn.setPassword, variant: 'secondary', size: 'sm', onClick: () => setPassword(u)}),
+        Button({label: S.common.btn.delete, variant: 'danger', size: 'sm', onClick: () => remove(u)}),
       ]),
     ]});
 
   }
 
   async function rename(u) {
-    const n = await askInput('New username:', u.username, 'Rename user');
-    if (n != null && await act(() => api.users.rename(u.id, n), 'Renamed')) load();
+    const n = await askInput(S.admin.users.prompt.newUsername, u.username, S.admin.users.title.renameUser);
+    if (n != null && await act(() => api.users.rename(u.id, n), S.admin.users.msg.renamed)) load();
   }
   async function setEmail(u) {
-    const e = await askInput('E-mail (empty removes it):', u.email ?? '', 'E-mail of ' + u.username);
-    if (e != null && await act(() => api.users.patch(u.id, {email: e.trim() || null}), 'E-mail saved')) load();
+    const e = await askInput(S.admin.users.prompt.email, u.email ?? '', fill(S.admin.users.title.emailOf, {name: u.username}));
+    if (e != null && await act(() => api.users.patch(u.id, {email: e.trim() || null}), S.admin.users.msg.emailSaved)) load();
   }
   async function setPassword(u) {
-    const p = await askPassword(`New password for "${u.username}". They must change it at the next login and every session of theirs ends.`, 'Set password');
-    if (p != null && await act(() => api.users.setPassword(u.id, p), 'Password set')) load();
+    const p = await askPassword(fill(S.admin.users.prompt.password, {name: u.username}), S.admin.users.title.setPassword);
+    if (p != null && await act(() => api.users.setPassword(u.id, p), S.admin.users.msg.passwordSet)) load();
   }
   async function remove(u) {
-    if (!await askConfirm(`Delete user "${u.username}"?\n\nThis also deletes ${u.accounts_count} account(s) with their credentials, ${u.watchlist_count} watchlist row(s), their reports and their login sessions. This cannot be undone.`, 'Delete user')) return;
-    if (await act(() => api.users.remove(u.id), `${u.username} deleted`)) load();
+    if (!await askConfirm(fill(S.admin.users.confirm.delete, {name: u.username, accounts: u.accounts_count, watchlist: u.watchlist_count}), S.admin.users.title.deleteUser)) return;
+    if (await act(() => api.users.remove(u.id), fill(S.admin.users.msg.deleted, {name: u.username}))) load();
   }
   async function add() {
-    if (!name.text) { toast('Enter a username', 'bad'); return; }
-    if (await act(() => api.users.add({username: name.text, email: email.text || null, password: password.value || null, is_admin: admin.value}), 'User created')) {
+    if (!name.text) { toast(S.admin.users.msg.enterUsername, 'bad'); return; }
+    if (await act(() => api.users.add({username: name.text, email: email.text || null, password: password.value || null, is_admin: admin.value}), S.admin.users.msg.created)) {
       name.clear(); email.clear(); password.clear(); admin.input.checked = false; load();
     }
   }
 
-  return {id: 'users', label: 'Users', el, show() { life.stop(); load().catch(e => toast(e.message, 'bad')); life.changed(['users'], () => load().catch(() => {})); }, hide() { life.stop(); }};
+    this.el = el;
+    this.onShow = () => {
+      load().catch(e => toast(e.message, 'bad'));
+      life.changed(['users'], () => load().catch(() => {}));
+    };
+  }
 }

@@ -1,4 +1,5 @@
 import { h, esc } from '../core/dom.js';
+import { S } from '../strings.js';
 import { fmt, fmtTime } from '../core/format.js';
 import { panView, zoomView } from '../core/viewport.js';
 
@@ -32,7 +33,7 @@ export function LineChart({tall = false, interactive = false, onView = null, onR
     const t0 = view ? view.from : ts[0], t1 = view ? view.to : ts[ts.length - 1];
     const inView = ts.map(t => t >= t0 && t <= t1), vals = series.flatMap(s => s.values.filter((v, i) => v != null && inView[i])).concat(refs.map(r => r.y));
     if (!ts.length || vals.length === refs.length) {
-      g.textAlign = 'center'; g.fillText(ts.length ? 'no data in this view' : 'no data in this range yet', W / 2, H / 2); tip.hidden = true;
+      g.textAlign = 'center'; g.fillText(ts.length ? S.components.chart.msg.noDataView : S.components.chart.msg.noDataRange, W / 2, H / 2); tip.hidden = true;
       cv.onmousemove = cv.onmouseleave = null; return;
     }
     let lo = Math.min(...vals), hi = Math.max(...vals); if (lo === hi) { lo -= 1; hi += 1; } const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
@@ -54,7 +55,7 @@ export function LineChart({tall = false, interactive = false, onView = null, onR
       if (dragging) return;
       const x = e.offsetX; let best = -1, bd = 1e12; ts.forEach((t, i) => { if (!inView[i]) return; const d = Math.abs(X(t) - x); if (d < bd) { bd = d; best = i; } });
       if (best < 0) { tip.hidden = true; return; }
-      tip.innerHTML = `<b>${esc(new Date(ts[best]).toLocaleString())}</b>` + series.map((s, k) => `<div><i style="background:${COLORS[k % COLORS.length]};display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px"></i>${esc(s.name)}: ${s.values[best] == null ? '–' : label(s.values[best])}</div>`).join('');
+      tip.innerHTML = `<b>${esc(new Date(ts[best]).toLocaleString())}</b>` + series.map((s, k) => `<div><i style="background:${COLORS[k % COLORS.length]};display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px"></i>${esc(s.name)}: ${s.values[best] == null ? S.components.chart.msg.noValue : label(s.values[best])}</div>`).join('');
       tip.hidden = false; const tx = X(ts[best]); tip.style.left = (tx > W / 2 ? tx - tip.offsetWidth - 10 : tx + 10) + 'px'; tip.style.top = '10px';
     };
     cv.onmouseleave = () => { tip.hidden = true; };

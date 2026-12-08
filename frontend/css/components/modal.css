@@ -1,6 +1,10 @@
 .modal { position:fixed; inset:0; background:#000c; display:flex; align-items:center; justify-content:center; z-index:20; }
 .modal .card { min-width:min(340px, calc(100vw - 24px)); max-width:calc(100vw - 24px); max-height:calc(100vh - 24px); overflow:auto; }
 .modal--dialog { z-index:40; } .modal--dialog .card { max-width:520px; }
+.modal--wide .card { width:80vw; max-width:80vw; }
+.modal__head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:10px; }
+.modal__head h1 { margin:0; }
+.modal__body { max-height:calc(100vh - 150px); overflow:auto; }
 .modal__msg { white-space:pre-line; margin:0 0 12px; line-height:1.5; }
 .modal__actions { display:flex; gap:12px; justify-content:flex-end; margin:0; }
 .modal .input--full { margin-bottom:12px; }

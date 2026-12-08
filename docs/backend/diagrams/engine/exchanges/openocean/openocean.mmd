@@ -1,0 +1,10 @@
+classDiagram
+    class EvmAggregator
+    class OpenOcean {
+        +str name = openocean
+        +dict chains = EVM_CHAIN_IDS
+        +quote_swap(api_base, token_in, token_out, amount_in, chain)
+        +describe_token(api_base, address, chain)
+    }
+    EvmAggregator <|-- OpenOcean
+    note for OpenOcean "Quote: GET {api_base}/v4/{chain id}/quote<br/>inTokenAddress · outTokenAddress · amountDecimals<br/>inToken.usd · outToken.usd · price_impact<br/>HTTP 200 with body code != 200 = no route<br/>Token: /v4/{chain id}/tokenList (venue majors only)<br/>Settings: dex.openocean.* · sched.openocean.*"

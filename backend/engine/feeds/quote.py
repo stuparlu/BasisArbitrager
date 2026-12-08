@@ -2,6 +2,7 @@
 import asyncio, logging, random, time
 
 from ...repository import settings
+from ...strings import T
 from . import common
 
 log = logging.getLogger("uvicorn.error")
@@ -39,7 +40,7 @@ class Conn:
             except common.Recycle: wait = 0; self.error = None; continue                  # planned: a fresh connection before the venue's maximum age
             except Exception as e:
                 self.state, self.error = "error", f"{type(e).__name__}: {e}"[:200]
-                log.warning("feed %s: %s", self.key, self.error)
+                log.warning(T.log.feed.error, self.key, self.error)
             self.state = "error" if self.error else "connecting"
             self.feeds.dirty = True
             if time.time() - began > 60: wait = None                               # it ran for a while: start the backoff over
@@ -62,7 +63,7 @@ class Conn:
             try:
                 done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
                 for t in done: t.result()                                        # re-raises the reason (closed, recycle, parse bug)
-                raise ConnectionError("connection ended")
+                raise ConnectionError(T.feeds.msg.connectionEnded)
             finally:
                 for t in tasks: t.cancel()
                 await asyncio.gather(*tasks, return_exceptions=True)

@@ -1,4 +1,5 @@
 import { h } from '../core/dom.js';
+import { S } from '../strings.js';
 
 const VARIANTS = {primary: 'btn--primary', secondary: 'btn--secondary', danger: 'btn--danger', link: 'btn--link'};
 const SIZES = {md: '', sm: 'btn--sm'};
@@ -27,4 +28,4 @@ export async function whileBusy(btn, fn, busyLabel) {
 }
 
 /** Small ✕ button, e.g. to remove a row. */
-export const CloseButton = onClick => Button({label: '✕', variant: 'secondary', size: 'sm', onClick, title: 'remove'});
+export const CloseButton = onClick => Button({label: S.components.button.btn.close, variant: 'secondary', size: 'sm', onClick, title: S.components.button.tip.remove});
