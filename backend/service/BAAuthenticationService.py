@@ -5,12 +5,12 @@ import time
 from ..common.security.BAPasswordHasher import BAPasswordHasher
 from ..common.literals.BASecurityLiterals import BASecurityLiterals
 from ..engine import hub
-from ..repository.BAAuthenticationRepository import BAAuthenticationRepository as repo
-from ..repository.BASettingsRepository import BASettingsRepository as settings
-from ..repository.BAUsersRepository import BAUsersRepository as users_repo
+from ..repository import BAAuthenticationRepository as repo
+from ..repository import BASettingsRepository as settings
+from ..repository import BAUsersRepository as users_repo
 from ..common.constants.BAErrorsConstants import BAErrorsConstants
 
-from .BAValidationService import BAValidationService as v
+from . import BAValidationService as v
 from ..common.dependencies.errors import BABadRequestError
 from ..common.constants.BASettingKeyConstants import BASettingKeyConstants
 from ..common.constants.BAEnvironmentConstants import BAEnvironmentConstants

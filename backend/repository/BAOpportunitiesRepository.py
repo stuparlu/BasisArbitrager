@@ -1,6 +1,6 @@
 """Read models for every opportunity type: the base row plus the markets it needs quoted."""
 from ..database import tx
-from .BAQuotesRepository import BAQuotesRepository
+from . import BAQuotesRepository as quotes
 from ..common.constants.BAFieldConstants import BAFieldConstants
 from ..common.constants.BAPatternConstants import BAPatternConstants
 from ..common.constants.BAVocabularyConstants import BAVocabularyConstants
@@ -16,7 +16,7 @@ def _markets(r, links):
     if r[BAFieldConstants.TYPE] == BAVocabularyConstants.CROSS:
         if not r[BAFieldConstants.PAIR]: return []
         base, _, quote = r[BAFieldConstants.PAIR].partition(BAPatternConstants.SLASH)
-        ms = [dict(m, base_symbol=base, quote_symbol=quote) for m in quotes.markets_with_quotes(r[BAFieldConstants.PAIR_ID])]
+        ms = [dict(m, base_symbol=base, quote_symbol=quote) for m in quotes.markets_for_quoting(r[BAFieldConstants.PAIR_ID])]
         return [m for m in ms if m[BAFieldConstants.EXCHANGE_ID] in links.get(r[BAFieldConstants.ID], [])]
     return [m for m in (quotes.get_market(i) for i in (r[BAFieldConstants.MARKET_1_ID], r[BAFieldConstants.MARKET_2_ID], r[BAFieldConstants.MARKET_3_ID])) if m]
 

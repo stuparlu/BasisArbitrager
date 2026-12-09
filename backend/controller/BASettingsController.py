@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 
 from ..dto.BASettingsPatchDto import BASettingsPatchDto
-from ..service.BASettingsService import BASettingsService as service
+from ..service import BASettingsService as service
 from ..common.dependencies.BAControllerDependencies import admin_writes
 from ..common.constants.BARouteConstants import BARouteConstants
 

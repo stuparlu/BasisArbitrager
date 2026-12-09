@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 
-from ..service.BADatabaseService import BADatabaseService as service
+from ..service import BADatabaseService as service
 from ..common.dependencies.BAControllerDependencies import admin
 from ..common.constants.BARouteConstants import BARouteConstants
 from ..common.constants.BAHttpConstants import BAHttpConstants

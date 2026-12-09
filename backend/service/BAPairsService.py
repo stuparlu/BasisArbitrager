@@ -1,10 +1,10 @@
-from ..engine import exchanges as adapters
+from ..engine import exchange as adapters
 from ..entity import MARKET_TYPES
-from ..repository.BASettingsRepository import BASettingsRepository as settings
-from ..repository.BAExchangesRepository import BAExchangesRepository as exchange_repo
-from ..repository.BAPairsRepository import BAPairsRepository as repo
-from ..repository.BATokensRepository import BATokensRepository as token_repo
-from .BAValidationService import BAValidationService as v
+from ..repository import BASettingsRepository as settings
+from ..repository import BAExchangesRepository as exchange_repo
+from ..repository import BAPairsRepository as repo
+from ..repository import BATokensRepository as token_repo
+from . import BAValidationService as v
 from ..common.constants.BAErrorsConstants import BAErrorsConstants
 from ..common.constants.BASettingKeyConstants import BASettingKeyConstants
 

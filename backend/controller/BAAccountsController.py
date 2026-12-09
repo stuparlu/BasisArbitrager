@@ -4,8 +4,8 @@ from fastapi import APIRouter, Depends
 from ..dto.BAAccountsNewDto import BAAccountsNewDto
 from ..dto.BAAccountsPatchDto import BAAccountsPatchDto
 from ..dto.BAAccountsCredentialsDto import BAAccountsCredentialsDto
-from ..service.BAAccessService import BAAccessService as access
-from ..service.BAAccountsService import BAAccountsService as service
+from ..service import BAAccessService as access
+from ..service import BAAccountsService as service
 from ..common.dependencies.BAControllerDependencies import allowed, user
 from ..common.constants.BARouteConstants import BARouteConstants
 

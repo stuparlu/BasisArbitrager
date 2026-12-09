@@ -15,12 +15,12 @@ ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"] = "test-admin-password"        # s
 
 import pytest
 
-from backend import db
-from backend.util import security
-from backend.engine import exchanges as adapters
-from backend.engine.exchanges.common import DexExchange
-from backend.engine.exchanges.common.base import Exchange
-from backend.repository import database as dbrepo, settings as settings_repo
+from backend import database as db
+from backend.common.literals.BASecurityLiterals import BASecurityLiterals as security
+from backend.engine import exchange as adapters
+from backend.engine.exchange.common import BADexExchange as DexExchange
+from backend.engine.exchange.common import BAExchange as Exchange
+from backend.repository import BADatabaseRepository as dbrepo, BASettingsRepository as settings_repo
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -35,8 +35,8 @@ def _migrated():
 def clean_db(_migrated):
     """Every test starts from the first-start state: only user 'admin', no settings."""
     dbrepo.reset(); settings_repo.invalidate()
-    from backend.engine.scheduler import scheduler, Registry
-    scheduler.registry = Registry()                                              # the scheduler is a module singleton: no records from the previous test
+    from backend.engine import collector, memory
+    memory.clear(); collector.reset()                                           # the engine's singletons: nothing from the previous test
     yield
 
 
@@ -84,9 +84,7 @@ def fakes(monkeypatch):
     """bybit / binance / jupiter replaced by FakeExchange objects for the test."""
     f = {n: (FakeDexExchange if n in ("jupiter", "kyberswap", "velora") else FakeExchange)(n) for n in ("bybit", "binance", "jupiter", "kyberswap", "velora")}
     for n, a in f.items():
-        real = adapters.ADAPTERS[n]                                           # no REST, but the venue's websocket protocol is the real one (pure functions)
-        for attr in ("streamable", "stream_group", "stream_url", "stream_topic", "stream_subscribe", "stream_ping", "stream_parse", "book_stream"): setattr(a, attr, getattr(real, attr))
-        monkeypatch.setitem(adapters.ADAPTERS, n, a)
+        monkeypatch.setitem(adapters.ADAPTERS, n, a)                          # no REST: every call stays in the test
     return f
 
 
@@ -99,7 +97,7 @@ class Client:
     """In-process HTTP client for the ASGI app (starlette's TestClient needs httpx, which is not installed). The lifespan does not run:
     the collector stays off and the database is the one the fixtures prepared."""
     def __init__(self):
-        from backend.app import app
+        from backend.BAApplication import application as app
         self.app, self.cookie, self.headers = app, None, {}
 
     def login(self, login, password):
@@ -109,7 +107,7 @@ class Client:
 
     def relogin(self):
         """Log the administrator in again after a test wiped the database (sessions are gone; the seeded password is the test one)."""
-        from backend.repository import auth as auth_repo
+        from backend.repository import BAAuthenticationRepository as auth_repo
         auth_repo.clear_must_change(1); self.cookie = None
         assert self.login("admin", ADMIN_PASSWORD)[0] == 200
 
@@ -156,7 +154,7 @@ def anon(fakes):
 @pytest.fixture
 def client(fakes):
     """The administrator, logged in through the real login route (the first-login password change is skipped here)."""
-    from backend.repository import auth as auth_repo
+    from backend.repository import BAAuthenticationRepository as auth_repo
     auth_repo.clear_must_change(1)
     c = Client(); assert c.login("admin", ADMIN_PASSWORD)[0] == 200
     return c

@@ -1,7 +1,7 @@
 """Pairs, their markets (validated through the exchange adapters) and the watchlist."""
 import pytest
 
-from backend.service import pairs, settings as settings_service, watchlist
+from backend.service import BAPairsService as pairs, BASettingsService as settings_service, BAWatchlistService as watchlist
 from . import helpers as H
 from .conftest import D
 

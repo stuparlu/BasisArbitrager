@@ -2,8 +2,8 @@ from fastapi import APIRouter, Depends
 
 from ..dto.BATriangularNewDto import BATriangularNewDto
 from ..dto.BATriangularPatchDto import BATriangularPatchDto
-from ..service.BAAccessService import BAAccessService as access
-from ..service.BATriangularService import BATriangularService as service
+from ..service import BAAccessService as access
+from ..service import BATriangularService as service
 from ..common.dependencies.BAControllerDependencies import allowed, user
 from ..common.constants.BARouteConstants import BARouteConstants
 

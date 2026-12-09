@@ -3,7 +3,7 @@ Tables are listed parents first; exchange_pair_mapping is not dumped (the pair_m
 import re
 
 from ..database import DatabaseError, applied, engine, size, tx, vacuum
-from .BABootstrapRepository import BABootstrapRepository
+from . import BABootstrapRepository as bootstrap
 from .BARepositoryUtil import readable
 from ..common.constants.BAErrorsConstants import BAErrorsConstants
 
@@ -72,12 +72,18 @@ def _replace_all(items):
     with tx() as c:
         for t in EPHEMERAL + TABLES[::-1]: c.execute(f"{BASqlConstants.DELETE_FRAGMENT}{t}")
         c.execute(BASqlConstants.DELETE_EXCHANGE_PAIR_MAPPING)
+        real = {}                                                  # the columns this schema really has, per table
+        for r in c.execute(BASqlConstants.SELECT_TABLE_COLUMNS): real.setdefault(r[0], set()).add(r[1])
         for t, cols, rows in items:
             if t not in TABLES or not all(_NAME.match(x) for x in cols): raise BABadRequestError(BAErrorsConstants.errors.database.unexpectedTable, table=t)
+            width, keep = len(cols), [i for i, x in enumerate(cols) if x in real.get(t, ())]
+            cols = [cols[i] for i in keep]                         # a backup of an older schema names columns this schema dropped: they are skipped
+            if not cols: continue
             per = max(1, 20000 // max(1, len(cols))); per = min(per, 500)
             for i in range(0, len(rows), per):
-                part = rows[i:i + per]
-                if any(len(r) != len(cols) for r in part): raise BABadRequestError(BAErrorsConstants.errors.database.rowWidth, table=t)
+                chunk = rows[i:i + per]
+                if any(len(r) != width for r in chunk): raise BABadRequestError(BAErrorsConstants.errors.database.rowWidth, table=t)
+                part = [[r[j] for j in keep] for r in chunk]
                 c.execute(f"{BASqlConstants.INSERT_FRAGMENT}{t}{BAPatternConstants.OPEN_PAREN}{BAPatternConstants.COMMA_SPACE.join(cols)}{BASqlConstants.SQL_FRAGMENT_4}" + BAPatternConstants.COMMA.join(BAPatternConstants.OPEN_PAREN + BAPatternConstants.COMMA.join(BAPatternConstants.SQL_PLACEHOLDER * len(cols)) + BAPatternConstants.CLOSE_PAREN for _ in part), [v for r in part for v in r])
         for t in TABLES:                                           # explicit ids were inserted: move every identity sequence past them
             if t not in PK: c.execute(f"{BASqlConstants.SELECT_FRAGMENT_5}{t}{BASqlConstants.SQL_FRAGMENT}{t}{BASqlConstants.SQL_FRAGMENT_5}{t}{BAPatternConstants.CLOSE_PAREN_TWICE}")

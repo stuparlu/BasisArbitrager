@@ -1,23 +1,24 @@
 """Exchange adapters against mocked HTTP: parsing, validation, retries, and the settings they obey. Nothing here touches the network."""
 import hashlib, hmac
+
+import requests                     # the test seam: the `net` fixture replaces requests.get, which BARestEngine is the only caller of
 from types import SimpleNamespace as NS
 
 import pytest
-import requests
 
-from backend.engine.exchanges.common import http as http_mod
-from backend.engine.exchanges.binance import Binance
-from backend.engine.exchanges.bybit import Bybit
-from backend.engine.exchanges.jupiter import Jupiter
-from backend.engine.exchanges.raydium import Raydium
-from backend.service import settings as settings_service
+from backend.engine.exchange.common import BARestEngine as Rest
+from backend.engine.exchange.common.BARestEngine import HTTPError
+from backend.engine.exchange.cex.binance import BABinance as Binance
+from backend.engine.exchange.cex.bybit import BABybit as Bybit
+from backend.engine.exchange.dex.jupiter import BAJupiter as Jupiter
+from backend.service import BASettingsService as settings_service
 
 
 class Resp:
     def __init__(self, status=200, body=None, headers=None): self.status_code, self._body, self.headers = status, body if body is not None else {}, headers or {}
     def json(self): return self._body
     def raise_for_status(self):
-        if self.status_code >= 400: raise requests.HTTPError(f"{self.status_code} error")
+        if self.status_code >= 400: raise HTTPError(f"{self.status_code} error")
 
 
 class Net:
@@ -39,24 +40,24 @@ def net(monkeypatch):
     n = Net(); monkeypatch.setattr(requests, "get", n); monkeypatch.setattr("time.sleep", lambda s: n.sleeps.append(s)); return n
 
 
-# ---- http.get_json
+# ---- BARestEngine.get_json
 def test_get_json_returns_the_body_and_uses_the_timeout_setting(net):
     net.on("/x", Resp(200, {"a": 1})); settings_service.update({"http.timeout_s": 7})
-    assert http_mod.get_json("https://h/x", q=1) == {"a": 1} and net.calls[0]["timeout"] == 7 and net.calls[0]["params"] == {"q": 1}
+    assert Rest.get_json("https://h/x", q=1) == {"a": 1} and net.calls[0]["timeout"] == 7 and net.calls[0]["params"] == {"q": 1}
 
 
 def test_get_json_retries_429_with_growing_backoff(net):
     net.on("/x", [Resp(429), Resp(429), Resp(200, {"ok": True})])
-    assert http_mod.get_json("https://h/x") == {"ok": True} and net.sleeps == [2.0, 4.0] and len(net.calls) == 3          # step 2 s x attempt number
+    assert Rest.get_json("https://h/x") == {"ok": True} and net.sleeps == [2.0, 4.0] and len(net.calls) == 3          # step 2 s x attempt number
     net.calls.clear(); net.sleeps.clear(); net.routes.clear(); net.on("/x", Resp(429))
     settings_service.update({"http.max_attempts": 2, "http.backoff_s": 0.5})
-    with pytest.raises(requests.HTTPError): http_mod.get_json("https://h/x")
+    with pytest.raises(HTTPError): Rest.get_json("https://h/x")
     assert len(net.calls) == 2 and net.sleeps == [0.5, 1.0]                                                              # the settings are obeyed
 
 
 def test_get_json_does_not_retry_other_errors(net):
     net.on("/x", Resp(500))
-    with pytest.raises(requests.HTTPError): http_mod.get_json("https://h/x")
+    with pytest.raises(HTTPError): Rest.get_json("https://h/x")
     assert len(net.calls) == 1 and net.sleeps == []
 
 
@@ -138,7 +139,7 @@ def test_binance_validate(net):
     Binance().validate(ex, "spot", "BTCUSDT", "USDT")
     for _ in range(2):
         with pytest.raises(ValueError, match="Binance has no spot symbol X"): Binance().validate(ex, "spot", "X", "USDT")
-    with pytest.raises(requests.HTTPError): Binance().validate(ex, "spot", "X", "USDT")                                   # a server error is not "no such symbol"
+    with pytest.raises(HTTPError): Binance().validate(ex, "spot", "X", "USDT")                                   # a server error is not "no such symbol"
     with pytest.raises(ValueError, match="spot' only"): Binance().validate(ex, "perp", "X", "USDT")
     assert net.calls[0]["timeout"] == 15
 
@@ -244,11 +245,11 @@ def test_a_dex_has_no_live_book_of_its_own(net):
 
 
 def test_capabilities_and_dex_settings_of_every_adapter():
-    from backend.engine import exchanges
-    from backend.engine.exchanges.common import DexExchange
+    from backend.engine import exchange
+    from backend.engine.exchange.common import BADexExchange as DexExchange
     from backend.entity import BY_KEY
-    assert Jupiter().capabilities == ["swap_quote"] and Bybit().capabilities == ["bulk_book", "stream"] and Binance().capabilities == ["bulk_book", "stream"]
-    for name, a in exchanges.ADAPTERS.items():
+    assert Jupiter().capabilities == ["swap_quote"] and Bybit().capabilities == ["bulk_book"] and Binance().capabilities == ["bulk_book"]
+    for name, a in exchange.ADAPTERS.items():
         if isinstance(a, DexExchange):
             for key in ("quote_usd", "validate_usd", "max_attempts", "retry_backoff_s"): assert f"dex.{name}.{key}" in BY_KEY, (name, key)      # a DEX adapter ships its dex.<name>.* settings
             assert f"sched.{name}.rps" in BY_KEY and "swap_quote" in a.capabilities
@@ -277,11 +278,11 @@ def test_jupiter_describe_token(net):
 
 
 def test_every_registered_adapter_implements_the_interface():
-    from backend.engine import exchanges
-    assert set(exchanges.ADAPTERS) == {"jupiter", "raydium", "kyberswap", "velora", "openocean", "bybit", "binance"}
-    for name, a in exchanges.ADAPTERS.items():
+    from backend.engine import exchange
+    assert set(exchange.ADAPTERS) == {"jupiter", "bybit", "binance"}
+    for name, a in exchange.ADAPTERS.items():
         assert a.name == name and callable(a.fetch) and callable(a.book) and callable(a.validate) and callable(a.check_account)
-    assert exchanges.get("nope") is None
+    assert exchange.get("nope") is None
 
 
 
@@ -304,7 +305,7 @@ def test_bybit_fetch_many_single_market_and_failure(net):
     net.on("/v5/market/orderbook", Resp(200, {"result": {"b": [["10", "1"]], "a": [["11", "2"]]}}))
     out = Bybit().fetch_many([BM(1, "BTCUSDT")]); assert out[1]["bid"] == 10.0 and net.calls[0]["url"].endswith("/orderbook")     # a group of one = the plain fetch
     net.calls.clear(); net.routes.clear(); net.on("/v5/market/tickers", Resp(500))
-    out = Bybit().fetch_many([BM(1, "BTCUSDT"), BM(2, "ETHUSDT")]); assert all(isinstance(v, requests.HTTPError) for v in out.values()) and len(net.calls) == 1   # one failed call, every market gets the error
+    out = Bybit().fetch_many([BM(1, "BTCUSDT"), BM(2, "ETHUSDT")]); assert all(isinstance(v, HTTPError) for v in out.values()) and len(net.calls) == 1   # one failed call, every market gets the error
 
 
 def test_binance_fetch_many_sends_the_symbol_list_once(net):
@@ -316,70 +317,10 @@ def test_binance_fetch_many_sends_the_symbol_list_once(net):
 
 def test_binance_fetch_many_falls_back_per_market_on_http_400(net):
     class Bad(Resp):
-        def raise_for_status(self): raise requests.HTTPError("400", response=self)
+        def raise_for_status(self): raise HTTPError("400", response=self)
     def answer(url, p):
         if "symbols" in p: return Bad(400)
         return Resp(200, {"bidPrice": "1", "bidQty": "1", "askPrice": "2", "askQty": "1"})
     net.on("/api/v3/ticker/bookTicker", answer)
     out = Binance().fetch_many([BM(1, "BTCUSDT", "https://api.binance.test"), BM(2, "NOPE", "https://api.binance.test")])
     assert len(net.calls) == 3 and out[1]["bid"] == 1.0 and out[2]["ask"] == 2.0                  # the list call, then one call per market
-
-
-# ---- raydium (a second Solana DEX: quotes without USD values, prices from its data host)
-RAY = dict(api_base="https://ray.test", market_symbol=None, market_type="dex", quote_symbol="USDC", base_address=MINT, base_decimals=9, quote_address=USDC, quote_decimals=6)
-
-
-def raydium_net(net, bpx=100.0, qpx=1.0, sell=99.0, buy=101.0, routes=True):
-    """Same tokens as the Jupiter fixture; the replies carry NO USD values: prices come from /mint/price."""
-    def compute(url, p):
-        amt = int(p["amount"])
-        if not routes: return Resp(200, dict(success=False, msg="ROUTE_NOT_FOUND"))
-        if p["inputMint"] == MINT: out = amt / 1e9 * sell * 1e6; return Resp(200, dict(success=True, data=dict(inputAmount=str(amt), outputAmount=str(int(out)), priceImpactPct=0.02, routePlan=[{}])))
-        out = amt / 1e6 / buy * 1e9; return Resp(200, dict(success=True, data=dict(inputAmount=str(amt), outputAmount=str(int(out)), priceImpactPct=0.05, routePlan=[{}, {}])))
-    net.on("/compute/swap-base-in", compute)
-    net.on("/mint/price", lambda url, p: Resp(200, dict(success=True, data={MINT: str(bpx), USDC: str(qpx)})))
-    net.on("/mint/ids", lambda url, p: Resp(200, dict(success=True, data=[{"address": p["mints"], "symbol": "SOL", "decimals": 9}] if p["mints"] == MINT else [None])))
-
-
-def test_raydium_fetches_prices_then_sizes_and_quotes(net, monkeypatch):
-    import time
-    raydium_net(net); t = [1000.0]; monkeypatch.setattr(time, "time", lambda: t[0]); r = Raydium()
-    q = r.fetch(RAY)
-    assert q["bid"] == pytest.approx(99.0, rel=1e-6) and q["ask"] == pytest.approx(101.0, rel=1e-6) and q["route"] == "raydium 1 hop / raydium 2 hops" and q["impact_bps"] == 5.0   # percent x 100; the worse leg
-    prices = [c for c in net.calls if "/mint/price" in c["url"]]; quotes = [c for c in net.calls if "/compute/" in c["url"]]
-    assert len(prices) == 1 and prices[0]["url"].startswith("https://api-v3.raydium.io") and prices[0]["params"]["mints"] == f"{MINT},{USDC}"
-    assert [c["params"]["inputMint"] for c in quotes] == [MINT, USDC] and int(quotes[0]["params"]["amount"]) == 5 * 10 ** 9 and int(quotes[1]["params"]["amount"]) == 500 * 10 ** 6
-    assert all(c["url"] == "https://ray.test/compute/swap-base-in" and c["params"]["txVersion"] == "V0" for c in quotes)
-    net.calls.clear(); t[0] += 30; r.fetch(RAY); assert not [c for c in net.calls if "/mint/price" in c["url"]]          # younger than dex.raydium.price_max_age_s (60 s)
-    net.calls.clear(); t[0] += 40; r.fetch(RAY); assert len([c for c in net.calls if "/mint/price" in c["url"]]) == 1    # older: asked again
-    settings_service.update({"dex.raydium.price_max_age_s": 5}); net.calls.clear(); t[0] += 10; r.fetch(RAY); assert len([c for c in net.calls if "/mint/price" in c["url"]]) == 1
-
-
-def test_raydium_no_route_and_errors(net):
-    raydium_net(net, routes=False)
-    assert Raydium().quote_swap("https://ray.test", MINT, USDC, 1) is None                                                  # HTTP 200 with success false = no route
-    with pytest.raises(RuntimeError, match="no swap route"): Raydium().fetch(RAY)
-    net.routes.clear(); net.on("/compute/swap-base-in", Resp(400)); assert Raydium().quote_swap("https://ray.test", MINT, USDC, 1) is None and net.sleeps == []
-    net.routes.clear(); net.on("/mint/price", Resp(200, dict(success=True, data={MINT: "100"})))                              # no price for the quote token
-    with pytest.raises(RuntimeError, match="no USD price"): Raydium().fetch(RAY)
-    net.routes.clear(); net.on("/compute/swap-base-in", [Resp(429), Resp(500), Resp(200, dict(success=True, data=dict(inputAmount="1", outputAmount="2", priceImpactPct=0.0, routePlan=[])))])
-    settings_service.update({"dex.raydium.retry_backoff_s": 2}); q = Raydium().quote_swap("https://ray.test", MINT, USDC, 1)
-    assert q.amount_out == 2 and net.sleeps == [2.0, 4.0]                                                                      # the venue gives no reset hint: step backoff
-
-
-def test_raydium_validate_and_describe_token(net):
-    raydium_net(net); ex = NS(api_base="https://ray.test")
-    Raydium().validate(ex, "dex", None, "USDC", (TOK_B, TOK_Q)); assert int(orders_raydium(net)[-1]["params"]["amount"]) == 100 * 10 ** 6
-    net.routes.clear(); raydium_net(net, routes=False)
-    with pytest.raises(ValueError, match="no swap route"): Raydium().validate(ex, "dex", None, "USDC", (TOK_B, TOK_Q))
-    assert Raydium().describe_token("https://ray.test", MINT) == ("SOL", 9)
-    with pytest.raises(ValueError, match="does not know that token"): Raydium().describe_token("https://ray.test", "Unknown")
-
-
-def orders_raydium(net): return [c for c in net.calls if "/compute/" in c["url"]]
-
-
-def test_default_fetch_many_returns_exceptions_instead_of_raising(fakes):
-    f = fakes["jupiter"]; f.quotes["A"] = dict(bid=1.0, ask=2.0, price=1.5); f.quotes["B"] = ValueError("bad")
-    out = f.fetch_many([BM(1, "A"), BM(2, "B")]); assert out[1]["bid"] == 1.0 and isinstance(out[2], ValueError)
-    assert Jupiter.calls_per_fetch == 2 and Bybit.calls_per_fetch == 1 and Bybit.batch and Binance.batch and not Jupiter.batch

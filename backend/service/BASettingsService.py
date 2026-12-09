@@ -1,6 +1,6 @@
 """Admin-tweakable settings: the registry (entity.setting) + the stored overrides (repository.settings)."""
 from ..entity import BY_KEY, SETTINGS
-from ..repository.BASettingsRepository import BASettingsRepository as repo
+from ..repository import BASettingsRepository as repo
 from ..common.constants.BACommonConstants import BACommonConstants
 from ..common.constants.BAErrorsConstants import BAErrorsConstants
 

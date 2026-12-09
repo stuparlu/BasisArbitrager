@@ -84,6 +84,13 @@ def markets_with_quotes(pair_id):
         return [dict(r) for r in c.execute(BASqlConstants.SELECT_PAIR_MARKETS_WITH_QUOTE, (pair_id,))]
 
 
+def markets_for_quoting(pair_id):
+    """The same markets, but with every column an ADAPTER reads (api_base, chain, both token addresses/decimals) plus the latest quote: this is
+    the shape the scheduler hands to `fetch` (a target row of `pair_markets` alone has neither the venue address nor the tokens)."""
+    with tx() as c:
+        return [dict(r) for r in c.execute(BASqlConstants.SELECT_PAIR_MARKETS_WITH_QUOTE_FULL, (pair_id,))]
+
+
 def pair_markets(pair_id):
     """All markets of a pair (any enabled state) with exchange name, for chart legends."""
     with tx() as c:

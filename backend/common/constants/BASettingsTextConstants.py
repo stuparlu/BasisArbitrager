@@ -27,7 +27,6 @@ class BASettingsTextConstants:
             "perSecond": "/s",
         },
         "group": {
-            "feed": "Feed: {label}",
             "dex": "DEX: {label}",
             "scheduler": "Scheduler: {label}",
             "collector": "Collector",
@@ -41,7 +40,6 @@ class BASettingsTextConstants:
             "triangular": "Triangular",
             "database": "Database",
             "http": "HTTP",
-            "liveFeeds": "Live feeds",
         },
         "label": {
             "collector": {
@@ -54,11 +52,7 @@ class BASettingsTextConstants:
             },
             "ui": {"live_ticks_max": "Live chart ticks kept"},
             "ws": {"recheck_s": "Session re-check", "send_timeout_s": "Send timeout", "push_hz": "Pushes per second"},
-            "book": {
-                "ttl_orderbook_s": "Order-book cache",
-                "max_depth": "Max order-book depth",
-                "cache_entries": "Cache entries",
-            },
+            "book": {"max_depth": "Max order-book depth"},
             "history": {
                 "max_minutes": "Max chart window",
                 "default_points": "Default chart points",
@@ -81,20 +75,6 @@ class BASettingsTextConstants:
             "tri": {"max_rows": "Triangles shown per watch", "max_triangles": "Triangles per watch"},
             "db": {"max_connections": "Max connections"},
             "http": {"timeout_s": "Request timeout", "max_attempts": "Attempts on 429", "backoff_s": "Backoff step"},
-            "feed": {
-                "enabled": "Exchange websocket feeds",
-                "stale_s": "Stale after",
-                "reconnect_min_s": "Reconnect wait, first",
-                "reconnect_max_s": "Reconnect wait, longest",
-                "book_idle_s": "Close idle live book after",
-                "max_streams": "Streams per connection",
-                "subscribe_batch": "Topics per subscribe message",
-                "pause_s": "Pause between messages",
-                "ping_s": "Ping every",
-                "max_age_s": "Reconnect after",
-                "max_markets": "Max markets streamed",
-                "max_books": "Max live books streamed",
-            },
             "dex": {
                 "quote_usd": "Quote size",
                 "validate_usd": "Validation size",
@@ -119,13 +99,9 @@ class BASettingsTextConstants:
             "ws": {
                 "recheck_s": "How often an open live connection re-checks that its session is still valid (logout, expiry, deleted user end it).",
                 "send_timeout_s": "A browser that does not take a pushed message within this time is disconnected (it reconnects by itself).",
-                "push_hz": "At most this many dashboard updates per second are sent to the browsers while the feeds stream.",
+                "push_hz": "At most this many dashboard updates per second are sent to the browsers while the collector fetches new quotes.",
             },
-            "book": {
-                "ttl_orderbook_s": "Several viewers share one upstream order-book call within this time.",
-                "max_depth": "Upper limit of the depth parameter.",
-                "cache_entries": "The live-book cache is emptied when it grows past this.",
-            },
+            "book": {"max_depth": "Upper limit of the depth parameter: the live book is fetched at the deepest depth somebody asks for."},
             "history": {
                 "max_minutes": "Upper limit of the minutes parameter of history charts.",
                 "default_points": "Points returned when a chart does not ask for a number.",
@@ -151,26 +127,12 @@ class BASettingsTextConstants:
                 "max_triangles": "Upper limit of the triangles looked at for one triangular watch (a guard against a huge watchlist on one exchange).",
             },
             "db": {
-                "max_connections": "Most database connections the backend opens at the same time (request threads, collector runners and feeds share them); a thread that needs one waits for a free slot. Keep it below the PostgreSQL max_connections.",
+                "max_connections": "Most database connections the backend opens at the same time (request threads and collector runners share them); a thread that needs one waits for a free slot. Keep it below the PostgreSQL max_connections.",
             },
             "http": {
                 "timeout_s": "Timeout of every exchange API call.",
                 "max_attempts": "Tries per GET when the exchange answers 429 (too many requests).",
                 "backoff_s": "Wait after the n-th 429 is n times this.",
-            },
-            "feed": {
-                "enabled": "Master switch: off closes every exchange websocket and the collector fetches quotes over REST. Each exchange also has its own switch (Admin > Exchanges) and the collector must be on.",
-                "stale_s": "A streamed market that has had no message for this long is fetched over REST instead (a quiet market may need a higher value).",
-                "reconnect_min_s": "Wait before the first reconnect try; it doubles after every failure.",
-                "reconnect_max_s": "Upper limit of the reconnect wait.",
-                "book_idle_s": "A live order book stream is closed this long after the last viewer left the Live market page.",
-                "max_streams": "{label} allows this many topics on one connection; more are spread over extra connections.",
-                "subscribe_batch": "Topics sent in one subscribe or unsubscribe message.",
-                "pause_s": "Wait between two messages sent to the exchange (it limits incoming messages per second).",
-                "ping_s": "Keep-alive period; a connection that does not answer is closed and reopened.",
-                "max_age_s": "Open a fresh connection after this long, before the exchange cuts the old one (0 = never).",
-                "max_markets": "Markets of this exchange that may stream (lowest market id first); the rest keep using REST. 0 = none.",
-                "max_books": "Live market order books of this exchange that may stream at the same time (one connection each); the rest are fetched over REST. 0 = none.",
             },
             "dex": {
                 "quote_usd": "Size of the two {label} swap quotes (sell and buy) that make the bid and ask of a market.",

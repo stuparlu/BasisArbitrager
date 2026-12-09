@@ -1,5 +1,5 @@
 """The interface of an opportunity detector: it answers the current hits of one opportunity, so the event recorder treats both
-types the same way. A stateless detector (cross-exchange) computes them from the BAQuoteBoard; a stateful one (triangular)
+types the same way. A stateless detector (cross-exchange) computes them from the BAEvaluationBoard; a stateful one (triangular)
 keeps what it computed in the same cycle."""
 from abc import ABC, abstractmethod
 

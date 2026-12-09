@@ -1,10 +1,11 @@
 """Authentication (docs/auth.md): login by user name or e-mail, sessions, throttling, who may call what, ownership, no sign-up."""
 import pytest
 
-from backend import db
-from backend.util import security
-from backend.repository import auth as auth_repo, settings as settings_repo, users as users_repo
-from backend.service import auth as auth_service, users as users_service
+from backend import database as db
+from backend.common.literals.BASecurityLiterals import BASecurityLiterals as security
+from backend.common.security.BAPasswordHasher import BAPasswordHasher
+from backend.repository import BAAuthenticationRepository as auth_repo, BASettingsRepository as settings_repo, BAUsersRepository as users_repo
+from backend.service import BAAuthenticationService as auth_service, BAUsersService as users_service
 from . import helpers as H
 from .conftest import ADMIN_PASSWORD
 from .test_app import ROUTES
@@ -93,7 +94,7 @@ def test_idle_and_absolute_expiry(client):
 
 
 def test_session_timeouts_come_from_settings(client):
-    from backend.service import settings as ss
+    from backend.service import BASettingsService as ss
     ss.update({"auth.session_idle_h": 0.1})                       # 6 minutes
     u, b = bob_client(client)
     with db.tx() as c: c.execute("UPDATE sessions SET last_seen_at=last_seen_at-?", (7 * 60_000,))
@@ -158,7 +159,7 @@ def test_ip_throttle_uses_forwarded_address(client):
 
 
 def test_throttle_settings(client):
-    from backend.service import settings as ss
+    from backend.service import BASettingsService as ss
     ss.update({"auth.max_failures": 2}); make_user()
     for _ in range(2): client.fork().login("bob", "wrong-password-x")
     assert client.fork().login("bob", PW)[0] == 429
@@ -254,7 +255,7 @@ def test_admin_creates_and_edits_users(client):
 
 
 def test_min_password_length_is_a_setting(client):
-    from backend.service import settings as ss
+    from backend.service import BASettingsService as ss
     ss.update({"auth.password_min_len": 20}); assert client.post("/api/users", {"username": "a1", "password": PW})[0] == 400
     ss.update({"auth.password_min_len": 6}); assert client.post("/api/users", {"username": "a1", "password": "abcdef"})[0] == 200
 
@@ -270,7 +271,7 @@ def test_last_admin_is_protected(client):
 
 # ---- bootstrap, backup, reset
 def test_bootstrap_generates_a_password_once_when_no_env(monkeypatch, caplog):
-    from backend.repository import bootstrap
+    from backend.repository import BABootstrapRepository as bootstrap
     monkeypatch.delenv("ADMIN_PASSWORD")
     with db.tx() as c: c.execute("UPDATE user_auth SET password_hash=NULL")
     with caplog.at_level("WARNING", logger="uvicorn.error"): pw = bootstrap.seed_defaults()
@@ -279,20 +280,20 @@ def test_bootstrap_generates_a_password_once_when_no_env(monkeypatch, caplog):
 
 
 def test_bootstrap_never_overwrites_a_password(client):
-    from backend.repository import bootstrap
-    auth_repo.set_password(1, security.hash_password("chosen-password-1"), False)
+    from backend.repository import BABootstrapRepository as bootstrap
+    auth_repo.set_password(1, BAPasswordHasher.hash_password("chosen-password-1"), False)
     bootstrap.seed_defaults(); assert client.fork().login("admin", "chosen-password-1")[0] == 200
 
 
 def test_bootstrap_repairs_a_database_without_auth_rows():
-    from backend.repository import bootstrap
+    from backend.repository import BABootstrapRepository as bootstrap
     with db.tx() as c: c.execute("DELETE FROM user_auth")
     bootstrap.seed_defaults(); u = users_repo.get(1)
     assert u.is_admin and u.is_active and u.has_password
 
 
 def test_reset_returns_to_first_start_and_logs_everyone_out(client):
-    from backend.service import database
+    from backend.service import BADatabaseService as database
     u, b = bob_client(client); r = client.post("/api/database/cleanup")
     assert r[0] == 200 and r[1]["admin_password"] is None                                            # ADMIN_PASSWORD is set in the tests: nothing generated
     assert b.get("/api/auth/me")[0] == 401 and client.get("/api/auth/me")[0] == 401
@@ -300,7 +301,7 @@ def test_reset_returns_to_first_start_and_logs_everyone_out(client):
 
 
 def test_reset_reports_a_generated_password(monkeypatch):
-    from backend.repository import database
+    from backend.repository import BADatabaseRepository as database
     monkeypatch.delenv("ADMIN_PASSWORD"); pw = database.reset()["admin_password"]
     assert pw and auth_service.login("admin", pw)[0]
 

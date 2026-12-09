@@ -6,9 +6,10 @@ import pytest
 from starlette.websockets import WebSocketDisconnect
 
 from backend.controller import BAWebSocketsController as ws_controller
-from backend.engine import Client, hub
-from backend.repository import settings as settings_repo
-from backend.service import books, live
+from backend.engine.notifier.BAWebSocketsNotifierClient import BAWebSocketsNotifierClient as Client
+from backend.engine import hub
+from backend.repository import BASettingsRepository as settings_repo
+from backend.service import BABooksService as books, BALiveService as live
 from . import helpers as H
 
 
@@ -54,9 +55,7 @@ async def off_thread(fn, *a): return await asyncio.get_running_loop().run_in_exe
 @pytest.fixture(autouse=True)
 def clean_hub():
     yield
-    hub.clients.clear(); hub.loop = None
-    for b in hub._books.values(): b["task"].cancel()
-    hub._books.clear()
+    hub.clients.clear(); hub.loop = None; hub._last.clear()
 
 
 def run(coro): return asyncio.run(coro)
@@ -164,28 +163,54 @@ def test_an_admin_may_watch_another_users_dashboard(client):
     run(go())
 
 
-# ---- live books
-def test_book_is_pushed_from_one_shared_loop_and_stops_with_the_last_viewer(client, fakes):
-    settings_repo.set_many({"book.ttl_orderbook_s": 0.0}); books._cache.clear(); w = H.world(); m = w["m_a"]
+# ---- live books: the subscription registers the demand, the collector cycle fills the store, the hub pushes the change
+def test_a_book_subscription_answers_at_once_and_the_cycle_pushes_the_refresh(client, fakes):
+    import time
+    from backend.engine import memory
+    from backend.engine.monitoring.orchestrator import scheduler
+    memory.clear(); w = H.world(); m = w["m_a"]
     async def go():
-        a, ta = await connect(client); b, tb = await connect(client.fork() if False else client)
-        for ws in (a, b): ws.say(op="sub", topic="book", market_id=m, depth=3)
-        for ws in (a, b):
-            msg = await ws.wait(lambda x: x["op"] == "book")
-            assert msg["market_id"] == m and msg["depth"] == 3 and len(msg["bids"]) == 3 and msg["summary"]["bid"] == 100.0 and msg["market"]["exchange"] == "bybit"
-        assert len(hub._books) == 1                                      # two tabs, one upstream loop
-        n = len(a.of("book")); await a.wait(lambda x: x["op"] == "book" and len(a.of("book")) > n, 3)         # the loop keeps pushing
-        a.say(op="unsub", topic="book", market_id=m, depth=3); await asyncio.sleep(0.1); assert len(hub._books) == 1
-        await disconnect(b, tb); await asyncio.sleep(0.1); assert hub._books == {}
-        await disconnect(a, ta)
+        ws, t = await connect(client); ws.say(op="sub", topic="book", market_id=m, depth=3)
+        msg = await ws.wait(lambda x: x["op"] == "book")
+        assert msg["market_id"] == m and msg["depth"] == 3 and msg["pending"] is True and msg["bids"] == []          # nothing fetched by the request
+        assert memory.wanted_books(int(time.time() * 1000)) == {m: 3}
+        scheduler.run(time.time()); hub.notify()
+        msg = await ws.wait(lambda x: x["op"] == "book" and x["pending"] is False, 3)
+        assert len(msg["bids"]) == 3 and msg["summary"]["bid"] == 100.0 and msg["age_s"] is not None and msg["market"]["exchange"] == "bybit"
+        await disconnect(ws, t)
     run(go())
 
 
-def test_book_errors_are_pushed_not_fatal(client, fakes):
-    w = H.world(); fakes["bybit"].book = lambda m, d: (_ for _ in ()).throw(ConnectionError("down")); books._cache.clear()
+def test_two_tabs_watching_one_market_cost_one_fetch_at_the_deepest_depth(client, fakes):
+    import time
+    from backend.engine import memory
+    from backend.engine.monitoring.orchestrator import scheduler
+    memory.clear(); w = H.world(); m = w["m_a"]
     async def go():
-        ws, t = await connect(client); ws.say(op="sub", topic="book", market_id=w["m_a"])
-        m = await ws.wait(lambda x: x["op"] == "book"); assert "ConnectionError" in m["error"] and m["depth"] == 20 and not ws.closed
+        a, ta = await connect(client); b, tb = await connect(client)
+        for ws, d in ((a, 3), (b, 20)): ws.say(op="sub", topic="book", market_id=m, depth=d)
+        for ws in (a, b): assert (await ws.wait(lambda x: x["op"] == "book"))["pending"] is True
+        assert memory.wanted_books(int(time.time() * 1000)) == {m: 20}                                             # the deepest depth wins
+        scheduler.run(time.time()); hub.notify()
+        await b.wait(lambda x: x["op"] == "book" and x["pending"] is False, 3)
+        assert len([c for c in fakes["bybit"].calls if c[0] == "book"]) == 1                                       # one call, two viewers
+        await disconnect(a, ta); await disconnect(b, tb)
+        assert memory.wanted_books(int(time.time() * 1000) + 60_000) == {}                                         # demand expires by itself
+    run(go())
+
+
+def test_a_book_error_shows_in_the_state_push_not_in_the_book_message(client, fakes):
+    import time
+    from backend.engine import collector, memory
+    memory.clear(); w = H.world(); m = w["m_a"]
+    def boom(*a): raise ConnectionError("down")
+    fakes["bybit"].book = boom
+    async def go():
+        ws, t = await connect(client); ws.say(op="sub", topic="state"); ws.say(op="sub", topic="book", market_id=m)
+        await ws.wait(lambda x: x["op"] == "state"); await ws.wait(lambda x: x["op"] == "book")
+        collector.run_cycle(); hub.notify()
+        st = await ws.wait(lambda x: x["op"] == "state" and str(m) in json.dumps(x.get("errors") or {}), 3)
+        assert any("ConnectionError: down" in v for v in st["errors"].values())        # keys become strings on the wire
         await disconnect(ws, t)
     run(go())
 
@@ -232,7 +257,7 @@ def test_own_password_change_keeps_this_tab_and_ends_the_other_sessions(client):
 
 
 def test_a_session_that_ended_quietly_is_found_by_the_periodic_recheck(client, monkeypatch):
-    from backend.db import tx
+    from backend.database import tx
     real = settings_repo.value; monkeypatch.setattr(settings_repo, "value", lambda k: 0.05 if k == "ws.recheck_s" else real(k))
     async def go():
         ws, t = await connect(client); await ws.wait(lambda m: m["op"] == "ready"); assert not t.done()
@@ -242,7 +267,7 @@ def test_a_session_that_ended_quietly_is_found_by_the_periodic_recheck(client, m
 
 
 def test_the_route_is_registered_and_is_the_only_public_looking_one():
-    from backend.app import app
+    from backend.BAApplication import application as app
     from fastapi.routing import APIWebSocketRoute
     def walk(routes):
         for r in routes:

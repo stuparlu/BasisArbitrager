@@ -13,7 +13,7 @@ const isStale = (age, max) => age == null || (max > 0 && age > max);
 const ageText = (age, max) => age == null ? S.dashboard.msg.noData : age + 's' + (isStale(age, max) ? S.dashboard.msg.notUsed : '');
 
 /** `dex`: some market on the page is a DEX, so every card gets the DEX columns and the cards keep lining up. */
-const marketOpts = (w, now, dex) => ({class: 'table--nowrap table--fixed', minWidth: dex ? '1180px' : '860px',
+const marketOpts = (w, now, dex) => ({class: 'table--nowrap table--fixed', minWidth: dex ? '1110px' : '790px',
   rows: w.markets, empty: S.dashboard.empty.markets,
   rowClass: m => isStale(ageSeconds(m, now), m.max_age_s) ? 'stale' : '',
   columns: [
@@ -23,7 +23,6 @@ const marketOpts = (w, now, dex) => ({class: 'table--nowrap table--fixed', minWi
       {label: S.dashboard.col.route, width: '190px', align: 'left', render: m => m.market_type === 'dex' ? (m.route ?? '–') : ''},
       {label: S.dashboard.col.impactBps, width: '90px', render: m => m.market_type === 'dex' && m.impact_bps != null ? fmt(m.impact_bps, 1) : ''},
       {label: S.dashboard.col.gasBps, width: '70px', render: m => m.market_type === 'dex' ? fmt(m.gas_bps ?? 0, 2) : ''}] : []),
-    {label: S.dashboard.col.source, width: '70px', render: m => h('span', {title: m.source === 'ws' ? S.dashboard.tip.sourceWs : S.dashboard.tip.sourceRest}, Badge(m.source === 'ws' ? S.dashboard.badge.ws : S.dashboard.badge.rest, m.source === 'ws' ? 'ok' : 'neutral'))},
     {label: S.dashboard.col.age, width: '150px', render: m => h('span', {class: 'age', 'data-fetched': m.fetched_at ?? '', 'data-max': m.max_age_s ?? 0, text: ageText(ageSeconds(m, now), m.max_age_s)})},
   ]});
 

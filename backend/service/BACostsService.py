@@ -1,7 +1,7 @@
 """Costs and limits of one market that are not the user's per-market fee: the network fee of a DEX swap, and how old a quote may be."""
-from ..engine import exchanges as adapters
-from ..engine.exchanges.common import BADexExchange
-from ..repository.BASettingsRepository import BASettingsRepository as settings
+from ..engine import exchange as adapters
+from ..engine.exchange.common import BADexExchange
+from ..repository import BASettingsRepository as settings
 from ..common.constants.BASettingKeyConstants import BASettingKeyConstants
 from ..common.constants.BAFieldConstants import BAFieldConstants
 from ..common.constants.BAVocabularyConstants import BAVocabularyConstants

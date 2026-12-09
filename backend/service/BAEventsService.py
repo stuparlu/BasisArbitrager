@@ -1,5 +1,5 @@
 """Opportunity events: the log of rising edges the collector detected, and the unread counter of the Events view."""
-from ..repository.BAEventsRepository import BAEventsRepository as events
+from ..repository import BAEventsRepository as events
 
 
 def list_events(user_id=None, unread_only=False, limit=200):

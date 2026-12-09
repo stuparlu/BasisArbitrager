@@ -5,13 +5,13 @@ availability is only as exact as the collector interval; a gap of more than 2.5 
 import statistics, time
 from datetime import datetime
 
-from ..repository.BAQuotesRepository import BAQuotesRepository as quotes
-from ..repository.BAReportsRepository import BAReportsRepository as repo
-from ..repository.BASettingsRepository import BASettingsRepository as settings
-from ..repository.BAUsersRepository import BAUsersRepository as users
-from ..repository.BAWatchlistRepository import BAWatchlistRepository as watchlist
-from .BACostsService import BACostsService as costs
-from .BAValidationService import BAValidationService as v
+from ..repository import BAQuotesRepository as quotes
+from ..repository import BAReportsRepository as repo
+from ..repository import BASettingsRepository as settings
+from ..repository import BAUsersRepository as users
+from ..repository import BAWatchlistRepository as watchlist
+from . import BACostsService as costs
+from . import BAValidationService as v
 from .BADashboardService import route_net
 from ..common.constants.BACommonConstants import BACommonConstants
 from ..common.constants.BAErrorsConstants import BAErrorsConstants

@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 
 from ..dto.BATokensNewDto import BATokensNewDto
 from ..dto.BATokensPatchDto import BATokensPatchDto
-from ..service.BATokensService import BATokensService as service
+from ..service import BATokensService as service
 from ..common.dependencies.BAControllerDependencies import admin_writes
 from ..common.constants.BARouteConstants import BARouteConstants
 

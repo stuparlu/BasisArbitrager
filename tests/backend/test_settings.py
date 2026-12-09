@@ -1,10 +1,10 @@
 """Settings: the registry (entity), the key/value store (repository), the admin service and its API."""
 import pytest
 
-from backend.db import tx
+from backend.database import tx
 from backend.entity import BY_KEY, SETTINGS, Setting
-from backend.repository import settings as repo
-from backend.service import settings as service
+from backend.repository import BASettingsRepository as repo
+from backend.service import BASettingsService as service
 
 
 def stored():

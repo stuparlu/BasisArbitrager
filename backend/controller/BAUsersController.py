@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from ..dto.BAUsersPasswordDto import BAUsersPasswordDto
 from ..dto.BAUsersNewDto import BAUsersNewDto
 from ..dto.BAUsersPatchDto import BAUsersPatchDto
-from ..service.BAUsersService import BAUsersService as service
+from ..service import BAUsersService as service
 from ..common.dependencies.BAControllerDependencies import admin
 from ..common.constants.BARouteConstants import BARouteConstants
 from ..common.constants.BAFieldConstants import BAFieldConstants

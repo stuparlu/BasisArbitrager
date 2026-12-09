@@ -53,5 +53,3 @@ class BAPatternConstants:
     ID_1_FALSE = "', 'id'), 1, false)"
     FRAGMENT = ') > ('
     UPDATE_ID = 'update id '
-    WSS_STREAM_BINANCE_COM_9443_WS_2 = 'wss://stream.binance.com:9443/ws/'
-    WSS_STREAM_BYBIT_COM_V5_PUBLIC = 'wss://stream.bybit.com/v5/public/'

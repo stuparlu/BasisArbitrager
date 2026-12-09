@@ -2,10 +2,10 @@
 from dataclasses import asdict
 import time
 
-from ..repository.BAQuotesRepository import BAQuotesRepository as quotes
-from ..repository.BASettingsRepository import BASettingsRepository as settings
-from ..repository.BAWatchlistRepository import BAWatchlistRepository as watchlist
-from .BACostsService import BACostsService as costs
+from ..repository import BAQuotesRepository as quotes
+from ..repository import BASettingsRepository as settings
+from ..repository import BAWatchlistRepository as watchlist
+from . import BACostsService as costs
 from .BADashboardService import route_net
 from ..common.constants.BACommonConstants import BACommonConstants
 from ..common.constants.BAErrorsConstants import BAErrorsConstants

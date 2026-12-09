@@ -1,8 +1,8 @@
 """Users, exchanges, accounts and credentials: services and their HTTP API."""
 import pytest
 
-from backend.repository import accounts as accounts_repo
-from backend.service import accounts, exchanges, users
+from backend.repository import BAAccountsRepository as accounts_repo
+from backend.service import BAAccountsService as accounts, BAExchangesService as exchanges, BAUsersService as users
 from . import helpers as H
 from .conftest import D
 
@@ -50,6 +50,15 @@ def test_exchange_validation_and_normalisation(client):
 def test_exchange_fetcher_flag_follows_the_adapters(client):
     for n in ("bybit", "foo"): client.post("/api/exchanges", {"name": n, "kind": "cex", "api_base": "https://x"})
     assert {e["name"]: e["fetcher"] for e in client.get("/api/exchanges")[1]} == {"bybit": True, "foo": False}
+
+
+def test_an_exchange_row_may_only_name_the_chain_its_adapter_quotes(client, monkeypatch):
+    from backend.engine import exchange as adapters
+    from backend.engine.exchange.dex.jupiter import BAJupiter
+    monkeypatch.setitem(adapters.ADAPTERS, "jupiter", BAJupiter())                            # the fakes declare no chains; the real adapter does
+    s, r = client.post("/api/exchanges", dict(name="jupiter", kind="dex", api_base="https://api.jup.ag", chain="ethereum"))
+    assert s == 400 and "cannot quote chain 'ethereum'" in r["detail"] and "solana" in r["detail"]                     # jupiter quotes solana only
+    assert client.post("/api/exchanges", dict(name="jupiter", kind="dex", api_base="https://api.jup.ag", chain="solana"))[0] == 200
 
 
 def test_exchange_patch_and_delete_with_counts(client):

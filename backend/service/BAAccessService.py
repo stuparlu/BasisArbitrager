@@ -1,9 +1,9 @@
 """Who may see what: a normal user only touches their own watchlist, accounts and reports; an administrator may name any user.
 Each function returns normally or raises PermissionError (the controller maps it to 403); unknown ids raise LookupError (404)."""
-from ..repository.BAAccountsRepository import BAAccountsRepository as accounts
-from ..repository.BAReportsRepository import BAReportsRepository as reports
-from ..repository.BATriangularRepository import BATriangularRepository as triangles
-from ..repository.BAWatchlistRepository import BAWatchlistRepository as watchlist
+from ..repository import BAAccountsRepository as accounts
+from ..repository import BAReportsRepository as reports
+from ..repository import BATriangularRepository as triangles
+from ..repository import BAWatchlistRepository as watchlist
 from ..common.constants.BAErrorsConstants import BAErrorsConstants
 
 from ..common.dependencies.errors import BAForbiddenError

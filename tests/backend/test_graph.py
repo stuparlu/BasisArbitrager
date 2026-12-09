@@ -4,10 +4,10 @@ import random, threading, time
 
 import pytest
 
-from backend.engine import exchanges, feeds
-from backend.engine.graph import Edge, QuoteBoard, asset_key, board, buy_edge, evaluate, find_cycles, market_edges, sell_edge
-from backend.engine.scheduler import scheduler
-from backend.service import dashboard
+from backend.engine import exchange, memory
+from backend.engine.monitoring.evaluation import BAEvaluationEdge as Edge, BAEvaluationBoard as QuoteBoard, asset_key, buy_edge, evaluate, market_edges, sell_edge
+from backend.engine.monitoring.orchestrator import scheduler
+from backend.service import BADashboardService as dashboard
 from . import helpers as H
 
 
@@ -125,54 +125,27 @@ def test_board_status_and_concurrent_writers():
 # ---- the scheduler feeds the board
 @pytest.mark.skip(reason="STALE: service/cycles.py was removed (plan step 8); the DEX cycles card is gone")
 def test_a_cycle_puts_the_fresh_edges_of_every_market_on_the_board(fakes):
-    board.prune([])
+    memory.board.prune([])
     by = H.exchange("bybit"); jp = H.exchange("jupiter", "dex")
     p = H.pair("SOL", "USDC", [(by.id, "spot", "SOLUSDC", 10.0), (jp.id, "dex", "MINT1", 0.0)]); H.watch(p.id, [by.id, jp.id])
     fakes["bybit"].quotes["SOLUSDC"] = dict(bid=99.0, ask=100.0, price=99.5, bid_depth=2.0, ask_depth=3.0); fakes["jupiter"].quotes["MINT1"] = dict(bid=98.0, ask=101.0, price=99.5)
     scheduler.run(time.time())
-    cex = board.get("bybit", p.markets[0].id); dex = board.get("jupiter", p.markets[1].id)
+    cex = memory.board.get("bybit", p.markets[0].id); dex = memory.board.get("jupiter", p.markets[1].id)
     assert [(e.from_asset, e.to_asset, e.rate, e.fee_bps, e.source) for e in cex] == [("USDC", "SOL", 0.01, 10.0, "rest"), ("SOL", "USDC", 99.0, 10.0, "rest")]
     assert [(e.from_asset, e.to_asset) for e in dex] == [("solana:USDC-mint", "solana:MINT1"), ("solana:MINT1", "solana:USDC-mint")] and all(e.ts for e in cex + dex)        # a DEX trades token keys
     fakes["bybit"].quotes["SOLUSDC"] = RuntimeError("down"); scheduler.run(time.time())
-    assert board.get("bybit", p.markets[0].id) == cex                                                                                                                  # a failed fetch leaves the last edges, it does not erase them
-    from backend.repository import watchlist
+    assert memory.board.get("bybit", p.markets[0].id) == cex                                                                                                                  # a failed fetch leaves the last edges, it does not erase them
+    from backend.repository import BAWatchlistRepository as watchlist
     for w in watchlist.list_all(1): watchlist.delete(w.id)
-    scheduler.run(time.time()); assert board.edges() == []                                                                                                              # unwatched markets are forgotten
+    scheduler.run(time.time()); assert memory.board.edges() == []                                                                                                              # unwatched markets are forgotten
 
 
-# ---- the cycle finder
-def mk_edges(market_id, venue, base, quote, bid, ask, **k):
-    return [e for e in market_edges(dict(id=market_id, exchange=venue, bid=bid, ask=ask), base, quote, **k) if e]
-
-
-def names(c): return " > ".join([c[0].from_asset] + [e.to_asset for e in c])
-
-
-def test_two_markets_of_one_pair_make_two_cycles_and_never_trade_one_market_both_ways():
-    es = mk_edges(1, "a", "T:B", "T:Q", 100.0, 101.0) + mk_edges(2, "b", "T:B", "T:Q", 102.0, 103.0)
-    cs = find_cycles(es)
-    assert sorted((c[0].market_id, c[1].market_id, c[0].side) for c in cs) == [(1, 2, "sell"), (2, 1, "sell")] or len(cs) == 2     # sell on one market, buy on the other
-    assert all(len(c) == 2 and {c[0].market_id, c[1].market_id} == {1, 2} for c in cs) and {names(c) for c in cs} == {"T:B > T:Q > T:B"}
-    assert len(find_cycles(mk_edges(1, "a", "T:B", "T:Q", 100.0, 101.0))) == 0                                                          # one market alone: buy+sell of itself is no cycle
-
-
-def test_three_markets_make_triangles_in_both_directions_each_found_once():
-    es = mk_edges(1, "a", "T:B", "T:Q", 100.0, 101.0) + mk_edges(2, "a", "T:C", "T:B", 0.5, 0.51) + mk_edges(3, "a", "T:C", "T:Q", 51.0, 52.0)
-    cs = find_cycles(es); assert len(cs) == 2 and all(len(c) == 3 for c in cs)
-    assert sorted(names(c) for c in cs) == ["T:B > T:C > T:Q > T:B", "T:B > T:Q > T:C > T:B"]                                            # starts at the smallest asset, both ways round
-    assert find_cycles(es, max_len=2) == [] and len(find_cycles(es, max_len=4)) == 2                                                    # max_len bounds the legs
-    assert len(find_cycles(es, limit=1)) == 1                                                                                           # a guard on very large boards
-    for c in cs: assert len({e.market_id for e in c}) == 3 and evaluate(c, compound=True).start_asset == "T:B"
-
-
-def test_unconnected_markets_give_no_cycle():
-    assert find_cycles(mk_edges(1, "a", "X", "Y", 1.0, 2.0) + mk_edges(2, "a", "P", "Q", 1.0, 2.0)) == []
 
 
 # ---- DEX vs DEX on one chain, at pair level and at token level
 def dex_pair(fakes):
-    from backend.repository import quotes
-    jp, rd = H.exchange("jupiter", "dex"), H.exchange("raydium", "dex")
+    from backend.repository import BAQuotesRepository as quotes
+    jp, rd = H.exchange("jupiter", "dex"), H.exchange("otherdex", "dex")
     p = H.pair("SOL", "USDC", [(jp.id, "dex", "MINT1", 0.0), (rd.id, "dex", "MINT1", 0.0)]); H.watch(p.id, [jp.id, rd.id])
     mj, mr = p.markets[0].id, p.markets[1].id
     quotes.save_quote(mj, ts=1000, bid=102.0, ask=102.5, price=102.25); quotes.save_quote(mr, ts=1000, bid=100.5, ask=101.0, price=100.75)
@@ -182,25 +155,25 @@ def dex_pair(fakes):
 def test_two_dex_markets_of_one_pair_give_a_pair_level_route(client, fakes):
     dex_pair(fakes)
     r = {(x["buy"], x["sell"]): x for x in client.get("/api/dashboard?user_id=1")[1]["watches"][0]["routes"]}
-    assert r[("raydium dex", "jupiter dex")]["gross_bps"] == pytest.approx(99.01, abs=0.01) and r[("raydium dex", "jupiter dex")]["net_bps"] == pytest.approx(99.01, abs=0.01)     # buy 101, sell 102
-    assert r[("jupiter dex", "raydium dex")]["net_bps"] < 0
+    assert r[("otherdex dex", "jupiter dex")]["gross_bps"] == pytest.approx(99.01, abs=0.01) and r[("otherdex dex", "jupiter dex")]["net_bps"] == pytest.approx(99.01, abs=0.01)     # buy 101, sell 102
+    assert r[("jupiter dex", "otherdex dex")]["net_bps"] < 0
 
 
 def put_board(w, now, age_ms=30_000, ts=None):
-    from backend.repository import tokens
+    from backend.repository import BATokensRepository as tokens
     toks = {t.address: f"{t.chain}:{t.address}" for t in tokens.list_all()}
-    for venue, mid, bid, ask in (("jupiter", w["mj"], 102.0, 102.5), ("raydium", w["mr"], 100.5, 101.0)):
-        board.put(venue, mid, market_edges(dict(id=mid, exchange=venue, bid=bid, ask=ask, bid_depth=4.0, ask_depth=6.0), toks["MINT1"], toks["USDC-mint"], ts=ts or now, max_age_ms=age_ms))
+    for venue, mid, bid, ask in (("jupiter", w["mj"], 102.0, 102.5), ("otherdex", w["mr"], 100.5, 101.0)):
+        memory.board.put(venue, mid, market_edges(dict(id=mid, exchange=venue, bid=bid, ask=ask, bid_depth=4.0, ask_depth=6.0), toks["MINT1"], toks["USDC-mint"], ts=ts or now, max_age_ms=age_ms))
 
 
 @pytest.mark.skip(reason="STALE: service/cycles.py was removed (plan step 8); the DEX cycles card is gone")
 def test_dex_cycles_rank_token_level_gaps_between_dexes(client, fakes):
-    from backend.service import cycles, settings as settings_service
-    w = dex_pair(fakes); board.prune([]); now = H.now_ms(); put_board(w, now - 4000)
+    from backend.service import cycles, BASettingsService as settings_service
+    w = dex_pair(fakes); memory.board.prune([]); now = H.now_ms(); put_board(w, now - 4000)
     rows = cycles.dex_cycles(1, now)
-    assert [r["path"] for r in rows] == ["MINT1 → USDC (jupiter) → MINT1 (raydium)", "MINT1 → USDC (raydium) → MINT1 (jupiter)"]          # starts at the smallest token key; the profitable direction first
+    assert [r["path"] for r in rows] == ["MINT1 → USDC (jupiter) → MINT1 (otherdex)", "MINT1 → USDC (otherdex) → MINT1 (jupiter)"]          # starts at the smallest token key; the profitable direction first
     top = rows[0]; assert (top["start"], top["legs"], top["age_s"]) == ("MINT1", 2, 4) and top["gross_bps"] == pytest.approx(99.01, abs=0.01) and top["net_bps"] == pytest.approx(99.01, abs=0.01)
-    assert top["size"] == pytest.approx(4.0) and rows[1]["net_bps"] < 0                                                                       # sell 4 coins at jupiter's bid depth, buy at raydium's 6: the thinner leg (4 MINT1)
+    assert top["size"] == pytest.approx(4.0) and rows[1]["net_bps"] < 0                                                                       # sell 4 coins at jupiter's bid depth, buy at otherdex's 6: the thinner leg (4 MINT1)
     d = client.get("/api/dashboard?user_id=1")[1]; assert [r["path"] for r in d["cycles"]] == [r["path"] for r in rows] or d["cycles"] == []        # the dashboard carries them (empty when the board is cold)
     settings_service.update({"cycles.max_rows": 1}); assert len(cycles.dex_cycles(1, now)) == 1
     settings_service.update({"cycles.max_rows": 10}); put_board(w, now, age_ms=1000, ts=now - 4000); assert cycles.dex_cycles(1, now) == []   # quotes older than their limit are left out
@@ -210,6 +183,6 @@ def test_dex_cycles_rank_token_level_gaps_between_dexes(client, fakes):
 @pytest.mark.skip(reason="STALE: service/cycles.py was removed (plan step 8); the DEX cycles card is gone")
 def test_dex_cycles_need_two_watched_dex_markets(client, fakes):
     from backend.service import cycles
-    board.prune([]); by = H.exchange("bybit"); jp = H.exchange("jupiter", "dex")
+    memory.board.prune([]); by = H.exchange("bybit"); jp = H.exchange("jupiter", "dex")
     p = H.pair("SOL", "USDC", [(by.id, "spot", "SOLUSDC", 10.0), (jp.id, "dex", "MINT1", 0.0)]); H.watch(p.id, [by.id, jp.id])
     assert cycles.dex_cycles(1) == []                                                                                                         # one DEX market and one CEX market: no DEX cycle

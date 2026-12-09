@@ -2,14 +2,14 @@
 import time
 from dataclasses import asdict
 
-from ..engine import collector, feeds
-from ..engine.graph import buy_edge, evaluate, market_edges, sell_edge
-from ..repository.BAQuotesRepository import BAQuotesRepository as quotes
-from ..repository.BASettingsRepository import BASettingsRepository as settings
-from ..repository.BAUsersRepository import BAUsersRepository as users
-from ..repository.BAWatchlistRepository import BAWatchlistRepository as watchlist
-from .BACostsService import BACostsService as costs
-from .BATriangularService import BATriangularService as triangular
+from ..engine import collector
+from ..engine.monitoring.evaluation import buy_edge, evaluate, market_edges, sell_edge
+from ..repository import BAQuotesRepository as quotes
+from ..repository import BASettingsRepository as settings
+from ..repository import BAUsersRepository as users
+from ..repository import BAWatchlistRepository as watchlist
+from . import BACostsService as costs
+from . import BATriangularService as triangular
 from ..common.constants.BAErrorsConstants import BAErrorsConstants
 
 from ..common.dependencies.errors import BANotFoundError
@@ -20,7 +20,7 @@ from ..common.constants.BAVocabularyConstants import BAVocabularyConstants
 
 def _edges(m, base=BAVocabularyConstants.ROLE_BASE, quote=BAVocabularyConstants.ROLE_QUOTE, now_ms=None):
     """The buy and sell edges of a market dict {bid, ask, price, depths, fee_taker_bps, gas_bps?, fetched_at?, max_age_s?}: the cross-venue gap is a 2-edge cycle
-    on the shared evaluator (engine/graph), so it is the same arithmetic the triangular and DEX-cycle detectors use."""
+    on the shared evaluator (engine/monitoring/evaluation), so it is the same arithmetic the triangular and DEX-cycle detectors use."""
     age = m.get(BAFieldConstants.MAX_AGE_S)
     return market_edges(m, base, quote, fee_bps=m[BAFieldConstants.FEE_TAKER_BPS], gas_bps=m.get(BAFieldConstants.GAS_BPS, 0.0), ts=m.get(BAFieldConstants.FETCHED_AT), max_age_ms=age * 1000 if age else None)
 
@@ -52,10 +52,8 @@ def _routes(markets, min_gap, assets=(BAVocabularyConstants.ROLE_BASE, BAVocabul
 
 
 def _live(m):
-    """A market whose exchange feed is live shows the streamed quote (as of its last message) instead of the one stored at the last collector cycle.
-    `source` says which it is: ws = the live streamed value, rest = the value the collector fetched (also what a stream that went stale falls back to)."""
-    q = feeds.quote(m[BAFieldConstants.ID])
-    return dict(m, source=BAFieldConstants.WS, bid=q[BAFieldConstants.BID], ask=q[BAFieldConstants.ASK], price=q[BAFieldConstants.PRICE], bid_depth=q[BAFieldConstants.BID_DEPTH], ask_depth=q[BAFieldConstants.ASK_DEPTH], fetched_at=q[BAFieldConstants.TS]) if q else dict(m, source=BAVocabularyConstants.TRANSPORT_REST)
+    """Every quote comes from the last collector cycle: `source` says so (rest); `state_stale` (set by the caller) flags an old one."""
+    return dict(m, source=BAVocabularyConstants.TRANSPORT_REST)
 
 
 def watch_view(user_id):

@@ -1,9 +1,9 @@
 from fastapi import APIRouter, Depends
 
 from ..dto.BAMarketsPatchDto import BAMarketsPatchDto
-from ..service.BABooksService import BABooksService as books
-from ..service.BAHistoryService import BAHistoryService as history
-from ..service.BAPairsService import BAPairsService as service
+from ..service import BABooksService as books
+from ..service import BAHistoryService as history
+from ..service import BAPairsService as service
 from ..common.dependencies.BAControllerDependencies import admin_writes
 from ..common.constants.BARouteConstants import BARouteConstants
 

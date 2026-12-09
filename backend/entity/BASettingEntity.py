@@ -62,20 +62,6 @@ G, L, H, U = BASettingsTextConstants.settings.group, BASettingsTextConstants.set
 def _s(*a, **k): return Setting(*a, **k)
 
 
-def _feed(ex, label, streams, batch, pause, ping, age, markets, books):
-    """Limits of one exchange's websocket feed. They are the exchange's rules (look them up in its API docs), so they are settings: when the exchange changes a limit nobody edits code."""
-    g, h = G.feed.fill(label=label), lambda t: t.fill(label=label)
-    return [
-        _s(BASettingKeyConstants.FEED_MAX_STREAMS.format(exchange=ex), g, L.feed.max_streams, BAVocabularyConstants.TYPE_INT, streams, 1, 100000, U.none, h(H.feed.max_streams)),
-        _s(BASettingKeyConstants.FEED_SUBSCRIBE_BATCH.format(exchange=ex), g, L.feed.subscribe_batch, BAVocabularyConstants.TYPE_INT, batch, 1, 1000, U.none, H.feed.subscribe_batch),
-        _s(BASettingKeyConstants.FEED_PAUSE_S.format(exchange=ex), g, L.feed.pause_s, BAVocabularyConstants.TYPE_FLOAT, pause, 0, 10, U.second, H.feed.pause_s),
-        _s(BASettingKeyConstants.FEED_PING_S.format(exchange=ex), g, L.feed.ping_s, BAVocabularyConstants.TYPE_INT, ping, 5, 600, U.second, H.feed.ping_s),
-        _s(BASettingKeyConstants.FEED_MAX_AGE_S.format(exchange=ex), g, L.feed.max_age_s, BAVocabularyConstants.TYPE_INT, age, 0, 604800, U.second, H.feed.max_age_s),
-        _s(BASettingKeyConstants.FEED_MAX_MARKETS.format(exchange=ex), g, L.feed.max_markets, BAVocabularyConstants.TYPE_INT, markets, 0, 100000, U.none, H.feed.max_markets),
-        _s(BASettingKeyConstants.FEED_MAX_BOOKS.format(exchange=ex), g, L.feed.max_books, BAVocabularyConstants.TYPE_INT, books, 0, 1000, U.none, H.feed.max_books),
-    ]
-
-
 def _dex(ex, label, quote_usd, validate_usd, attempts, backoff, price_age=None):
     """Sizes and retry rules of one DEX adapter (a DexExchange subclass): they are the venue's rules and the user's choice, so they are settings."""
     g, h = G.dex.fill(label=label), lambda t: t.fill(label=label)
@@ -109,9 +95,7 @@ SETTINGS = [
     _s(BASettingKeyConstants.UI_LIVE_TICKS_MAX, G.frontend, L.ui.live_ticks_max, BAVocabularyConstants.TYPE_INT, 600, 50, 5000, U.points, H.ui.live_ticks_max),
     _s(BASettingKeyConstants.WS_RECHECK_S, G.liveUpdates, L.ws.recheck_s, BAVocabularyConstants.TYPE_INT, 30, 5, 600, U.second, H.ws.recheck_s),
     _s(BASettingKeyConstants.WS_SEND_TIMEOUT_S, G.liveUpdates, L.ws.send_timeout_s, BAVocabularyConstants.TYPE_INT, 10, 1, 300, U.second, H.ws.send_timeout_s),
-    _s(BASettingKeyConstants.BOOK_TTL_ORDERBOOK_S, G.liveBooks, L.book.ttl_orderbook_s, BAVocabularyConstants.TYPE_FLOAT, 2.0, 0, 60, U.second, H.book.ttl_orderbook_s),
     _s(BASettingKeyConstants.BOOK_MAX_DEPTH, G.liveBooks, L.book.max_depth, BAVocabularyConstants.TYPE_INT, 50, 1, 200, U.levels, H.book.max_depth),
-    _s(BASettingKeyConstants.BOOK_CACHE_ENTRIES, G.liveBooks, L.book.cache_entries, BAVocabularyConstants.TYPE_INT, 200, 10, 10000, U.entries, H.book.cache_entries),
     _s(BASettingKeyConstants.HISTORY_MAX_MINUTES, G.history, L.history.max_minutes, BAVocabularyConstants.TYPE_INT, 10080, 10, 525600, U.minute, H.history.max_minutes),
     _s(BASettingKeyConstants.HISTORY_DEFAULT_POINTS, G.history, L.history.default_points, BAVocabularyConstants.TYPE_INT, 600, 20, 20000, U.points, H.history.default_points),
     _s(BASettingKeyConstants.HISTORY_MAX_POINTS, G.history, L.history.max_points, BAVocabularyConstants.TYPE_INT, 2000, 100, 20000, U.points, H.history.max_points),
@@ -130,16 +114,6 @@ SETTINGS = [
     _s(BASettingKeyConstants.HTTP_TIMEOUT_S, G.http, L.http.timeout_s, BAVocabularyConstants.TYPE_INT, 15, 2, 120, U.second, H.http.timeout_s),
     _s(BASettingKeyConstants.HTTP_MAX_ATTEMPTS, G.http, L.http.max_attempts, BAVocabularyConstants.TYPE_INT, 4, 1, 10, U.none, H.http.max_attempts),
     _s(BASettingKeyConstants.HTTP_BACKOFF_S, G.http, L.http.backoff_s, BAVocabularyConstants.TYPE_FLOAT, 2.0, 0, 30, U.second, H.http.backoff_s),
-    _s(BASettingKeyConstants.FEED_ENABLED, G.liveFeeds, L.feed.enabled, BAVocabularyConstants.TYPE_BOOL, False, help=H.feed.enabled),
-    _s(BASettingKeyConstants.FEED_STALE_S, G.liveFeeds, L.feed.stale_s, BAVocabularyConstants.TYPE_INT, 30, 5, 3600, U.second, H.feed.stale_s),
-    _s(BASettingKeyConstants.FEED_RECONNECT_MIN_S, G.liveFeeds, L.feed.reconnect_min_s, BAVocabularyConstants.TYPE_FLOAT, 1.0, 0.1, 60, U.second, H.feed.reconnect_min_s),
-    _s(BASettingKeyConstants.FEED_RECONNECT_MAX_S, G.liveFeeds, L.feed.reconnect_max_s, BAVocabularyConstants.TYPE_FLOAT, 60.0, 1, 3600, U.second, H.feed.reconnect_max_s),
-    _s(BASettingKeyConstants.FEED_BOOK_IDLE_S, G.liveFeeds, L.feed.book_idle_s, BAVocabularyConstants.TYPE_INT, 10, 2, 600, U.second, H.feed.book_idle_s),
     _s(BASettingKeyConstants.WS_PUSH_HZ, G.liveUpdates, L.ws.push_hz, BAVocabularyConstants.TYPE_INT, 4, 1, 20, U.perSecond, H.ws.push_hz),
-] + _feed(BAVocabularyConstants.BYBIT, BAFieldConstants.BYBIT, 500, 10, 0.1, 20, 0, 200, 10) + _feed(BAVocabularyConstants.BINANCE, BAFieldConstants.BINANCE, 1000, 100, 0.25, 20, 86000, 200, 10) \
-  + _sched(BAVocabularyConstants.BYBIT, BAFieldConstants.BYBIT, 20, 4) + _sched(BAVocabularyConstants.BINANCE, BAFieldConstants.BINANCE, 20, 4) + _sched(BAVocabularyConstants.JUPITER, BAFieldConstants.JUPITER, 1.5, 2) + _dex(BAVocabularyConstants.JUPITER, BAFieldConstants.JUPITER, 500.0, 100.0, 3, 1.0) \
-  + _sched(BAVocabularyConstants.RAYDIUM, BAFieldConstants.RAYDIUM, 2, 2) + _dex(BAVocabularyConstants.RAYDIUM, BAFieldConstants.RAYDIUM, 500.0, 100.0, 3, 1.0, price_age=60) \
-  + _sched(BAVocabularyConstants.KYBERSWAP, BAFieldConstants.KYBER_SWAP, 1.5, 2) + _dex(BAVocabularyConstants.KYBERSWAP, BAFieldConstants.KYBER_SWAP, 500.0, 100.0, 3, 1.0) \
-  + _sched(BAVocabularyConstants.VELORA, BAFieldConstants.VELORA, 1.5, 2) + _dex(BAVocabularyConstants.VELORA, BAFieldConstants.VELORA, 500.0, 100.0, 3, 1.0) \
-  + _sched(BAVocabularyConstants.OPENOCEAN, BAFieldConstants.OPEN_OCEAN, 0.5, 2) + _dex(BAVocabularyConstants.OPENOCEAN, BAFieldConstants.OPEN_OCEAN, 500.0, 100.0, 3, 1.0)
+] + _sched(BAVocabularyConstants.BYBIT, BAFieldConstants.BYBIT, 20, 4) + _sched(BAVocabularyConstants.BINANCE, BAFieldConstants.BINANCE, 20, 4) + _sched(BAVocabularyConstants.JUPITER, BAFieldConstants.JUPITER, 1.5, 2) + _dex(BAVocabularyConstants.JUPITER, BAFieldConstants.JUPITER, 500.0, 100.0, 3, 1.0)
 BY_KEY = {s.key: s for s in SETTINGS}

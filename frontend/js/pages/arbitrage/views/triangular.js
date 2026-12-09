@@ -14,7 +14,7 @@ import { TriangularOpportunityCard } from '../cards/triangular.js';
 
 const label = w => `${w.exchange}${w.start_asset ? ' · ' + w.start_asset : ''}`;
 
-/** The Triangular subtab of Opportunities: three spot markets of ONE exchange, picked by the user. The collector, feeds and
+/** The Triangular subtab of Opportunities: three markets of ONE exchange, picked by the user (any market type). The collector and
  *  history serve those markets like every other market; one compact card per opportunity shows what the tracker found now.
  *  The watches table and add form stay at the top; history is the Triangular subtab of the History page. */
 export class TriangularView extends View {
@@ -66,7 +66,7 @@ export class TriangularView extends View {
   }
 
   function syncLegs() {
-    const ms = pairs.flatMap(p => p.markets).filter(m => m.exchange_id === exch.number && m.market_type === 'spot' && m.enabled);
+    const ms = pairs.flatMap(p => p.markets).filter(m => m.exchange_id === exch.number && m.enabled);   // any market type: spot, perp or dex
     const opts = ms.map(m => ({value: m.id, label: m.symbol_label || m.market_symbol}));
     for (const f of [leg1, leg2, leg3]) f.setOptions(opts);
   }

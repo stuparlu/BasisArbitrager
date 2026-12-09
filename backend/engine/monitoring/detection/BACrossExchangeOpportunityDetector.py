@@ -1,13 +1,14 @@
 """Cross-exchange detection: every ordered pair of the opportunity's markets is a route (buy the base on one venue, sell it on
 another); a route counts when its net, after both venues' fees and gas, is at or above the opportunity's level. Priced from the
-BAQuoteBoard the scheduler just filled, so detection costs no network call; the same `evaluate` the dashboard uses does the maths.
+BAEvaluationBoard the scheduler just filled, so detection costs no network call; the same `evaluate` the dashboard uses does the maths.
 Stateless: the answer follows from the board, nothing is kept between cycles."""
 from itertools import product
 
 from ....common.constants.BAFieldConstants import BAFieldConstants
 from ....common.constants.BAPatternConstants import BAPatternConstants
 from ....common.constants.BAVocabularyConstants import BAVocabularyConstants
-from ...graph import board, evaluate
+from ...memory import memory
+from ..evaluation import evaluate
 from .BAOpportunityDetector import BAOpportunityDetector
 
 
@@ -16,7 +17,7 @@ class BACrossExchangeOpportunityDetector(BAOpportunityDetector):
         """Routes of a cross opportunity whose net is at or above its level, best first."""
         sides = []
         for m in opportunity.markets():
-            edges = board.get(m[BAFieldConstants.EXCHANGE], m[BAFieldConstants.ID])
+            edges = memory.board.get(m[BAFieldConstants.EXCHANGE], m[BAFieldConstants.ID])
             buy = next((e for e in edges if e.side == BAVocabularyConstants.BUY), None)
             sell = next((e for e in edges if e.side == BAVocabularyConstants.SELL), None)
             if buy and sell: sides.append((m, buy, sell))

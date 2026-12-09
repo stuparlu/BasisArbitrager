@@ -15,7 +15,6 @@ class BALogConstants:
             "appliedList": "applied: %s",
             "nothingToDo": "nothing to do",
         },
-        "feed": {"error": "feed %s: %s", "bookError": "book feed %s %s: %s", "planFailed": "feeds: plan failed"},
         "hub": {"refreshFailed": "hub refresh failed"},
         "bootstrap": {
             "passwordFromEnv": "BasisArbitrager: password of administrator '%s' set from ADMIN_PASSWORD; it must be changed at the first login",

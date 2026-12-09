@@ -72,16 +72,19 @@ export class LiveView extends View {
   function onBook(b) {
     if (b.market_id !== watching) return;
     if (b.error) { render(body, h('p', {class: 'neg', text: b.error})); info.textContent = ''; return; }
+    if (b.pending) { render(body, h('p', {class: 'mut', text: S.live.msg.bookPending})); info.textContent = ''; return; }   // the collector fills it in its next cycle
     patch(body, OrderBook(b));                                                      // same book shape: the nodes (and the scroll position) stay, only numbers change
     (ticks[b.market_id] ||= []).push([b.ts, b.summary.bid, b.summary.ask, b.summary.mid]); if (ticks[b.market_id].length > setting('ui.live_ticks_max')) ticks[b.market_id].shift();
     drawChart();
-    info.textContent = fill(b.cached ? S.live.msg.updatedCached : S.live.msg.updated, {time: new Date(b.ts).toLocaleTimeString()});
+    info.textContent = fill(b.cached ? S.live.msg.updatedCached : S.live.msg.updated, {time: new Date(b.ts).toLocaleTimeString()}) + (b.age_s == null ? '' : ' · ' + fill(S.live.msg.bookAge, {s: b.age_s}));
   }
 
   /** A finished collector cycle adds a stored point: fetch the chart history again (once per cycle, not on every book tick). */
   function onState(s) {
     const was = latestRun; latestRun = s.last_run_ms;
     if (was !== null && was !== latestRun) { needStored = true; drawChart(); }
+    const err = watching && s.errors && s.errors[watching];
+    if (err) { render(body, h('p', {class: 'neg', text: err})); info.textContent = ''; }        // a book the collector could not fetch says why here
   }
 
   async function drawChart() {

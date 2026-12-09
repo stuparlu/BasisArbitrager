@@ -9,8 +9,8 @@ from fastapi import APIRouter, WebSocket
 from starlette.concurrency import run_in_threadpool
 
 from ..engine import BAWebSocketsNotifierClient, hub
-from ..repository.BASettingsRepository import BASettingsRepository as settings
-from ..service.BALiveService import BALiveService as live
+from ..repository import BASettingsRepository as settings
+from ..service import BALiveService as live
 from ..common.constants.BAErrorsConstants import BAErrorsConstants
 
 from ..common.dependencies.errors import BABadRequestError, BACodedError

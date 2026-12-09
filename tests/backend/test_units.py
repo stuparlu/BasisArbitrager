@@ -1,12 +1,12 @@
 """Small pieces: input validation, entity mapping, constraint-error wording, the adapter base class and the Postgres row contract."""
 import pytest
 
-from backend import db
-from backend.db import tx
-from backend.engine.exchanges.common.base import Exchange
+from backend import database as db
+from backend.database import tx
+from backend.engine.exchange.common import BAExchange as Exchange
 from backend.entity import Exchange as ExchangeEntity, Watch
-from backend.repository._util import need, now, readable
-from backend.service import validation as v
+from backend.repository.BARepositoryUtil import need, now, readable
+from backend.service import BAValidationService as v
 from . import helpers as H
 
 

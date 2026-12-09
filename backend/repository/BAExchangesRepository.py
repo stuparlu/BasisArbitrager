@@ -30,7 +30,7 @@ def add(name, kind, api_base, chain=None):
     return get(i)
 
 
-def update(eid, enabled=None, api_base=None, kind=None, stream_enabled=None, chain=None):
+def update(eid, enabled=None, api_base=None, kind=None, chain=None):
     """`kind` and `chain` go together (the schema wants a chain exactly for a dex): pass chain=None with kind='cex' to clear it."""
     with tx() as c:
         need(c, BADatabaseConstants.TABLE_EXCHANGES, eid)
@@ -39,7 +39,6 @@ def update(eid, enabled=None, api_base=None, kind=None, stream_enabled=None, cha
             except IntegrityError as e: raise readable(e)
         if enabled is not None: c.execute(BASqlConstants.UPDATE_EXCHANGES_BY_ID_2, (int(bool(enabled)), eid))
         if api_base is not None: c.execute(BASqlConstants.UPDATE_EXCHANGES_BY_ID, (api_base, eid))
-        if stream_enabled is not None: c.execute(BASqlConstants.UPDATE_EXCHANGES_BY_ID_3, (int(bool(stream_enabled)), eid))
     return get(eid)
 
 

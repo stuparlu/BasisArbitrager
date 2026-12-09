@@ -1,7 +1,7 @@
 """The opportunity event log, written once per monitoring cycle: close the events of opportunities no longer watched, then ask
 each opportunity's detector for its current hits and let the repository open, touch or close the rows.
 
-Detection is per type: the cross-exchange detector prices the routes from the BAQuoteBoard, the triangular detector returns the
+Detection is per type: the cross-exchange detector prices the routes from the BAEvaluationBoard, the triangular detector returns the
 hits it already computed in the same cycle. A failing row is swallowed — the log is a by-product, retried next cycle."""
 from ....repository import BAEventsRepository as events
 from ....common.constants.BAVocabularyConstants import BAVocabularyConstants

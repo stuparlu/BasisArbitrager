@@ -1,8 +1,8 @@
 """Tokens a DEX trades. A token is added by address: the adapter of a DEX on that chain says whether the address is real and fills symbol and decimals."""
-from ..engine import exchanges as adapters
-from ..repository.BAExchangesRepository import BAExchangesRepository as exchange_repo
-from ..repository.BATokensRepository import BATokensRepository as repo
-from .BAValidationService import BAValidationService as v
+from ..engine import exchange as adapters
+from ..repository import BAExchangesRepository as exchange_repo
+from ..repository import BATokensRepository as repo
+from . import BAValidationService as v
 from ..common.constants.BAErrorsConstants import BAErrorsConstants
 
 from ..common.dependencies.errors import BABadRequestError, BAUpstreamError

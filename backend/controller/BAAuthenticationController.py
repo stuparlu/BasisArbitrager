@@ -3,8 +3,8 @@ from fastapi import APIRouter, Depends, Request, Response
 
 from ..dto.BAAuthenticationLoginDto import BAAuthenticationLoginDto
 from ..dto.BAAuthenticationPasswordDto import BAAuthenticationPasswordDto
-from ..repository.BASettingsRepository import BASettingsRepository as settings
-from ..service.BAAuthenticationService import BAAuthenticationService as service
+from ..repository import BASettingsRepository as settings
+from ..service import BAAuthenticationService as service
 from ..common.constants.BAErrorsConstants import BAErrorsConstants
 
 from ..common.dependencies.errors import BAHttpError

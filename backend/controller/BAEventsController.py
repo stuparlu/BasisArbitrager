@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Depends, Query
 
 from ..dto.BAEventsSeenDto import BAEventsSeenDto
-from ..service.BAAccessService import BAAccessService as access
-from ..service.BAEventsService import BAEventsService as service
+from ..service import BAAccessService as access
+from ..service import BAEventsService as service
 from ..common.dependencies.BAControllerDependencies import allowed, user
 from ..common.constants.BARouteConstants import BARouteConstants
 

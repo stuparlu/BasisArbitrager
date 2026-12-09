@@ -1,13 +1,14 @@
 """Triangles on one exchange, for the three markets a user explicitly picked. No fetching of its own: the collector's
-scheduler and the shared BAQuoteBoard keep those markets current, and this tracker only reads the board after every cycle.
+scheduler and the shared BAEvaluationBoard keep those markets current, and this tracker only reads the board after every cycle.
 Rising edges call `listeners` (fn(watch, hit)): the hook for alerts and a future trading layer. No orders."""
 import threading
 
 from ....repository import BAQuotesRepository as quotes
 from ....repository import BASettingsRepository as settings
 from ....repository import BATriangularRepository as watches
-from ...graph import board
-from ...graph.BATriangleFinder import find_triangles, scan
+from ...memory import memory
+from ..evaluation import market_assets
+from ..evaluation.BAEvaluationTriangleFinder import find_triangles, scan
 from .BAOpportunityDetector import BAOpportunityDetector
 from ....common.constants.BASettingKeyConstants import BASettingKeyConstants
 from ....common.constants.BAFieldConstants import BAFieldConstants
@@ -39,8 +40,8 @@ class BATriangularOpportunityDetector(BAOpportunityDetector):
 
     def _scan(self, w, now_ms):
         ms = markets_for(w); labels = {m[BAFieldConstants.ID]: (m[BAFieldConstants.MARKET_SYMBOL] or f"{m[BAFieldConstants.BASE_SYMBOL]}{BAPatternConstants.SLASH}{m[BAFieldConstants.QUOTE_SYMBOL]}") for m in ms}
-        start = ms[0][BAFieldConstants.QUOTE_SYMBOL].upper() if ms else None
-        edges = [e for m in ms for e in board.get(m[BAFieldConstants.EXCHANGE], m[BAFieldConstants.ID])]
+        start = market_assets(ms[0])[1] if ms else None                          # the quote asset of market 1, as the board keys it
+        edges = [e for m in ms for e in memory.board.get(m[BAFieldConstants.EXCHANGE], m[BAFieldConstants.ID])]
         res = scan(find_triangles(edges, start, settings.value(BASettingKeyConstants.TRI_MAX_TRIANGLES)), now_ms, w.min_net_bps, settings.value(BASettingKeyConstants.TRI_MAX_ROWS), labels)
         res.update(ts=now_ms, error=None, markets=len(ms))
         self._track(w, res, now_ms)

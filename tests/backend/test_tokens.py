@@ -1,7 +1,7 @@
 """Tokens (what a DEX trades) and the markets that name them: the API, the adapter lookup, the schema rules of migration 0007."""
 import pytest
 
-from backend.db import IntegrityError, tx
+from backend.database import IntegrityError, tx
 from . import helpers as H
 
 WETH, WBTC, USDT = "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs", "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh", "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"
@@ -28,7 +28,7 @@ def test_add_token_rejects_unknown_addresses_unknown_chains_and_bad_input(client
     s, r = add(client, address="NotAToken"); assert s == 400 and "does not know that token" in r["detail"]
     s, r = add(client, chain="arbitrum"); assert s == 400 and "no enabled DEX with an adapter on chain 'arbitrum'" in r["detail"]
     assert add(client, chain="X")[0] == 400 and add(client, address=" ")[0] == 400 and client.post("/api/tokens", {"chain": "solana"})[0] == 422
-    from backend.repository import exchanges
+    from backend.repository import BAExchangesRepository as exchanges
     exchanges.update(dex["jup"].id, enabled=False); assert add(client)[0] == 400                                        # the DEX must be enabled to look a token up
     assert client.get("/api/tokens")[1] == []
 
@@ -89,7 +89,7 @@ def test_tokens_must_be_enabled_and_on_the_exchanges_chain(client, dex, fakes):
     s, r = client.post("/api/pairs", {"base": "BTC", "quote": "USDT", "markets": [dex_body(dex, b["id"], q["id"])]}); assert s == 400 and "disabled" in r["detail"]
     client.patch(f"/api/tokens/{q['id']}", {"enabled": True})
     other = H.exchange("jupiter2", "dex", chain="ethereum"); fakes["jupiter2"] = fakes["jupiter"]
-    from backend.engine import exchanges as adapters; adapters.ADAPTERS["jupiter2"] = fakes["jupiter"]
+    from backend.engine import exchange as adapters; adapters.ADAPTERS["jupiter2"] = fakes["jupiter"]
     try:
         s, r = client.post("/api/pairs", {"base": "BTC", "quote": "USDT", "markets": [dict(dex_body(dex, b["id"], q["id"]), exchange_id=other.id)]}); assert s == 400 and "is on solana" in r["detail"]
     finally: adapters.ADAPTERS.pop("jupiter2")
@@ -114,7 +114,7 @@ def run(sql, *a):
 
 
 def test_schema_rejects_markets_that_break_the_identity_rule(dex):
-    from backend.repository import pairs as pair_repo
+    from backend.repository import BAPairsRepository as pair_repo
     p = pair_repo.add("A", "B"); j, by = dex["jup"].id, dex["by"].id
     b, q = H.token("solana", "AAA").id, H.token("solana", "BBB").id
     ins = "INSERT INTO pair_markets(pair_id, exchange_id, market_type, market_symbol, base_token_id, quote_token_id, created_at) VALUES(?,?,?,?,?,?,1)"
@@ -124,7 +124,7 @@ def test_schema_rejects_markets_that_break_the_identity_rule(dex):
 
 
 def test_schema_rejects_a_token_from_another_chain_and_a_chain_on_a_cex(dex):
-    from backend.repository import pairs as pair_repo
+    from backend.repository import BAPairsRepository as pair_repo
     p = pair_repo.add("A", "B"); sol, eth = H.token("solana", "AAA").id, H.token("ethereum", "EEE").id
     with pytest.raises(IntegrityError, match="not on the chain"): run("INSERT INTO pair_markets(pair_id, exchange_id, market_type, base_token_id, quote_token_id, created_at) VALUES(?,?,'dex',?,?,1)", p.id, dex["jup"].id, sol, eth)
     with pytest.raises(IntegrityError): run("INSERT INTO exchanges(name, kind, api_base, chain, created_at) VALUES('c','cex','u','solana',1)")
@@ -136,7 +136,7 @@ def test_schema_rejects_a_token_from_another_chain_and_a_chain_on_a_cex(dex):
 
 def test_tokens_round_trip_through_backup_and_load(client, dex):
     import io
-    from backend.service import database as service
+    from backend.service import BADatabaseService as service
     b, q = add(client, address=WBTC)[1], add(client, address=USDT)[1]
     client.post("/api/pairs", {"base": "BTC", "quote": "USDT", "markets": [dex_body(dex, b["id"], q["id"])]})
     data = b"".join(service.backup_stream()); r = service.load(io.BytesIO(data))["loaded"]; assert r["tokens"] == 2 and r["pair_markets"] == 1

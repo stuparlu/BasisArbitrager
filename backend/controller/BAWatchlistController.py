@@ -2,10 +2,10 @@ from fastapi import APIRouter, Depends
 
 from ..dto.BAWatchlistNewDto import BAWatchlistNewDto
 from ..dto.BAWatchlistPatchDto import BAWatchlistPatchDto
-from ..service.BAAccessService import BAAccessService as access
-from ..service.BADashboardService import BADashboardService as dashboard
-from ..service.BAHistoryService import BAHistoryService as history
-from ..service.BAWatchlistService import BAWatchlistService as service
+from ..service import BAAccessService as access
+from ..service import BADashboardService as dashboard
+from ..service import BAHistoryService as history
+from ..service import BAWatchlistService as service
 from ..common.dependencies.BAControllerDependencies import allowed, user
 from ..common.constants.BARouteConstants import BARouteConstants
 

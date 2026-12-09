@@ -2,7 +2,7 @@
 
 A path below a controller's class is relative to that controller's PREFIX (FastAPI joins them). Read a route as
 `BARouteConstants.Watchlist.ITEM`, never as a literal. External classes are the third-party API paths, used by the
-adapters in engine/exchanges/.
+adapters in engine/exchange/.
 """
 
 
@@ -25,7 +25,6 @@ class BARouteConstants:
         PREFIX = "/api"
         STATE = "/state"
         SWITCH = "/collector"
-        FEEDS = "/feeds"
         REFRESH = "/refresh"
 
     class Watchlist:
@@ -128,19 +127,3 @@ class BARouteConstants:
             ORDER = "/swap/v2/order"
             TOKEN_SEARCH = "/tokens/v2/search"
 
-        class KyberSwap:
-            ROUTES = "/api/v1/routes"
-
-        class OpenOcean:
-            QUOTE = "/quote"
-            TOKEN_LIST = "/tokenList"
-            V4 = "/v4/"
-
-        class Raydium:
-            SWAP_BASE_IN = "/compute/swap-base-in"
-            MINT_IDS = "/mint/ids"
-            MINT_PRICE = "/mint/price"
-
-        class Velora:
-            PRICES = "/prices"
-            TOKENS = "/tokens/"

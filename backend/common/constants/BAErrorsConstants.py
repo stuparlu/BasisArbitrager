@@ -43,12 +43,10 @@ class BAErrorsConstants:
         },
         "books": {
             "noQuote": "no quote is stored for this market yet: the collector fetches it only while the market is on a watchlist and the collector is on",
-            "noFetcher": "no order-book fetcher for exchange '{exchange}' yet - add an adapter in backend/engine/exchanges/",
             "marketNotFound": "market {mid} not found",
             "marketGone": "market no longer exists",
             "emptyBook": "{venue} sent an empty order book",
             "symbolMissing": "{venue} sends no quote for {symbol}",
-            "fetchFailed": "{message}",
         },
         "bybit": {
             "marketTypes": "bybit markets are 'spot' or 'perp'",
@@ -108,7 +106,6 @@ class BAErrorsConstants:
             "cannotQuote": "{name} knows these tokens but cannot quote them ({reason})",
             "noRouteAtSize": "{name} has no swap route for that pair at this size (too illiquid to quote)",
         },
-        "evm": {"unknownChain": "{name} has no chain '{chain}' (known: {known})"},
         "exchange": {"cannotLookUpTokens": "'{name}' cannot look up tokens"},
         "exchanges": {
             "notFound": "exchange {id} not found",
@@ -116,7 +113,6 @@ class BAErrorsConstants:
             "chainOnlyDex": "only a dex has a chain",
             "chainUnsupported": "{name} cannot quote chain '{chain}' (it supports: {chains})",
             "badName": "name must be 1-32 chars: a-z, 0-9, '-' or '_'",
-            "noStream": "exchange '{name}' has no websocket feed (no adapter that streams)",
             "exists": "exchange '{name}' already exists",
         },
         "gate": {"poolExhausted": "all {limit} database connections are in use"},
@@ -134,7 +130,6 @@ class BAErrorsConstants:
             "windowOrder": "the window must end after it starts",
         },
         "jupiter": {"unknownToken": "Jupiter does not know that token address"},
-        "kyberswap": {"unknownToken": "KyberSwap does not know that token address"},
         "live": {
             "wholeNumber": "{what} must be a whole number",
             "unknownTopic": "unknown topic: {topic}",
@@ -147,11 +142,10 @@ class BAErrorsConstants:
             "badName": "bad migration name '{name}' (expected 0001_description.sql)",
             "duplicateNumber": "duplicate migration number in {folder}",
         },
-        "openocean": {"unlistedToken": "OpenOcean does not list that token address"},
         "pairs": {
             "marketType": "market_type must be one of {types}",
             "exchangeDisabled": "exchange '{name}' is disabled",
-            "noAdapter": "no fetcher/validator for exchange '{name}' yet - add an adapter in backend/engine/exchanges/",
+            "noAdapter": "no fetcher/validator for exchange '{name}' yet - add an adapter in backend/engine/exchange/",
             "tokensDexOnly": "tokens belong to a dex market only",
             "validateFailed": "could not validate {name} {market}: {type}: {message}",
             "dexNoSymbol": "a dex market is named by its two tokens, not by a symbol",
@@ -162,10 +156,6 @@ class BAErrorsConstants:
             "sameTokens": "base and quote token must differ",
             "sameSymbols": "base and quote must differ",
             "notFound": "pair {id} not found",
-        },
-        "raydium": {
-            "unknownToken": "Raydium does not know that token address",
-            "priceRefused": "Raydium refused the price request",
         },
         "reports": {
             "needBothOrMinutes": "give both from_ts and to_ts, or minutes",
@@ -195,12 +185,10 @@ class BAErrorsConstants:
         "triangular": {
             "numberRange": "{what} must be a number between {lo} and {hi}",
             "exchangeNotFound": "exchange {exchange_id} not found",
-            "needCex": "triangles on one exchange need a centralised exchange (DEX cycles are on the dashboard already)",
             "watchNotFound": "triangular watch {tid} not found",
             "minutesRange": "minutes must be between 1 and {top}",
             "needThreeMarkets": "a triangle needs exactly three different markets",
             "marketNotFound": "market {mid} not found",
-            "needSpot": "triangular legs must be spot markets",
             "oneExchange": "the three markets must be on the same exchange",
             "notLoop": "the three markets must form one closed loop of three assets",
         },
@@ -218,7 +206,6 @@ class BAErrorsConstants:
             "kind": "kind must be 'cex' or 'dex'",
             "exchangeIds": "exchange_ids must be a non-empty list of exchange ids",
         },
-        "velora": {"unlistedToken": "Velora does not list that token address"},
         "watchlist": {"badExchanges": "exchange_ids must be exchanges where the pair has a market"},
         "ws": {"unknownOp": "unknown op: {op}"},
     })

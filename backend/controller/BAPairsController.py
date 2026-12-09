@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends
 
 from ..dto.BAPairsMarketNewDto import BAPairsMarketNewDto
 from ..dto.BAPairsNewDto import BAPairsNewDto
-from ..service.BAPairsService import BAPairsService as service
+from ..service import BAPairsService as service
 from ..common.dependencies.BAControllerDependencies import admin_writes
 from ..common.constants.BARouteConstants import BARouteConstants
 

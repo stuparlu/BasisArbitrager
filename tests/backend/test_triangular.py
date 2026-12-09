@@ -3,10 +3,11 @@ quote_history like the cross-exchange reports. Planted prices, exact numbers. No
 import pytest
 
 from backend.engine import collector, triangular
-from backend.engine.graph import board, market_edges
-from backend.engine.graph.triangles import find_triangles, scan
-from backend.engine.scheduler import scheduler
-from backend.repository import quotes, triangles as repo
+from backend.engine import memory
+from backend.engine.monitoring.evaluation import market_edges
+from backend.engine.monitoring.evaluation.BAEvaluationTriangleFinder import find_triangles, scan
+from backend.engine.monitoring.orchestrator import scheduler
+from backend.repository import BAQuotesRepository as quotes, BATriangularRepository as repo
 from . import helpers as H
 from .test_auth import bob_client
 
@@ -26,7 +27,7 @@ def tri(fakes):
     for sym, (b, q) in PAIRS.items():
         p = H.pair(b, q, [(ex.id, "spot", sym, 10.0)]); H.watch(p.id, [ex.id]); mk[sym] = p.markets[0].id
         fakes["bybit"].quotes[sym] = quote(*PLANTED[sym])
-    triangular.results.clear(); triangular._seen.clear(); triangular.listeners.clear(); board.prune([])
+    triangular.results.clear(); triangular._seen.clear(); triangular.listeners.clear(); memory.board.prune([])
     return dict(ex=ex, mk=mk, fake=fakes["bybit"])
 
 
@@ -86,7 +87,7 @@ def test_tracker_reads_the_boards_edges_and_reports_rising_edges_once(client, tr
 @pytest.mark.skip(reason="STALE: a triangle is built from market_ids, not start_asset (plan step 9)")
 def test_a_watch_without_start_asset_finds_every_triangle_and_other_exchanges_do_not_mix(client, tri, fakes):
     w = add(client, tri)[1]; assert w["start_asset"] is None
-    from backend.repository import watchlist
+    from backend.repository import BAWatchlistRepository as watchlist
     other = H.exchange("binance"); wl = next(x for x in watchlist.list_all(1) if x.pair == "ETH/USDT")
     assert client.post(f"/api/pairs/{wl.pair_id}/markets", dict(exchange_id=other.id, market_type="spot", market_symbol="ETHUSDT"))[0] == 200
     assert client.patch(f"/api/watchlist/{wl.id}", {"exchange_ids": [tri["ex"].id, other.id]})[0] == 200
@@ -99,7 +100,7 @@ def test_a_watch_without_start_asset_finds_every_triangle_and_other_exchanges_do
 
 @pytest.mark.skip(reason="STALE: a triangle is built from market_ids, not start_asset (plan step 9)")
 def test_only_markets_the_user_watches_on_that_exchange_count(client, tri):
-    from backend.repository import watchlist
+    from backend.repository import BAWatchlistRepository as watchlist
     w = add(client, tri)[1]; put_board(tri); triangular.run(1000); assert triangular.result(w["id"])["markets"] == 3
     wl = next(x for x in watchlist.list_all(1) if x.pair == "ETH/BTC"); client.patch(f"/api/watchlist/{wl.id}", {"enabled": False})
     triangular.run(1000); r = triangular.result(w["id"]); assert r["markets"] == 2 and r["triangles"] == 0 and r["best"] is None
@@ -136,6 +137,44 @@ def test_history_without_data_is_empty_not_an_error(client, tri):
     w = add(client, tri)[1]; s, d = client.get(f"/api/triangular/{w['id']}/history"); assert s == 200 and d["samples"] == 0 and d["triangles"] == []
 
 
+# ---- market type plays no role: a DEX triangle is a triangle
+def dex_triangle():
+    """Three token pairs of one DEX that close a loop: SOL/USDC, WBTC/SOL, WBTC/USDC (tokens shared by address)."""
+    from backend.repository import BAPairsRepository as pairs, BATokensRepository as tokens
+    ex = H.exchange("jupiter", "dex")
+    sol, usdc, wbtc = (tokens.add("solana", a, sym, dec) for a, sym, dec in (("SoL111", "SOL", 9), ("USDc222", "USDC", 6), ("WBtc333", "WBTC", 8)))
+    def market(b, q): return dict(exchange_id=ex.id, market_type="dex", market_symbol=None, fee_taker_bps=0.0, base_token_id=b.id, quote_token_id=q.id)
+    ids = [pairs.add(*names, [market(b, q)]).markets[0].id for names, b, q in ((("SOL", "USDC"), sol, usdc), (("WBTC", "SOL"), wbtc, sol), (("WBTC", "USDC"), wbtc, usdc))]
+    return dict(ex=ex, ids=ids, usdc=usdc)
+
+
+def test_three_dex_markets_of_one_venue_make_a_triangle(client):
+    w = dex_triangle()
+    s, r = client.post("/api/triangular", dict(user_id=1, exchange_id=w["ex"].id, market_ids=w["ids"], min_net_bps=0))
+    assert s == 200, r
+    assert r["exchange"] == "jupiter" and r["market_ids"] == w["ids"]
+    assert r["start_asset"] == f"solana:{w['usdc'].address}"                                   # the quote token of market 1, as the board keys it
+    assert [m["label"] for m in r["markets"]] == ["SOL/USDC", "WBTC/SOL", "WBTC/USDC"]
+
+
+def test_a_dex_triangle_must_still_close_a_loop(client):
+    w = dex_triangle()
+    s, r = client.post("/api/triangular", dict(user_id=1, exchange_id=w["ex"].id, market_ids=[w["ids"][0], w["ids"][0], w["ids"][1]], min_net_bps=0))
+    assert s == 400 and "three different markets" in r["detail"]
+    from backend.repository import BAPairsRepository as pairs, BATokensRepository as tokens
+    eth = tokens.add("solana", "EtherX9", "ETH", 18)
+    p = pairs.add("ETH", "USDC", [dict(exchange_id=w["ex"].id, market_type="dex", market_symbol=None, fee_taker_bps=0.0, base_token_id=eth.id, quote_token_id=w["usdc"].id)])
+    s, r = client.post("/api/triangular", dict(user_id=1, exchange_id=w["ex"].id, market_ids=[w["ids"][0], w["ids"][1], p.markets[0].id], min_net_bps=0))
+    assert s == 400 and "closed loop" in r["detail"]                                   # SOL/USDC + WBTC/SOL + ETH/USDC: ETH appears once
+
+
+def test_the_add_form_lists_every_enabled_exchange(client):
+    from backend.repository import BAExchangesRepository as exchanges
+    bybit, jup = H.exchange("bybit"), H.exchange("jupiter", "dex")
+    exchanges.update(bybit.id, enabled=False)
+    assert [e["name"] for e in client.get("/api/triangular/exchanges")[1]] == ["jupiter"] and jup.kind == "dex"
+
+
 # ---- API rules
 @pytest.mark.skip(reason="STALE: a triangle is built from market_ids, not start_asset (plan step 9)")
 def test_add_patch_delete_and_validation(client, tri):
@@ -163,11 +202,11 @@ def test_watches_belong_to_their_user_and_go_with_the_exchange(client, tri):
 
 @pytest.mark.skip(reason="STALE: a triangle is built from market_ids, not start_asset (plan step 9)")
 def test_dashboard_push_carries_the_users_triangles(client, tri):
-    from backend.service import dashboard
+    from backend.service import BADashboardService as dashboard
     w = add(client, tri)[1]; put_board(tri); triangular.run(1000)
     d = dashboard.dashboard(1)["triangles"]; assert d["watches"][0]["id"] == w["id"] and d["watches"][0]["result"]["hit_count"] == 1
 
 
 def test_settings_defaults(client):
-    from backend.repository import settings
+    from backend.repository import BASettingsRepository as settings
     assert settings.value("tri.max_rows") == 20 and settings.value("tri.max_triangles") == 50000

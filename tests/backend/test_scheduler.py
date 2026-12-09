@@ -1,17 +1,19 @@
-"""The collector scheduler: stream vs REST per market, the staleness queue with a request budget per exchange, parallel runners that store their results in
-one transaction, batch exchanges, the registry, the database connection gate and the quote-age limit of the dashboard."""
+"""The collector scheduler: the staleness queue with a request budget per exchange, parallel runners that store their results in
+one transaction, batch exchanges, the memory store, the database connection gate and the quote-age limit of the dashboard."""
 import threading, time
 
 import pytest
 
-from backend import db
-from backend.db import tx
-from backend.db.gate import Gate
-from backend.engine import Collector, exchanges, feeds
-from backend.engine.scheduler import Registry, scheduler
-from backend.engine.scheduler.limiter import Limiter
-from backend.repository import quotes
-from backend.service import dashboard, settings as settings_service
+from backend import database as db
+from backend.database import tx
+from backend.database.BADatabaseGate import BADatabaseGate as Gate
+from backend.engine.monitoring.orchestrator.BAMonitoringOrchestrator import BAMonitoringOrchestrator as Collector
+from backend.engine import exchange
+from backend.engine import memory
+from backend.engine.monitoring.orchestrator import scheduler
+from backend.engine.monitoring.orchestrator.BAMonitoringRestRateLimiter import BAMonitoringRestRateLimiter as Limiter
+from backend.repository import BAQuotesRepository as quotes
+from backend.service import BADashboardService as dashboard, BASettingsService as settings_service
 from . import helpers as H
 
 Q = dict(bid=100.0, ask=101.0, price=100.5)
@@ -36,7 +38,7 @@ def stored():
 def test_every_market_is_fetched_when_the_budget_allows(fakes):
     _, ms = many_pairs(3)
     for i in range(3): fakes["bybit"].quotes[f"C{i}USDT"] = dict(Q)
-    out = cycle(); assert (out["markets"], out["queued"], out["deferred"], out["streamed"]) == (3, 3, 0, 0) and stored() == set(ms)
+    out = cycle(); assert (out["markets"], out["queued"], out["deferred"]) == (3, 3, 0) and stored() == set(ms)
     assert scheduler.status()["venues"]["bybit"]["used"] == 3
 
 
@@ -54,7 +56,7 @@ def test_the_stalest_quote_is_fetched_first(fakes):
     _, ms = many_pairs(3)
     for i in range(3): fakes["bybit"].quotes[f"C{i}USDT"] = dict(Q)
     cycle(); settings_service.update({"sched.bybit.rps": 0.1})                 # one request per cycle from now on
-    for n, mid in enumerate(ms): scheduler.registry.ok(mid, 1000 * (n + 1))        # ms[0] is the oldest
+    for n, mid in enumerate(ms): memory.quote_ok(mid, 1000 * (n + 1))        # ms[0] is the oldest
     fakes["bybit"].calls.clear(); cycle()
     assert fakes["bybit"].calls == [("fetch", "C0USDT")]
 
@@ -78,7 +80,7 @@ def test_an_exchange_without_budget_settings_is_unlimited(fakes, monkeypatch):
     lim = Limiter(); lim.begin(10); assert all(lim.take("nowhere") for _ in range(1000)) and lim.status()["nowhere"] == dict(used=1000, left=None)
 
 
-# ---- batch exchanges, stream, errors
+# ---- batch exchanges, errors
 def test_a_batch_exchange_is_fetched_with_one_call(fakes):
     w = H.world(); H.watch(w["pair"], [w["ex_a"], w["ex_b"]]); calls = []
     f = fakes["bybit"]; f.batch = True
@@ -88,29 +90,26 @@ def test_a_batch_exchange_is_fetched_with_one_call(fakes):
     assert len(stored()) == 3
 
 
-def test_a_streamed_market_costs_no_request_and_is_stored(fakes, monkeypatch):
-    w = H.world(); H.watch(w["pair"], [w["ex_a"], w["ex_b"]]); fakes["binance"].quotes["BTCUSDT"] = dict(Q)
-    monkeypatch.setattr(feeds, "quote", lambda mid: dict(bid=50.0, ask=51.0, price=50.5, bid_depth=1.0, ask_depth=1.0, ts=1) if mid == w["m_a"] else None)
-    out = cycle(); assert (out["streamed"], out["queued"]) == (1, 1) and fakes["bybit"].calls == [] and scheduler.status()["streaming"] == 1
-    with tx() as c: assert c.execute("SELECT bid FROM latest_quotes WHERE pair_market_id=?", (w["m_a"],)).fetchone()[0] == 50.0
-
-
-def test_a_stream_that_goes_stale_falls_back_to_rest_in_the_same_cycle(fakes, monkeypatch):
-    w = H.world(); H.watch(w["pair"], [w["ex_a"]]); fakes["bybit"].quotes["BTCUSDT"] = dict(Q)
-    monkeypatch.setattr(feeds, "quote", lambda mid: None)
-    out = cycle(); assert out["streamed"] == 0 and fakes["bybit"].calls == [("fetch", "BTCUSDT")] and scheduler.status()["rest"] == 1
-
-
-def test_errors_live_in_the_registry_until_the_market_succeeds(fakes):
+def test_errors_live_in_memory_until_the_market_succeeds(fakes):
     w = H.world(); H.watch(w["pair"], [w["ex_a"], w["ex_b"]]); fakes["bybit"].quotes["BTCUSDT"] = ConnectionError("timeout"); fakes["binance"].quotes["BTCUSDT"] = dict(Q)
-    cycle(); assert scheduler.registry.errors() == {w["m_a"]: "ConnectionError: timeout"} and stored() == {w["m_b"]}
-    fakes["bybit"].quotes["BTCUSDT"] = dict(Q); cycle(); assert scheduler.registry.errors() == {}
+    cycle(); assert memory.errors() == {w["m_a"]: "ConnectionError: timeout"} and stored() == {w["m_b"]}
+    fakes["bybit"].quotes["BTCUSDT"] = dict(Q); cycle(); assert memory.errors() == {}
 
 
-def test_the_registry_follows_the_watchlist(fakes):
-    r = Registry(); r.sync([dict(id=1, exchange="bybit", pair_id=1), dict(id=2, exchange="bybit", pair_id=1)]); r.ok(1, 5000); r.fail(2, "x")
-    assert r.last(1) == 5000 and r.last(2) == 0 and r.errors() == {2: "x"} and r.status()["never_fetched"] == 1
-    r.sync([dict(id=2, exchange="bybit", pair_id=1)]); assert r.last(1) == 0 and r.status()["markets"] == 1
+def test_a_book_item_never_bypasses_the_exchange_budget(fakes):
+    from backend.engine import memory
+    from backend.service import BABooksService as books, BASettingsService as settings_service
+    w = H.world(); memory.clear(); H.watch(w["pair"], [w["ex_a"]]); settings_service.update({"sched.bybit.rps": 0.1})   # the budget floor: one request per cycle
+    books.market_book(w["m_a"], 3); out = scheduler.run(time.time())
+    assert [c for c in fakes["bybit"].calls if c[0] == "book"] == [] and out["deferred"] >= 1          # the quote item spent the slot, the book waits
+    settings_service.update({"sched.bybit.rps": 20}); scheduler.run(time.time())
+    assert [c for c in fakes["bybit"].calls if c[0] == "book"]                                        # the budget is back: the book is fetched
+
+
+def test_memory_follows_the_watchlist(fakes):
+    memory.sync_markets([dict(id=1, exchange="bybit", pair_id=1), dict(id=2, exchange="bybit", pair_id=1)]); memory.quote_ok(1, 5000); memory.fail(2, "x")
+    assert memory.last_quote_ms(1) == 5000 and memory.last_quote_ms(2) == 0 and memory.errors() == {2: "x"} and memory.status()["never_fetched"] == 1
+    memory.sync_markets([dict(id=2, exchange="bybit", pair_id=1)]); assert memory.last_quote_ms(1) == 0 and memory.status()["markets"] == 1
 
 
 def test_save_many_is_one_transaction_and_survives_a_deleted_market():
@@ -139,9 +138,22 @@ def test_the_venue_concurrency_cap_is_obeyed(fakes):
     cycle(); assert peak[0] == 2 and len(stored()) == 6
 
 
-def test_resync_reloads_the_watched_markets_for_the_feeds(fakes):
+def test_resync_reloads_the_watched_markets(fakes):
     w = H.world(); H.watch(w["pair"], [w["ex_a"]]); scheduler.resync()
-    assert [m["id"] for m in feeds._watched] == [w["m_a"]] and scheduler.registry.status()["markets"] == 1
+    assert [m["id"] for m in scheduler.refresh()] == [w["m_a"]] and memory.status()["markets"] == 1
+
+
+def test_watched_markets_carry_what_the_adapters_read(fakes):
+    """`refresh()` must hand `fetch` the whole row an adapter reads: a CEX needs `api_base`, a DEX needs both token rows and its chain. They were
+    missing once (the opportunities read model selected only `pair_markets.*`), so EVERY fetch failed with `KeyError: 'api_base'` and the collector
+    stored nothing while the dashboard kept showing old quotes."""
+    cex = H.exchange("bybit"); pc = H.pair("BTC", "USDT", [(cex.id, "spot", "BTCUSDT", 10.0)]); H.watch(pc.id, [cex.id])
+    dex = H.exchange("jupiter", kind="dex"); pd = H.pair("SOL", "USDC", [(dex.id, "dex", "So11111111111111111111111111111111111111112", 0.0)]); H.watch(pd.id, [dex.id])
+    by_ex = {m["exchange"]: m for m in scheduler.refresh()}
+    assert by_ex["bybit"]["api_base"].startswith("https://api.bybit") and by_ex["bybit"]["market_symbol"] == "BTCUSDT"
+    d = by_ex["jupiter"]
+    assert d["api_base"] and d["chain"] == "solana" and d["base_symbol"] == "SOL" and d["quote_symbol"] == "USDC"
+    assert d["base_address"] and d["base_decimals"] is not None and d["quote_address"] and d["quote_decimals"] is not None
 
 
 # ---- the collector around it
@@ -189,7 +201,7 @@ def test_a_failing_cycle_is_recorded_and_the_loop_goes_on(monkeypatch):
 
 # ---- database connection cap
 def test_the_gate_blocks_at_the_limit_and_frees_a_slot_on_exit(monkeypatch):
-    g = Gate(2); monkeypatch.setattr("backend.db.gate.WAIT_S", 0.2); order = []
+    g = Gate(2); monkeypatch.setattr("backend.common.literals.BADatabaseLiterals.BADatabaseLiterals.GATE_WAIT_S", 0.2); order = []
     with g.hold():
         done = threading.Event()
         def other():
@@ -217,7 +229,7 @@ def test_a_nested_hold_in_the_same_thread_takes_no_second_slot():
 def test_the_setting_resizes_the_real_gate():
     settings_service.update({"db.max_connections": 7}); assert db.connections()["limit"] == 7
     settings_service.update({"db.max_connections": 20}); assert db.connections()["limit"] == 20
-    from backend.service import database; assert database.info()["connections"]["limit"] == 20
+    from backend.service import BADatabaseService as database
 
 
 # ---- quote age

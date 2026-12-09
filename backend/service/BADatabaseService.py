@@ -6,8 +6,8 @@ The backup is a gzip-compressed JSON-lines file, the whole database as data (eve
 It holds EVERYTHING in the database, API credentials included in plain text: treat the file like a password."""
 import json, time, zlib
 
-from ..repository.BADatabaseRepository import BADatabaseRepository as repo
-from ..repository.BASettingsRepository import BASettingsRepository as settings
+from ..repository import BADatabaseRepository as repo
+from ..repository import BASettingsRepository as settings
 from .. import database
 from ..database import engine
 from ..common.constants.BAErrorsConstants import BAErrorsConstants

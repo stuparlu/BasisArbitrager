@@ -1,9 +1,9 @@
 from ..common.security.BAPasswordHasher import BAPasswordHasher
 from ..engine import hub
-from ..repository.BAAuthenticationRepository import BAAuthenticationRepository as auth_repo
-from ..repository.BAUsersRepository import BAUsersRepository as repo
-from .BAAuthenticationService import BAAuthenticationService as auth
-from .BAValidationService import BAValidationService as v
+from ..repository import BAAuthenticationRepository as auth_repo
+from ..repository import BAUsersRepository as repo
+from . import BAAuthenticationService as auth
+from . import BAValidationService as v
 from ..common.constants.BAErrorsConstants import BAErrorsConstants
 
 from ..common.dependencies.errors import BANotFoundError

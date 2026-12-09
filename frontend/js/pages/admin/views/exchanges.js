@@ -9,7 +9,6 @@ import { CheckboxField, SelectField, TextField } from '../../../components/field
 import { Form } from '../../../components/form.js';
 import { act, toast } from '../../../components/toast.js';
 import { h, render } from '../../../core/dom.js';
-import { FeedState, updateFeedStates } from '../../../components/feed-state.js';
 import { View } from '../../../core/view.js';
 import { SettingsCard } from '../../../components/settings-card.js';
 
@@ -40,8 +39,6 @@ export class ExchangesView extends View {
         intro: h('p', {class: 'mut'}, fill(S.admin.exchanges.note.budget, {name: e.name}))}) : null,
       all.some(s => s.key.startsWith(`dex.${e.name}.`)) ? SettingsCard({bare: true, title: S.admin.exchanges.title.dexQuotes, rows: all.filter(s => s.key.startsWith(`dex.${e.name}.`)), reload: load, saveLabel: fill(S.admin.exchanges.btn.saveDexQuotes, {name: e.name}),
         intro: h('p', {class: 'mut', text: fill(S.admin.exchanges.note.dexQuotes, {name: e.name})})}) : null,
-      e.streamable ? SettingsCard({bare: true, title: S.admin.exchanges.title.websocketLimits, rows: all.filter(s => s.key.startsWith(`feed.${e.name}.`)), reload: load, saveLabel: fill(S.admin.exchanges.btn.saveWebsocketLimits, {name: e.name}),
-        intro: h('p', {class: 'mut'}, fill(S.admin.exchanges.note.websocketLimits, {name: e.name}))}) : null,
     ].filter(Boolean);
     render(limitsHost, exchanges.map(e => [e, sections(e)]).filter(([, sec]) => sec.length).map(([e, sec]) => Card({title: e.name, collapsible: fold(e.name)}, sec)));
   }
@@ -53,9 +50,6 @@ export class ExchangesView extends View {
       {label: S.admin.exchanges.col.fetcher, render: e => Badge(e.fetcher ? S.admin.exchanges.badge.ready : S.admin.exchanges.badge.missing, e.fetcher ? 'ok' : 'bad')},
       {label: S.admin.exchanges.col.canDo, align: 'left', render: e => e.capabilities?.length ? h('span', {class: 'chips'}, e.capabilities.map(c => Badge(c))) : '–'},
       {label: S.common.label.accounts, key: 'accounts_count'}, {label: S.common.label.markets, key: 'markets_count'},
-      {label: S.admin.exchanges.col.websocket, render: e => e.streamable
-        ? h('span', {class: 'chips'}, new CheckboxField({checked: e.stream_enabled}).onChange(async ev => { await act(() => api.exchanges.patch(e.id, {stream_enabled: ev.target.checked})); load(); }).el, FeedState(e.name, e.stream_state, e.stream_reason))
-        : h('span', {class: 'mut', text: S.admin.exchanges.msg.notSupported})},
       {label: S.common.label.enabled, render: e => new CheckboxField({checked: e.enabled}).onChange(async ev => { await act(() => api.exchanges.patch(e.id, {enabled: ev.target.checked})); load(); }).el},
       actionsColumn(e => [
         Button({label: S.admin.exchanges.btn.editUrl, variant: 'secondary', size: 'sm', onClick: () => editUrl(e)}),
@@ -81,7 +75,6 @@ export class ExchangesView extends View {
     this.onShow = () => {
       load().catch(e => toast(e.message, 'bad'));
       life.changed(['exchanges'], () => load().catch(() => {}));
-      life.live('state', {}, s => updateFeedStates(el, s.feeds?.exchanges));
     };
   }
 }

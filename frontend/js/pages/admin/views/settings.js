@@ -6,7 +6,7 @@ import { toast } from '../../../components/toast.js';
 import { h, render } from '../../../core/dom.js';
 import { View } from '../../../core/view.js';
 
-const EXCHANGE_KEY = /^(feed|sched|dex)\.[a-z0-9_]+\./;      // feed.<exchange>.<limit>, sched.<exchange>.<limit> and dex.<exchange>.<setting>
+const EXCHANGE_KEY = /^(sched|dex)\.[a-z0-9_]+\./;      // sched.<exchange>.<limit> and dex.<exchange>.<setting>
 
 /** Admin > Settings: every tweakable value (table `settings`), grouped. Only changed values are sent; Reset returns a value to its default. */
 export class SettingsView extends View {

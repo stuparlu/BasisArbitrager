@@ -11,19 +11,19 @@ import pytest
 from backend.common.constants.BAAccountCheckConstants import BAAccountCheckConstants
 from backend.common.constants.BACommonConstants import BACommonConstants
 from backend.common.constants.BAErrorsConstants import BAErrorsConstants
-from backend.common.constants.BAFeedConstants import BAFeedConstants
+from backend.common.constants.BAFieldConstants import BAFieldConstants
 from backend.common.constants.BALogConstants import BALogConstants
 from backend.common.constants.BASettingsTextConstants import BASettingsTextConstants
 from backend.common.constants.BAWebSocketConstants import BAWebSocketConstants
-from backend.util.errors import BadRequest, HttpError, NotFound
-from backend.util.text import Msg
+from backend.common.dependencies.errors import BABadRequestError as BadRequest, BAHttpError as HttpError, BANotFoundError as NotFound
+from backend.common.text import BATextMessage as Msg
 
 ROOT = Path(__file__).resolve().parents[2]            # app/
 
 # the text categories: (class, attribute) — every one is a Group of Msg leaves
 CATEGORIES = [
     (BAErrorsConstants, "errors"), (BACommonConstants, "common"), (BASettingsTextConstants, "settings"),
-    (BALogConstants, "log"), (BAFeedConstants, "feeds"), (BAWebSocketConstants, "ws"), (BAAccountCheckConstants, "accountCheck"),
+    (BALogConstants, "log"), (BAWebSocketConstants, "ws"), (BAAccountCheckConstants, "accountCheck"),
 ]
 
 
@@ -97,8 +97,7 @@ def test_settings_texts_come_from_the_constants(client):
     by = {r["key"]: r for r in rows}
     texts_ = BASettingsTextConstants.settings
     assert by["collector.enabled"]["label"] == texts_.label.collector.enabled and by["collector.enabled"]["help"] == texts_.help.collector.enabled
-    assert by["feed.bybit.max_streams"]["group"] == texts_.group.feed.fill(label="Bybit") and by["feed.bybit.max_streams"]["unit"] == texts_.unit.none
-    assert by["sched.jupiter.rps"]["unit"] == texts_.unit.perSecond and by["dex.raydium.price_max_age_s"]["help"].endswith("older than this.")
+    assert by["sched.jupiter.rps"]["unit"] == texts_.unit.perSecond and by["dex.jupiter.max_quote_age_s"]["help"] == texts_.help.dex.max_quote_age_s.fill(label=BAFieldConstants.JUPITER)
 
 
 def test_no_string_literal_lives_outside_the_constants():

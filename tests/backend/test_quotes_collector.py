@@ -3,10 +3,10 @@ import time
 
 import pytest
 
-from backend.db import tx
-from backend.engine.collector import Collector
-from backend.repository import quotes, settings as settings_repo
-from backend.service import collector as collector_service, settings as settings_service
+from backend.database import tx
+from backend.engine.monitoring.orchestrator.BAMonitoringOrchestrator import BAMonitoringOrchestrator as Collector
+from backend.repository import BAQuotesRepository as quotes, BASettingsRepository as settings_repo
+from backend.service import BACollectorService as collector_service, BASettingsService as settings_service
 from . import helpers as H
 
 Q = dict(bid=100.0, ask=101.0, price=100.5, bid_depth=1.0, ask_depth=2.0)
@@ -84,7 +84,7 @@ def test_watched_markets_rules():
     w = H.world(); assert quotes.watched_markets() == []                    # nothing on a watchlist yet
     wl = H.watch(w["pair"], [w["ex_a"]])
     assert [m["id"] for m in quotes.watched_markets()] == [w["m_a"]]        # only the exchanges named on the watch
-    from backend.service import watchlist as wls
+    from backend.service import BAWatchlistService as wls
     wls.patch_watch(wl.id, exchange_ids=[w["ex_a"], w["ex_b"]]); assert {m["id"] for m in quotes.watched_markets()} == {w["m_a"], w["m_b"]}
     with tx() as c: c.execute("UPDATE pair_markets SET enabled=0 WHERE id=?", (w["m_b"],))
     assert [m["id"] for m in quotes.watched_markets()] == [w["m_a"]]
@@ -95,7 +95,7 @@ def test_watched_markets_rules():
 
 
 def test_a_market_watched_by_two_users_is_listed_once():
-    from backend.service import users
+    from backend.service import BAUsersService as users
     w = H.world(); bob = users.add_user("bob"); H.watch(w["pair"], [w["ex_a"]]); H.watch(w["pair"], [w["ex_a"]], user_id=bob.id)
     assert [m["id"] for m in quotes.watched_markets()] == [w["m_a"]]
 
@@ -123,8 +123,8 @@ def test_run_cycle_collects_errors_without_aborting(fakes):
 
 
 def test_run_cycle_without_an_adapter(fakes, monkeypatch):
-    from backend.engine import exchanges
-    w = watched_world(fakes); monkeypatch.delitem(exchanges.ADAPTERS, "binance")
+    from backend.engine import exchange
+    w = watched_world(fakes); monkeypatch.delitem(exchange.ADAPTERS, "binance")
     c = Collector(); c.run_cycle()
     assert "no fetcher/validator for exchange 'binance'" in c.snapshot()["errors"][w["m_b"]] and count("latest_quotes") == 1
 

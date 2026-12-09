@@ -29,7 +29,7 @@ class BAWebSocketsNotifier:
         self.clients = set()
         self.providers = {}                    # topic -> blocking function(params) -> message (book: (message, wait_seconds))
         self._refreshing = self._again = False
-        self._books = {}                       # key -> {"task", "last"}: ONE upstream loop per live book, shared by every subscribed tab
+        self._last = {}                        # book key -> ts of the last pushed book (a cycle that changed nothing pushes nothing)
 
     def provide(self, topic, fn): self.providers[topic] = fn
 
@@ -47,33 +47,17 @@ class BAWebSocketsNotifier:
         """Add (or repeat) a subscription and answer with the full current state of the topic."""
         client.subs[key] = (topic, params)
         if topic == BAFieldConstants.CHANGED: return
-        if topic == BAFieldConstants.BOOK: self._join_book(client, key, params); return
-        try: client.put(key, await run_in_threadpool(self.providers[topic], params))
-        except Exception as e: client.put(key, {BAFieldConstants.OP: BAFieldConstants.ERROR, BAFieldConstants.TOPIC: topic, BAFieldConstants.MESSAGE: f"{type(e).__name__}{BAPatternConstants.COLON_SPACE}{e}"})
+        try: msg = await run_in_threadpool(self.providers[topic], params)
+        except Exception as e: msg = {BAFieldConstants.OP: BAFieldConstants.ERROR, BAFieldConstants.TOPIC: topic, BAFieldConstants.MESSAGE: f"{type(e).__name__}{BAPatternConstants.COLON_SPACE}{e}"}
+        self._last[key] = msg.get(BAFieldConstants.TS)
+        client.put(key, msg)
 
     def unsubscribe(self, client, key):
         if key in client.subs: self._drop_sub(client, key)
 
     def _drop_sub(self, client, key):
-        topic, _ = client.subs.pop(key, (None, None))
-        if topic == BAFieldConstants.BOOK and not any(key in c.subs for c in self.clients) and (b := self._books.pop(key, None)): b[BAFieldConstants.TASK].cancel()
-
-    # ---- live books: one shared loop per (market, depth) while somebody watches it
-    def _join_book(self, client, key, params):
-        b = self._books.get(key)
-        if b is None:
-            nb: dict = {BAFieldConstants.TASK: None, BAFieldConstants.LAST: None}; self._books[key] = nb; nb[BAFieldConstants.TASK] = asyncio.get_running_loop().create_task(self._book_loop(key, params, nb))
-        elif b[BAFieldConstants.LAST] is not None: client.put(key, b[BAFieldConstants.LAST])
-
-    async def _book_loop(self, key, params, b):
-        while True:
-            try: msg, wait = await run_in_threadpool(self.providers[BAFieldConstants.BOOK], params)
-            except Exception as e: msg, wait = {BAFieldConstants.OP: BAFieldConstants.BOOK, BAFieldConstants.MARKET_ID: params[BAFieldConstants.MARKET_ID], BAFieldConstants.DEPTH: params[BAFieldConstants.DEPTH], BAFieldConstants.ERROR: f"{type(e).__name__}{BAPatternConstants.COLON_SPACE}{e}"}, 5
-            if b[BAFieldConstants.LAST] is None or msg.get(BAFieldConstants.ERROR) or msg.get(BAFieldConstants.TS) != b[BAFieldConstants.LAST].get(BAFieldConstants.TS):
-                b[BAFieldConstants.LAST] = msg
-                for c in list(self.clients):
-                    if key in c.subs: c.put(key, msg)
-            await asyncio.sleep(max(BAEngineLiterals.HUB_BOOK_MIN_WAIT_S, wait))
+        client.subs.pop(key, None)
+        if not any(key in c.subs for c in self.clients): self._last.pop(key, None)
 
     # ---- push after a change (any thread)
     def _call(self, fn, *args):
@@ -116,10 +100,12 @@ class BAWebSocketsNotifier:
                 wanted = {}                                             # key -> (topic, params): every distinct pushed subscription is computed once
                 for c in self.clients:
                     for key, (topic, params) in c.subs.items():
-                        if topic in (BAFieldConstants.DASHBOARD, BAFieldConstants.STATE): wanted[key] = (topic, params)
+                        if topic in (BAFieldConstants.DASHBOARD, BAFieldConstants.STATE, BAFieldConstants.BOOK): wanted[key] = (topic, params)
                 for key, (topic, params) in wanted.items():
                     try: msg = await run_in_threadpool(self.providers[topic], params)
                     except Exception as e: msg = {BAFieldConstants.OP: BAFieldConstants.ERROR, BAFieldConstants.TOPIC: topic, BAFieldConstants.MESSAGE: f"{type(e).__name__}{BAPatternConstants.COLON_SPACE}{e}"}
+                    if topic == BAFieldConstants.BOOK and msg.get(BAFieldConstants.TS) is not None and msg.get(BAFieldConstants.TS) == self._last.get(key): continue     # this cycle brought no new book
+                    self._last[key] = msg.get(BAFieldConstants.TS)
                     for c in list(self.clients):
                         if key in c.subs: c.put(key, msg)
                 if not self._again: return

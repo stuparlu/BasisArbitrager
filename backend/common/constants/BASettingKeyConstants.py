@@ -2,16 +2,14 @@
 
 
 class BASettingKeyConstants:
-    """Static keys, plus templates for the per-exchange and per-market-type ones: `FEED_MAX_STREAMS.format(exchange=name)`."""
+    """Static keys, plus templates for the per-exchange and per-market-type ones: `DEX_QUOTE_USD.format(exchange=name)`."""
 
     AUTH_LOCKOUT_WINDOW_S = "auth.lockout_window_s"
     AUTH_MAX_FAILURES = "auth.max_failures"
     AUTH_PASSWORD_MIN_LEN = "auth.password_min_len"
     AUTH_SESSION_IDLE_H = "auth.session_idle_h"
     AUTH_SESSION_MAX_DAYS = "auth.session_max_days"
-    BOOK_CACHE_ENTRIES = "book.cache_entries"
     BOOK_MAX_DEPTH = "book.max_depth"
-    BOOK_TTL_ORDERBOOK_S = "book.ttl_orderbook_s"
     COLLECTOR_ENABLED = "collector.enabled"
     COLLECTOR_HISTORY_DAYS = "collector.history_days"
     COLLECTOR_INTERVAL_S = "collector.interval_s"
@@ -22,11 +20,6 @@ class BASettingKeyConstants:
     FEE_DEFAULT_DEX_BPS = "fee.default_dex_bps"
     FEE_DEFAULT_PERP_BPS = "fee.default_perp_bps"
     FEE_DEFAULT_SPOT_BPS = "fee.default_spot_bps"
-    FEED_BOOK_IDLE_S = "feed.book_idle_s"
-    FEED_ENABLED = "feed.enabled"
-    FEED_RECONNECT_MAX_S = "feed.reconnect_max_s"
-    FEED_RECONNECT_MIN_S = "feed.reconnect_min_s"
-    FEED_STALE_S = "feed.stale_s"
     HISTORY_DEFAULT_POINTS = "history.default_points"
     HISTORY_MAX_MINUTES = "history.max_minutes"
     HISTORY_MAX_POINTS = "history.max_points"
@@ -40,15 +33,6 @@ class BASettingKeyConstants:
     WS_PUSH_HZ = "ws.push_hz"
     WS_RECHECK_S = "ws.recheck_s"
     WS_SEND_TIMEOUT_S = "ws.send_timeout_s"
-
-    # one exchange's feed limits (the exchange's own rules, per `feed.<exchange>.*` setting)
-    FEED_MAX_STREAMS = "feed.{exchange}.max_streams"
-    FEED_SUBSCRIBE_BATCH = "feed.{exchange}.subscribe_batch"
-    FEED_PAUSE_S = "feed.{exchange}.pause_s"
-    FEED_PING_S = "feed.{exchange}.ping_s"
-    FEED_MAX_AGE_S = "feed.{exchange}.max_age_s"
-    FEED_MAX_MARKETS = "feed.{exchange}.max_markets"
-    FEED_MAX_BOOKS = "feed.{exchange}.max_books"
 
     # one DEX adapter's sizes and retries
     DEX_QUOTE_USD = "dex.{exchange}.quote_usd"

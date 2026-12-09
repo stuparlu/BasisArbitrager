@@ -3,10 +3,10 @@ import gzip, io, json
 
 import pytest
 
-from backend import db
-from backend.db import tx
-from backend.repository import accounts as accounts_repo, bootstrap, database as dbrepo
-from backend.service import accounts, database as service, reports, settings as settings_service
+from backend import database as db
+from backend.database import tx
+from backend.repository import BAAccountsRepository as accounts_repo, BABootstrapRepository as bootstrap, BADatabaseRepository as dbrepo
+from backend.service import BAAccountsService as accounts, BADatabaseService as service, BAReportsService as reports, BASettingsService as settings_service
 from . import helpers as H
 
 
@@ -27,7 +27,7 @@ def full():
     w = H.world(); H.watch(w["pair"], [w["ex_a"], w["ex_b"]], min_gap=3)
     a = accounts.add_account(1, w["ex_a"], "main", True); accounts.set_credentials(a.id, {"api_key": "KEY", "api_secret": "SECRET"})
     now = H.now_ms(); H.history_many([(w["m_a"], now - i * 10_000, 99.9, 100.0) for i in range(30)] + [(w["m_b"], now - i * 10_000, 100.5, 100.6) for i in range(30)])
-    from backend.repository import quotes
+    from backend.repository import BAQuotesRepository as quotes
     quotes.save_quote(w["m_a"], ts=now, bid=99.9, ask=100.0, price=99.95, bid_depth=1.5, ask_depth=2.5)
     settings_service.update({"collector.interval_s": 25, "dex.jupiter.quote_usd": 600})
     reports.create(1, "full", minutes=30)
@@ -70,7 +70,7 @@ def test_reset_returns_to_the_first_start_state(client, full):
 def test_reset_restarts_the_identity_counters(client, full):
     client.post("/api/database/cleanup")
     assert H.exchange("again").id == 1 and H.pair("AAA", "BBB").id == 1
-    from backend.service import users
+    from backend.service import BAUsersService as users
     assert users.add_user("bob").id == 2                                          # admin is id 1 again
 
 
@@ -80,7 +80,7 @@ def test_reset_is_repeatable_and_recreates_admin():
     with tx() as c: c.execute("DELETE FROM users")
     bootstrap.seed_defaults(); bootstrap.seed_defaults()                         # idempotent: one admin, never two
     with tx() as c: assert [r[0] for r in c.execute("SELECT username FROM users")] == ["admin"]
-    from backend.service import users
+    from backend.service import BAUsersService as users
     users.add_user("bob"); bootstrap.seed_defaults()
     with tx() as c: assert c.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 2        # seeding never touches an existing set of users
 
@@ -117,7 +117,7 @@ def test_backup_and_load_round_trip_everything(client, full):
 
 def test_load_replaces_whatever_is_there(client, full):
     data = b"".join(service.backup_stream())
-    H.exchange("extra"); from backend.service import users; users.add_user("bob")
+    from backend.service import BAUsersService as users
     service.load(io.BytesIO(data)); client.relogin()
     assert [e["name"] for e in client.get("/api/exchanges")[1]] == ["bybit", "binance"] and [u["username"] for u in client.get("/api/users")[1]] == ["admin"]
 

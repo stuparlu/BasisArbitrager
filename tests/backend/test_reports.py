@@ -1,8 +1,8 @@
 """Arbitrage reports: the analysis (hits, streaks, windows), validation, storage and API."""
 import pytest
 
-from backend.db import tx
-from backend.service import reports, settings as settings_service
+from backend.database import tx
+from backend.service import BAReportsService as reports, BASettingsService as settings_service
 from . import helpers as H
 
 HITS = set(range(5, 10)) | {15, 16, 20, 28, 29, 35, 36}
@@ -75,7 +75,7 @@ def test_two_directions_and_two_pairs(rw):
 
 
 def test_report_uses_the_fees_of_the_moment(rw):
-    from backend.service import pairs
+    from backend.service import BAPairsService as pairs
     pairs.patch_market(rw["m_a"], fee_taker_bps=0.0); pairs.patch_market(rw["m_b"], fee_taker_bps=0.0)
     [p] = reports.create(1, "nofees", minutes=30)["pairs"]
     assert p["max_net_bps"] == 100.0 and p["routes"][0]["buy_fee_bps"] == 0.0                     # the fees at report time are frozen in
@@ -98,16 +98,16 @@ def test_period_limit_follows_history_retention(rw):
 
 def test_no_data_in_the_period_is_an_error(rw):
     with pytest.raises(ValueError, match="no stored quotes in that period"): reports.create(1, from_ts=1000, to_ts=2000)
-    from backend.repository import database
+    from backend.repository import BADatabaseRepository as database
     database.reset()
     with pytest.raises(ValueError, match="no stored quotes"): reports.create(1, minutes=30)           # nothing on the watchlist at all
 
 
 def test_report_ignores_markets_not_on_the_watch_and_other_users(rw):
-    from backend.service import users
+    from backend.service import BAUsersService as users
     bob = users.add_user("bob")
     with pytest.raises(ValueError, match="no stored quotes"): reports.create(bob.id, minutes=30)      # bob watches nothing
-    from backend.service import watchlist
+    from backend.service import BAWatchlistService as watchlist
     wl = [w for w in watchlist.list_watchlist(1)][0]; watchlist.patch_watch(wl.id, exchange_ids=[rw["ex_a"]])
     assert reports.create(1, minutes=30)["pairs"] == []                                               # one exchange: no route can exist
 

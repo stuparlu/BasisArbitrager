@@ -1,6 +1,6 @@
-from ..engine import exchanges as adapters
-from ..repository.BAAccountsRepository import BAAccountsRepository as repo
-from .BAValidationService import BAValidationService as v
+from ..engine import exchange as adapters
+from ..repository import BAAccountsRepository as repo
+from . import BAValidationService as v
 from ..common.constants.BAAccountCheckConstants import BAAccountCheckConstants
 from ..common.constants.BAErrorsConstants import BAErrorsConstants
 

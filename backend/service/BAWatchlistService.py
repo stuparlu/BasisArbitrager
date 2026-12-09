@@ -1,5 +1,5 @@
-from ..repository.BAWatchlistRepository import BAWatchlistRepository as repo
-from .BAValidationService import BAValidationService as v
+from ..repository import BAWatchlistRepository as repo
+from . import BAValidationService as v
 from ..common.constants.BAFieldConstants import BAFieldConstants
 
 

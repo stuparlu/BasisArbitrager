@@ -3,15 +3,14 @@ import asyncio
 
 import pytest
 
-from backend.app import app
-from backend.db import tx
+from backend.BAApplication import application as app
+from backend.database import tx
 from . import helpers as H
 from .conftest import D
 
 ROUTES = {   # who may call it: public | session (logged in, may still owe a password change) | user | admin (writes only when the router is admin_writes)
     ("GET", "/api/state"): "user",
     ("POST", "/api/collector"): "admin",
-    ("POST", "/api/feeds"): "admin",
     ("POST", "/api/refresh"): "admin",
     ("GET", "/api/info"): "user",
     ("GET", "/api/health"): "public",
@@ -85,7 +84,7 @@ def test_error_mapping(client, monkeypatch):
     assert client.get("/api/nope")[0] == 404
     assert client.patch("/api/users/999", {"username": "z"}) == (404, D("user 999 not found"))           # LookupError -> 404, quotes stripped
     assert client.post("/api/users", {"username": " "}) == (400, D("username is required"))                # ValueError -> 400
-    from backend.service import users
+    from backend.service import BAUsersService as users
     monkeypatch.setattr(users, "list_users", lambda: (_ for _ in ()).throw(RuntimeError("upstream failed")))
     assert client.get("/api/users") == (502, D("upstream failed"))                                         # RuntimeError -> 502
     assert client.post("/api/users", {"username": 5})[0] == 422 and client.post("/api/users", None)[0] == 422       # schema errors
@@ -97,7 +96,7 @@ def test_docs(client):
 
 def test_lifespan_migrates_seeds_and_manages_the_collector():
     from backend.engine import collector
-    from backend.repository import database
+    from backend.repository import BADatabaseRepository as database
     with tx() as c: c.execute("DELETE FROM users")                           # as if the database were brand new
     async def run():
         async with app.router.lifespan_context(app):
@@ -110,10 +109,10 @@ def test_lifespan_migrates_seeds_and_manages_the_collector():
 
 def test_get_routes_never_fail_on_a_populated_database(client, fakes):
     """The sweep that catches renamed columns and missing imports: every parameterless GET answers with 2xx on real data."""
-    from backend.service import accounts, reports
+    from backend.service import BAAccountsService as accounts, BAReportsService as reports
     w = H.world(); H.watch(w["pair"], [w["ex_a"], w["ex_b"]]); now = H.now_ms()
     H.history_many([(w["m_a"], now - 1000, 99.9, 100.0), (w["m_b"], now - 1000, 101.0, 101.1)])
-    from backend.repository import quotes
+    from backend.repository import BAQuotesRepository as quotes
     quotes.save_quote(w["m_a"], ts=now, bid=99.9, ask=100.0); a = accounts.add_account(1, w["ex_a"], "main"); reports.create(1, minutes=30)
     wl = client.get("/api/watchlist")[1][0]["id"]
     paths = {"/api/state": "", "/api/info": "", "/api/users": "", "/api/exchanges": "", "/api/tokens": "", "/api/accounts": "", "/api/pairs": "", "/api/watchlist": "", "/api/triangular": "", "/api/triangular/exchanges": "",

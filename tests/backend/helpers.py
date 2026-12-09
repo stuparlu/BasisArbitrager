@@ -1,7 +1,7 @@
 """Builders that write straight through the repositories (no exchange calls), so tests can set up a world quickly."""
 import time
 
-from backend.repository import exchanges, pairs, quotes, users, watchlist
+from backend.repository import BAExchangesRepository as exchanges, BAPairsRepository as pairs, BAQuotesRepository as quotes, BAUsersRepository as users, BAWatchlistRepository as watchlist
 
 ADMIN = 1
 
@@ -12,7 +12,7 @@ def exchange(name="bybit", kind="cex", base=None, chain=None):
 
 def token(chain, address, symbol=None, decimals=9):
     """The token row for (chain, address), created when it does not exist yet."""
-    from backend.repository import tokens
+    from backend.repository import BATokensRepository as tokens
     return next((t for t in tokens.list_all() if (t.chain, t.address) == (chain, address)), None) or tokens.add(chain, address, symbol or address[:6], decimals)
 
 
@@ -43,7 +43,7 @@ def watch(pair_id, exchange_ids, user_id=ADMIN, min_gap=0.0):
 
 def history(market_id, rows):
     """rows: [(ts_ms, bid, ask)] written to quote_history (and nothing else)."""
-    from backend.db import tx
+    from backend.database import tx
     with tx() as c:
         for ts, bid, ask in rows:
             c.execute("INSERT INTO quote_history(pair_market_id, ts, bid, ask) VALUES(?,?,?,?)", (market_id, ts, bid, ask))
@@ -51,7 +51,7 @@ def history(market_id, rows):
 
 def history_many(rows):
     """rows: [(market_id, ts_ms, bid, ask)] in one transaction."""
-    from backend.db import tx
+    from backend.database import tx
     with tx() as c:
         for m, ts, bid, ask in rows:
             c.execute("INSERT INTO quote_history(pair_market_id, ts, bid, ask) VALUES(?,?,?,?)", (m, ts, bid, ask))

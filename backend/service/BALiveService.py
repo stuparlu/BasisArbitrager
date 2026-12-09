@@ -7,12 +7,12 @@ import json, time
 from urllib.parse import urlsplit
 
 from ..engine import collector, hub
-from ..repository.BAQuotesRepository import BAQuotesRepository as quotes
-from ..repository.BASettingsRepository import BASettingsRepository as settings
-from .BAAccessService import BAAccessService as access
-from .BAAuthenticationService import BAAuthenticationService as auth
-from .BABooksService import BABooksService as books
-from .BADashboardService import BADashboardService as dash
+from ..repository import BAQuotesRepository as quotes
+from ..repository import BASettingsRepository as settings
+from . import BAAccessService as access
+from . import BAAuthenticationService as auth
+from . import BABooksService as books
+from . import BADashboardService as dash
 from ..common.constants.BAErrorsConstants import BAErrorsConstants
 from ..common.constants.BAWebSocketConstants import BAWebSocketConstants
 
@@ -97,10 +97,9 @@ def _state(p): return {BAFieldConstants.OP: BAFieldConstants.STATE, BAFieldConst
 
 
 def _book(p):
-    """-> (message, seconds until the next fetch): the cache time of the book kind, so one upstream call serves everybody."""
+    """The stored book of one market: reading it registers the demand, and the next collector cycle refills it (no venue call here)."""
     b = books.market_book(p[BAFieldConstants.MARKET_ID], p[BAFieldConstants.DEPTH])
-    wait = 1 / settings.value(BASettingKeyConstants.WS_PUSH_HZ) if b.get(BAFieldConstants.SOURCE) == BAFieldConstants.STREAM else settings.value(books.BOOK_TTL[b[BAFieldConstants.KIND]]) + 0.05          # a streamed book is read from memory
-    return {BAFieldConstants.OP: BAFieldConstants.BOOK, BAFieldConstants.MARKET_ID: p[BAFieldConstants.MARKET_ID], BAFieldConstants.DEPTH: p[BAFieldConstants.DEPTH], BAFieldConstants.NOW: _now()} | b, wait
+    return {BAFieldConstants.OP: BAFieldConstants.BOOK, BAFieldConstants.MARKET_ID: p[BAFieldConstants.MARKET_ID], BAFieldConstants.DEPTH: p[BAFieldConstants.DEPTH], BAFieldConstants.NOW: _now()} | b
 
 
 hub.provide(BAFieldConstants.DASHBOARD, _dashboard)

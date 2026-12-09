@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 
 from ..dto.BAExchangesNewDto import BAExchangesNewDto
 from ..dto.BAExchangesPatchDto import BAExchangesPatchDto
-from ..service.BAExchangesService import BAExchangesService as service
+from ..service import BAExchangesService as service
 from ..common.dependencies.BAControllerDependencies import admin_writes
 from ..common.constants.BARouteConstants import BARouteConstants
 
@@ -18,7 +18,7 @@ def add_exchange(b: BAExchangesNewDto): return service.add_exchange(b.name, b.ki
 
 
 @router.patch(BARouteConstants.Exchanges.DETAIL)
-def patch_exchange(eid: int, b: BAExchangesPatchDto): return service.patch_exchange(eid, b.enabled, b.api_base, b.kind, b.stream_enabled, b.chain)
+def patch_exchange(eid: int, b: BAExchangesPatchDto): return service.patch_exchange(eid, b.enabled, b.api_base, b.kind, b.chain)
 
 
 @router.delete(BARouteConstants.Exchanges.DETAIL)

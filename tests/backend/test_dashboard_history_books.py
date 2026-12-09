@@ -3,8 +3,8 @@ import time
 
 import pytest
 
-from backend.repository import quotes
-from backend.service import books, dashboard, history, settings as settings_service
+from backend.repository import BAQuotesRepository as quotes
+from backend.service import BABooksService as books, BADashboardService as dashboard, BAHistoryService as history, BASettingsService as settings_service
 from . import helpers as H
 
 
@@ -58,7 +58,8 @@ def test_dashboard_edge_cases(client):
 
 
 def test_dashboard_only_shows_the_watched_exchanges(client):
-    w = priced_world(); from backend.service import watchlist
+    w = priced_world()
+    from backend.service import BAWatchlistService as watchlist
     watchlist.patch_watch(client.get("/api/watchlist")[1][0]["id"], exchange_ids=[w["ex_a"]])
     d = client.get("/api/dashboard?user_id=1")[1]["watches"][0]; assert [m["exchange"] for m in d["markets"]] == ["bybit"] and d["routes"] == []
 
@@ -89,7 +90,7 @@ def test_market_history_window_and_limits_follow_settings():
 
 def test_market_history_mid_uses_price_when_present():
     w = H.world(); now = H.now_ms()
-    from backend.db import tx
+    from backend.database import tx
     with tx() as c: c.execute("INSERT INTO quote_history(pair_market_id, ts, bid, ask, price) VALUES(?,?,?,?,?)", (w["m_a"], now - 1000, 100.0, 102.0, 100.4))
     H.history(w["m_a"], [(now - 500, 100.0, 102.0)])
     assert history.market_history(w["m_a"], 5)["mid"] == [100.4, 101.0]
@@ -131,54 +132,79 @@ def test_watch_history_with_no_data(client):
     assert h["ts"] == [] and h["routes"] == {} and h["stats"]["max_net"] is None and h["stats"]["pct_above"] is None
 
 
-# ---- live books
+# ---- live books: the collector cycle fetches them, the request only registers the demand (docs/memory-plan.md 3.2)
+def book_calls(fakes): return [c for c in fakes["bybit"].calls if c[0] == "book"]
+
+
 @pytest.fixture
 def book_world(fakes):
-    books._cache.clear(); w = H.world(); return w
+    from backend.engine import memory
+    memory.clear(); return H.world()
 
 
-def test_book_is_cached_and_summarised(client, fakes, book_world):
-    m = book_world["m_a"]; calls = lambda: [c for c in fakes["bybit"].calls if c[0] == "book"]
+def test_a_book_request_only_registers_the_demand_until_a_cycle_fetches_it(client, fakes, book_world):
+    from backend.engine import memory
+    from backend.engine.monitoring.orchestrator import scheduler
+    m = book_world["m_a"]
     s, b = client.get(f"/api/markets/{m}/book?depth=3")
-    assert s == 200 and b["kind"] == "orderbook" and len(b["bids"]) == 3 and b["cached"] is False
+    assert s == 200 and b["kind"] == "orderbook" and b["bids"] == [] and b["pending"] is True and b["cached"] is False     # nothing is fetched by the request
+    assert memory.wanted_books(H.now_ms()) == {m: 3} and book_calls(fakes) == []
+    scheduler.run(time.time())
+    s, b = client.get(f"/api/markets/{m}/book?depth=3")
+    assert b["pending"] is False and len(b["bids"]) == 3 and b["cached"] is False and b["age_s"] is not None
     assert b["summary"] == dict(bid=100.0, ask=101.0, mid=100.5, spread_bps=pytest.approx(99.5, abs=0.01)) and b["market"]["pair"] == "BTC/USDT" and b["market"]["exchange"] == "bybit"
-    assert client.get(f"/api/markets/{m}/book?depth=3")[1]["cached"] is True and len(calls()) == 1
-    assert client.get(f"/api/markets/{m}/book?depth=4")[1]["cached"] is False and len(calls()) == 2         # another depth is another entry
+    assert len(book_calls(fakes)) == 1
 
 
-def test_book_cache_ttl_and_size_follow_settings(fakes, book_world):
-    m = book_world["m_a"]; settings_service.update({"book.ttl_orderbook_s": 0})
-    books.market_book(m, 3); assert books.market_book(m, 3)["cached"] is False                                   # ttl 0 = never cached
-    settings_service.update({"book.ttl_orderbook_s": 60, "book.cache_entries": 10})
-    books.market_book(m, 3); assert books.market_book(m, 3)["cached"] is True
-    for d in range(4, 16): books.market_book(m, d)
-    assert len(books._cache) <= 10
+def test_two_viewers_of_one_market_cost_one_fetch_at_the_deepest_depth(client, fakes, book_world):
+    from backend.engine import memory
+    from backend.engine.monitoring.orchestrator import scheduler
+    m = book_world["m_a"]
+    client.get(f"/api/markets/{m}/book?depth=3"); client.get(f"/api/markets/{m}/book?depth=7")
+    assert memory.wanted_books(H.now_ms()) == {m: 7}                                                                   # the deepest depth wins
+    scheduler.run(time.time())
+    calls = book_calls(fakes); assert len(calls) == 1 and calls[0][2] == 7
+    assert len(client.get(f"/api/markets/{m}/book?depth=3")[1]["bids"]) == 3 and len(client.get(f"/api/markets/{m}/book?depth=7")[1]["bids"]) == 7
 
 
-def test_book_depth_is_clamped(fakes, book_world):
+def test_a_book_younger_than_one_cycle_is_not_fetched_again(fakes, book_world):
+    from backend.engine.monitoring.orchestrator import scheduler
+    m = book_world["m_a"]
+    from backend.engine import memory
+    books.market_book(m, 3); scheduler.run(time.time()); assert len(book_calls(fakes)) == 1
+    books.market_book(m, 3); scheduler.run(time.time()); assert len(book_calls(fakes)) == 1                    # younger than one cycle: no second call
+    memory.put_book(m, dict(memory.book(m), ts=int(time.time() * 1000) - 600_000))                             # an old book is fetched again
+    books.market_book(m, 3); scheduler.run(time.time()); assert len(book_calls(fakes)) == 2
+
+
+def test_book_depth_is_clamped_and_the_demand_carries_the_clamp(fakes, book_world):
+    from backend.engine import memory
+    from backend.engine.monitoring.orchestrator import scheduler
     m = book_world["m_a"]; settings_service.update({"book.max_depth": 7})
-    assert len(books.market_book(m, 500)["bids"]) == 7 and len(books.market_book(m, 0)["bids"]) == 1 and len(books.market_book(m, -4)["bids"]) == 1
+    assert books.market_book(m, 500)["pending"] is True and books.market_book(m, 0)["pending"] is True and memory.wanted_books(H.now_ms()) == {m: 7}
+    scheduler.run(time.time()); assert len(books.market_book(m, 500)["bids"]) == 7 and len(books.market_book(m, 0)["bids"]) == 1
 
 
 def test_dex_live_view_is_the_latest_stored_quote_and_never_calls_the_venue(fakes):
-    from backend.repository import quotes
-    books._cache.clear(); a = H.exchange("jupiter", "dex"); p = H.pair("SOL", "USDC", [(a.id, "dex", "MINT1", 0.0)]); mid = p.markets[0].id
+    from backend.engine import memory
+    memory.clear(); a = H.exchange("jupiter", "dex"); p = H.pair("SOL", "USDC", [(a.id, "dex", "MINT1", 0.0)]); mid = p.markets[0].id
     with pytest.raises(ValueError, match="no quote is stored for this market yet"): books.market_book(mid, 5)
     quotes.save_quote(mid, ts=1_000, bid=99.0, ask=101.0, price=100.0)
     b = books.market_book(mid, 5)
-    assert b["kind"] == "quote" and b["summary"] == dict(bid=99.0, ask=101.0, mid=100.0, spread_bps=200.0) and b["fetched_at"] == b["ts"] and b["fetched_at"] > 1_000_000_000_000 and b["cached"] is False
-    assert b["market"]["market_type"] == "dex" and b["market"]["market_symbol"] is None and fakes["jupiter"].calls == []                      # nothing was asked of the venue
+    assert b["kind"] == "quote" and b["summary"] == dict(bid=99.0, ask=101.0, mid=100.0, spread_bps=200.0) and b["fetched_at"] == b["ts"] and b["fetched_at"] > 1_000_000_000_000
+    assert b["cached"] is False and b["age_s"] is not None and b["market"]["market_type"] == "dex" and b["market"]["market_symbol"] is None
+    assert fakes["jupiter"].calls == []                                                                          # nothing was asked of the venue
 
 
-def test_book_errors(client, fakes, book_world, monkeypatch):
-    from backend.engine import exchanges
+def test_a_book_error_lands_in_the_collector_state_and_the_view_stays_pending(client, fakes, book_world):
+    from backend.engine import collector
     m = book_world["m_a"]
-    assert client.get("/api/markets/99999/book")[0] == 404
     def boom(*a): raise ConnectionError("down")
-    monkeypatch.setattr(fakes["bybit"], "book", boom)
-    s, r = client.get(f"/api/markets/{m}/book"); assert s == 502 and "ConnectionError: down" in r["detail"]
-    monkeypatch.delitem(exchanges.ADAPTERS, "bybit")
-    assert client.get(f"/api/markets/{m}/book")[0] == 400
+    fakes["bybit"].book = boom
+    assert client.get(f"/api/markets/{m}/book")[1]["pending"] is True
+    collector.run_cycle(); assert "ConnectionError: down" in collector.snapshot()["errors"][m]                                                       # the error is in state.errors, not in the book
+    assert client.get(f"/api/markets/{m}/book")[1]["pending"] is True
+    assert client.get("/api/markets/99999/book")[0] == 404
 
 
 # ---- explicit window (from_ts..to_ts), bounds, snapshot counter
@@ -233,7 +259,7 @@ def test_history_bounds_without_data_and_with_minutes_only(client):
 
 # ---- DEX rows: route / impact, gas in the net gap, per-exchange quote age
 def dex_world():
-    from backend.repository import quotes
+    from backend.repository import BAQuotesRepository as quotes
     by, jp = H.exchange("bybit"), H.exchange("jupiter", "dex")
     p = H.pair("SOL", "USDC", [(by.id, "spot", "SOLUSDC", 10.0), (jp.id, "dex", "MINT1", 0.0)]); H.watch(p.id, [by.id, jp.id])
     mb, mj = p.markets[0].id, p.markets[1].id
@@ -248,7 +274,7 @@ def route(client, buy, sell):
 
 
 def test_dex_markets_carry_their_route_impact_gas_and_quote_age_limit(client):
-    from backend.service import settings as settings_service
+    from backend.service import BASettingsService as settings_service
     dex_world(); settings_service.update({"dex.jupiter.gas_usd": 1.0})
     ms = {m["label"]: m for m in client.get("/api/dashboard?user_id=1")[1]["watches"][0]["markets"]}
     j, b = ms["jupiter dex"], ms["bybit spot"]
@@ -257,7 +283,7 @@ def test_dex_markets_carry_their_route_impact_gas_and_quote_age_limit(client):
 
 
 def test_gas_is_folded_into_the_net_gap_of_a_route_with_a_dex_leg(client):
-    from backend.service import settings as settings_service
+    from backend.service import BASettingsService as settings_service
     dex_world()
     r = route(client, "bybit spot", "jupiter dex"); assert (r["gross_bps"], r["net_bps"]) == (200.0, 190.0)                           # (102-100)/100, minus the bybit fee of 10
     settings_service.update({"dex.jupiter.gas_usd": 1.0, "dex.jupiter.quote_usd": 500.0})
@@ -266,8 +292,8 @@ def test_gas_is_folded_into_the_net_gap_of_a_route_with_a_dex_leg(client):
 
 
 def test_a_dex_can_have_its_own_quote_age_limit(client):
-    from backend.db import tx
-    from backend.service import settings as settings_service
+    from backend.database import tx
+    from backend.service import BASettingsService as settings_service
     w = dex_world()
     with tx() as c: c.execute("UPDATE latest_quotes SET fetched_at = ? WHERE pair_market_id = ?", (H.now_ms() - 10_000, w["mj"]))          # the DEX quote is 10 s old
     ms = {m["label"]: m for m in client.get("/api/dashboard?user_id=1")[1]["watches"][0]["markets"]}
@@ -278,7 +304,7 @@ def test_a_dex_can_have_its_own_quote_age_limit(client):
 
 
 def test_history_and_reports_use_the_same_all_in_cost(client):
-    from backend.service import reports, settings as settings_service
+    from backend.service import BAReportsService as reports, BASettingsService as settings_service
     w = dex_world(); now = H.now_ms(); wl = client.get("/api/watchlist")[1][0]["id"]
     H.history_many([(w["mb"], now - 60_000 + i * 1000, 99.9, 100.0) for i in range(5)] + [(w["mj"], now - 60_000 + i * 1000, 102.0, 102.5) for i in range(5)])
     key = "buy bybit spot → sell jupiter dex"

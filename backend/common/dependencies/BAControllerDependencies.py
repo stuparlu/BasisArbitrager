@@ -9,7 +9,7 @@ Status codes: 401 not logged in, 403 not allowed (or password change pending), 4
 from fastapi import Depends, Request
 
 from ...engine import hub, scheduler
-from ...service.BAAuthenticationService import BAAuthenticationService as auth
+from ...service import BAAuthenticationService as auth
 from ...common.constants.BAErrorsConstants import BAErrorsConstants
 
 from ...common.dependencies.errors import BAHttpError
@@ -31,7 +31,7 @@ def announce(request: Request):
     """After a SUCCESSFUL write (the endpoint raised nothing): tell the open browser tabs what was edited so they reload it and the pushed
     dashboard/state are recomputed. Runs for every router that uses `user` (so every data route), never for /api/auth/*."""
     yield
-    if request.method not in (BAHttpConstants.METHOD_GET, BAHttpConstants.METHOD_HEAD, BAHttpConstants.METHOD_OPTIONS): hub.changed(request.url.path.split(BAPatternConstants.SLASH)[2]); scheduler.resync()          # open tabs reload what changed; the watched markets are reloaded and the exchange feeds re-plan
+    if request.method not in (BAHttpConstants.METHOD_GET, BAHttpConstants.METHOD_HEAD, BAHttpConstants.METHOD_OPTIONS): hub.changed(request.url.path.split(BAPatternConstants.SLASH)[2]); scheduler.resync()          # open tabs reload what changed; the watched markets are reloaded
 
 
 def user(u=Depends(session_only), _=Depends(announce)):

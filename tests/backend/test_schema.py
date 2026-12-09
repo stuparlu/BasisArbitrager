@@ -1,11 +1,11 @@
 """Schema: migrations, enums, constraints, and every trigger/cascade the services rely on."""
 import pytest
 
-from backend import db
-from backend.db import migrate, tx
+from backend import database as db
+from backend.database import BADatabaseMigration as migrate, tx
 from . import helpers as H
 
-VERSIONS = ["0001_initial", "0002_enums_mappings", "0003_settings", "0004_reports", "0005_auth", "0006_exchange_stream", "0007_tokens", "0008_dex_settings", "0009_dex_quote_info", "0010_triangle_watches"]
+VERSIONS = ["0001_initial", "0002_enums_mappings", "0003_settings", "0004_reports", "0005_auth", "0006_exchange_stream", "0007_tokens", "0008_dex_settings", "0009_dex_quote_info", "0010_triangle_watches", "0011_opportunities", "0012_drop_exchange_stream"]
 Bad = db.DatabaseError            # IntegrityError (constraint) and DataError (enum) both derive from it
 
 
