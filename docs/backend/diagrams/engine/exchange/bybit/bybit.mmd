@@ -1,0 +1,13 @@
+classDiagram
+    class BABybit {
+        +str name
+        +bool batch
+        +int calls_per_fetch
+        +_category(market)
+        +fetch(market)
+        +fetch_many(markets)
+        +book(market, depth)
+        +validate(exchange, market_type, symbol, quote, tokens)
+        +check_account(credentials, is_demo)
+    }
+    note for BABybit "REST: GET /v5/market/orderbook category=spot|linear<br/>GET /v5/market/tickers for a batch<br/>check_account: signed GET /v5/account/wallet-balance<br/>demo base api-demo.bybit.com"

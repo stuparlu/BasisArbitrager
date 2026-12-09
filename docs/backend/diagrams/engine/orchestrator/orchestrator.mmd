@@ -1,0 +1,76 @@
+classDiagram
+    class BAMonitoringScheduler {
+        +BAMonitoringRestRateLimiter limiter
+        +dict last
+        +refresh() list
+        +resync()
+        +status() dict
+        +run(t0) dict
+        +_plan(due, interval) tuple
+        +_book_items(due, interval) list
+        +_oldest(markets) int
+        +_run_task(task, ts)
+        +_run_book(market, depth, adapter)
+        +_msg(error) str
+        +_store(results, ts)
+        +_board(market, quote, ts)
+    }
+    class BAMemoryStore {
+        +set_opportunities(items)
+        +opportunities() tuple
+        +board BAEvaluationBoard
+        +put_edges(venue, market_id, edges)
+        +want_book(market_id, depth, until)
+        +wanted_books(now) dict
+        +put_book(market_id, book)
+        +book(market_id, depth) dict
+        +quote_ok(market_id, ts)
+        +book_ok(market_id, ts)
+        +fail(market_id, message)
+        +last_quote_ms(market_id) int
+        +status(now_ms, interval_ms) dict
+    }
+    class BAMonitoringOrchestrator {
+        +start()
+        +stop()
+        +reset()
+        +snapshot(with_errors) dict
+        +configure(collecting)
+        +run_cycle()
+        +_pace(began, interval) bool
+    }
+    class BAMonitoringRestRateLimiter {
+        +begin(interval)
+        +take(venue, cost) bool
+        +slot(venue) contextmanager
+        +status() dict
+    }
+    class BAOpportunity {
+        +markets()
+        +evaluate(board, now)
+        +view()
+        +detect(result)
+    }
+    class BACrossExchangeOpportunity
+    class BATriangularOpportunity
+    class BAExchange {
+        +bool batch
+        +int calls_per_fetch
+        +fetch(market)
+        +fetch_many(markets)
+        +max_age_s(market)
+        +gas_bps(market)
+    }
+    class BAEvaluationBoard {
+        +put(venue, key, edges)
+        +get(venue, key)
+    }
+
+    BAMonitoringScheduler --> BAMemoryStore
+    BAMonitoringOrchestrator --> BAMonitoringScheduler
+    BAMonitoringScheduler --> BAMonitoringRestRateLimiter
+    BAMonitoringScheduler --> BAOpportunity
+    BAOpportunity <|-- BACrossExchangeOpportunity
+    BAOpportunity <|-- BATriangularOpportunity
+    BAMonitoringScheduler ..> BAExchange : fetches through
+    BAMonitoringScheduler ..> BAEvaluationBoard : writes edges

@@ -21,7 +21,7 @@ flowchart LR
     end
 
     subgraph RUN["runtime and pipeline"]
-        S_COL["BACollectorService.py<br/>get_state · switch · refresh_now<br/>switch_feeds"]
+        S_COL["BACollectorService.py<br/>get_state · switch · refresh_now"]
         S_LIVE["BALiveService.py<br/>Refused · check_origin · authenticate<br/>recheck · parse · decode<br/>_dashboard · _state · _book"]
         S_COSTS["BACostsService.py<br/>_dex · gas_bps · all_in_bps · max_age_s"]
         S_VALID["BAValidationService.py<br/>text · url · chain · kind · exchange_ids"]
@@ -44,9 +44,8 @@ flowchart LR
     subgraph ENGINE["engine and graph"]
         E_COL["collector"]
         E_HUB["hub"]
-        E_FEEDS["feeds"]
         E_TRI["triangular"]
-        E_GRAPH["graph<br/>BAEdge · board · evaluate · triangles"]
+        E_GRAPH["graph<br/>BAEvaluationEdge · board · evaluate · triangles"]
         E_ADP["exchanges<br/>ADAPTERS"]
     end
 
@@ -56,7 +55,6 @@ flowchart LR
     S_USERS --> R_ID
     S_USERS --> E_HUB
     S_EX --> R_CAT
-    S_EX --> E_FEEDS
     S_TOK --> R_CAT
     S_TOK --> E_ADP
     S_ACC --> R_ID

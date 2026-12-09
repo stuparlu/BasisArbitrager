@@ -4,7 +4,7 @@ flowchart LR
     API --> AUTH["auth<br/>login · logout · me · changePassword"]
     API --> STATE["state()"]
     API --> EVENTS["events<br/>list(userId, unreadOnly)<br/>seen(userId)"]
-    API --> COL["collector.set(collecting)<br/>feeds.set(enabled)<br/>refresh()"]
+    API --> COL["collector.set(collecting)<br/>refresh()"]
     API --> SET["settings<br/>list · patch · reset"]
     API --> DASH["dashboard(userId)"]
     API --> HIST["history(watchId, range)<br/>minutes or from/to"]

@@ -11,7 +11,7 @@ flowchart TB
     subgraph STR["backend/common/constants/ + common/text/"]
         MSG["Msg — text + key + fill(params)"]
         GROUP["Group — property access by key"]
-        TXT["BA<Type>Constants.py, one class per file<br/>texts: errors · common · settingsText · log · feed · webSocket · accountCheck<br/>identifiers: route · http · vocabulary · field · settingKey<br/>database · sql · pattern · environment<br/>BA<Type>Literals.py in common/literals/: fixed numbers"]
+        TXT["BA<Type>Constants.py, one class per file<br/>texts: errors · common · settingsText · log · webSocket · accountCheck<br/>identifiers: route · http · vocabulary · field · settingKey<br/>database · sql · pattern · environment<br/>BA<Type>Literals.py in common/literals/: fixed numbers"]
         MSG --> GROUP --> TXT
     end
 
@@ -41,24 +41,23 @@ flowchart TB
 
     subgraph ENG["engine — processes and adapters"]
         COL["collector.BAMonitoringOrchestrator<br/>one thread"]
-        SCH["scheduler.BAScheduler<br/>BARegistry · BALimiter"]
-        FEED["feeds.BAFeeds<br/>one thread + event loop"]
-        TRI["triangular.BATriangularOpportunityDetector"]
+        SCH["orchestrator.BAMonitoringScheduler<br/>BAMonitoringRestRateLimiter · plan/build/run"]
+        TRI["detection.BATriangularOpportunityDetector"]
+        MEM["memory.BAMemoryStore<br/>singleton memory · opportunities · board · books · market records"]
         EVT["events.detect()"]
-        GRAPH["graph/<br/>BAEdge · BAQuoteBoard · evaluate"]
-        ADP["exchanges/<br/>BABinance · BABybit · BAJupiter · BARaydium<br/>BAKyberSwap · BAVelora · BAOpenOcean"]
+        GRAPH["monitoring/evaluation/<br/>BAEvaluationEdge · BAEvaluationBoard · BAEvaluationPricing · BAEvaluationTriangleFinder"]
+        ADP["exchange/cex/ · exchange/dex/<br/>BABinance · BABybit · BAJupiter<br/>common/: BAExchange · BACexExchange · BADexExchange · BARestEngine"]
         HUB["hub.BAWebSocketsNotifier<br/>asyncio fan-out"]
         LIFE["lifespan()<br/>db.init · bootstrap.seed_defaults<br/>collector.start/stop"]
         LIFE --> COL
         COL --> SCH
         COL --> TRI
         COL --> EVT
-        SCH --> FEED
-        SCH --> GRAPH
+        SCH --> MEM
+        MEM --> GRAPH
         SCH --> ADP
-        TRI --> GRAPH
-        EVT --> GRAPH
-        FEED --> ADP
+        TRI --> MEM
+        EVT --> MEM
         COL --> HUB
     end
 

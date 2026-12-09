@@ -29,12 +29,8 @@ classDiagram
         +str|None chain
         +int accounts_count
         +int markets_count
-        +bool stream_enabled
         +bool fetcher
-        +bool streamable
-        +str stream_state
         +list capabilities
-        +str stream_reason
     }
     class Account {
         +int id
@@ -124,7 +120,6 @@ classDiagram
         +list SETTINGS
         +dict BY_KEY
         +_s(...)
-        +_feed(...)
         +_dex(...)
         +_sched(...)
     }

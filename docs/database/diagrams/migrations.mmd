@@ -10,8 +10,11 @@ flowchart LR
     M9["0009_dex_quote_info<br/>route · impact_bps"]
     M10["0010_triangle_watches<br/>triangle_watches"]
     M11["0011_opportunities<br/>opportunities · cross child<br/>cross exchanges · triangular<br/>opportunity_events<br/>copy watchlist rows, drop old tables"]
+    M12["0012_drop_exchange_stream<br/>drop exchanges.stream_enabled<br/>delete feed.* settings"]
+    M13["0013_drop_book_cache_settings<br/>delete book.ttl_orderbook_s<br/>book.cache_entries"]
+    M14["0014_triangle_any_market_type<br/>trg_to_markets replaced<br/>no spot rule · asset identity"]
 
-    M1 --> M2 --> M3 --> M4 --> M5 --> M6 --> M7 --> M8 --> M9 --> M10 --> M11
+    M1 --> M2 --> M3 --> M4 --> M5 --> M6 --> M7 --> M8 --> M9 --> M10 --> M11 --> M12 --> M13 --> M14
     RUN["BADatabaseMigration.run(driver)<br/>files() in version order<br/>checksum()"] --> APPLY["apply(version)<br/>run SQL, insert schema_migrations"]
     APPLY --> M1
-    M11 --> STATE["current schema<br/>see schema.mmd"]
+    M14 --> STATE["current schema<br/>see schema.mmd"]

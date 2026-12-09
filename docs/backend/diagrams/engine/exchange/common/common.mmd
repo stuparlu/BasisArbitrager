@@ -7,16 +7,12 @@ classDiagram
         +validate()
         +describe_token()
         +check_account()
-        +stream_*()
     }
-    class BABookStream {
+    class BACexExchange {
         <<abstract>>
-        +subscribe()
-        +ping()
-        +feed()
-        +top()
+        +batch True
+        +_book(bids, asks, depth) orderbook shape
     }
-    class BABookGap
     class BADexExchange {
         <<abstract>>
         +quote_swap() abstract
@@ -27,14 +23,7 @@ classDiagram
         +fetch() built from quote_swap
         +book() built from quote_swap
     }
-    class BAEvmAggregator {
-        <<abstract>>
-        +EVM_CHAIN_IDS
-        +valid_address() 0x 40 hex
-        +normalize_address() lower
-        +_chain() name -> id
-    }
-    class BASwapQuote {
+    class BADexExchangeSwapQuote {
         +int amount_in
         +int amount_out
         +float|None in_usd
@@ -47,13 +36,15 @@ classDiagram
         +str|None request_id
         +int ts
     }
-    class get_json {
-        +get_json(url, params, timeout, retry) dict
+    class BARestEngine {
+        <<transport — the only caller of requests>>
+        +request(url, params, headers, timeout) Response
+        +get_json(url, params) dict
+        +HTTPError · Response
     }
 
+    BAExchange <|-- BACexExchange
     BAExchange <|-- BADexExchange
-    BADexExchange <|-- BAEvmAggregator
-    BAExchange --> BABookStream
-    BADexExchange --> BASwapQuote
-    BADexExchange ..> get_json
-    BAEvmAggregator ..> get_json
+    BADexExchange --> BADexExchangeSwapQuote
+    BADexExchange ..> BARestEngine
+    BACexExchange ..> BARestEngine

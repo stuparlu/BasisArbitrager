@@ -3,7 +3,6 @@ classDiagram
         <<abstract>>
         +str name
         +bool batch
-        +bool streamable
         +int calls_per_fetch
         +fetch(market) dict
         +max_age_s(market) int
@@ -14,30 +13,17 @@ classDiagram
         +validate(exchange, market_type, symbol, quote, tokens)
         +describe_token(api_base, address, chain) tuple
         +check_account(credentials, is_demo) tuple
-        +stream_group(market) str
-        +stream_url(group) str
-        +stream_topic(market) str
-        +stream_subscribe(topics, subscribe) list
-        +stream_ping() str
-        +book_stream(market) BABookStream
-        +stream_parse(raw) list
     }
-    class BABookStream {
-        +str url
-        +subscribe() list
-        +ping() str
-        +feed(raw) bool
-        +top(n) tuple
-    }
-    class BABookGap {
-        +missing depth
+    class BACexExchange {
+        +batch True
+        +_book(bids, asks, depth) dict
     }
     class BADexExchange {
         +capabilities() list
         +setting(key)
         +max_age_s(market) int
         +gas_bps(market) float
-        +quote_swap(api_base, token_in, token_out, amount_in, chain) BASwapQuote
+        +quote_swap(api_base, token_in, token_out, amount_in, chain) BADexExchangeSwapQuote
         +valid_address(address) bool
         +normalize_address(address) str
         +describe_token(api_base, address, chain) tuple
@@ -52,12 +38,7 @@ classDiagram
         +book(market, depth) dict
         +validate(exchange, market_type, symbol, quote, tokens)
     }
-    class BAEvmAggregator {
-        +valid_address(address) bool
-        +normalize_address(address) str
-        +_chain(chain) int
-    }
-    class BASwapQuote {
+    class BADexExchangeSwapQuote {
         +int amount_in
         +int amount_out
         +float|None in_usd
@@ -73,17 +54,11 @@ classDiagram
     class ADAPTERS {
         <<registry>>
     }
-    note for ADAPTERS "engine/exchanges/__init__.py<br/>ADAPTERS = {a.name: a for a in (BAJupiter(),<br/>BARaydium(), BAKyberSwap(), BAVelora(),<br/>BAOpenOcean(), BABybit(), BABinance())}<br/>get(name) -> adapter or None"
+    note for ADAPTERS "engine/exchange/__init__.py<br/>ADAPTERS = {a.name: a for a in (BAJupiter(),<br/>BABybit(), BABinance())}<br/>get(name) -> adapter or None"
 
+    BAExchange <|-- BACexExchange
     BAExchange <|-- BADexExchange
-    BADexExchange <|-- BAEvmAggregator
-    BAExchange <|-- BABinance
-    BAExchange <|-- BABybit
+    BACexExchange <|-- BABinance
+    BACexExchange <|-- BABybit
     BADexExchange <|-- BAJupiter
-    BADexExchange <|-- BARaydium
-    BAEvmAggregator <|-- BAKyberSwap
-    BAEvmAggregator <|-- BAVelora
-    BAEvmAggregator <|-- BAOpenOcean
-    BAExchange --> BABookStream : creates
-    BABookStream ..> BABookGap : raises
-    BADexExchange ..> BASwapQuote : returns
+    BADexExchange ..> BADexExchangeSwapQuote : returns

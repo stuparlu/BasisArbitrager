@@ -14,7 +14,7 @@ flowchart LR
     end
 
     subgraph ADMIN_WRITES_ROUTES["Depends(admin_writes) — reads any user, writes admin"]
-        COLLECTOR["BACollectorController.py<br/>GET /api/state<br/>POST /api/collector<br/>POST /api/feeds<br/>POST /api/refresh"]
+        COLLECTOR["BACollectorController.py<br/>GET /api/state<br/>POST /api/collector<br/>POST /api/refresh"]
         EXCHANGES["BAExchangesController.py<br/>GET/POST /api/exchanges<br/>PATCH/DELETE /{eid}"]
         TOKENS["BATokensController.py<br/>GET/POST /api/tokens<br/>PATCH/DELETE /{tid}"]
         PAIRS["BAPairsController.py<br/>GET/POST /api/pairs<br/>DELETE /{pid}<br/>POST /{pid}/markets"]
@@ -45,7 +45,7 @@ flowchart LR
 
     AUTHENTICATION --> SERVICE_AUTHENTICATION["BAAuthenticationService<br/>login · logout · me · change_password"]
     SYSTEM --> SERVICE_SYSTEM["BACollectorService.get_state<br/>db engine"]
-    COLLECTOR --> SERVICE_COLLECTOR["BACollectorService<br/>get_state · switch · refresh_now<br/>switch_feeds"]
+    COLLECTOR --> SERVICE_COLLECTOR["BACollectorService<br/>get_state · switch · refresh_now"]
     WATCHLIST --> SERVICE_WATCHLIST["BAWatchlistService<br/>+ dashboard + history"]
     TRIANGULAR --> SERVICE_TRIANGULAR["BATriangularService<br/>list · add · patch · delete · history"]
     EVENTS --> SERVICE_EVENTS["BAEventsService<br/>list_events · mark_seen"]

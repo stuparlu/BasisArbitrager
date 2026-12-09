@@ -1,0 +1,35 @@
+sequenceDiagram
+    participant C as BAMonitoringOrchestrator.run_cycle
+    participant S as BAMonitoringScheduler.run
+    participant M as memory (BAMemoryStore)
+    participant L as BAMonitoringRestRateLimiter
+    participant A as BAExchange adapter
+    participant Q as quotes repo
+    participant B as BAEvaluationBoard
+    participant T as BATriangularOpportunityDetector tracker
+    participant E as events.detect
+    participant H as BAWebSocketsNotifier
+
+    C->>S: run(t0)
+    S->>S: refresh()
+    S->>S: load enabled opportunities -> M.set_opportunities
+    S->>M: sync_markets(watched, keep=wanted books)
+    S->>B: prune(watched ids)
+    S->>L: begin(interval)
+    S->>S: _plan(watched): quote items + book items, cost, stalest first
+    S->>L: take(venue, cost)
+    S->>A: fetch / fetch_many via worker pool
+    A-->>S: quote or error
+    S->>Q: save_many(good quotes) in one transaction
+    Q-->>S: lost market ids
+    S->>M: quote_ok(ts) / fail(error) / put_book(book)
+    S->>B: put(exchange, market id, edges)
+    S-->>C: markets · queued · deferred
+    C->>T: run(now_ms)
+    T->>B: get edges of the three markets
+    T->>T: scan + track rising edges
+    C->>E: detect(opportunities, now_ms)
+    E->>B: cross hits
+    E->>T: triangular hits
+    E->>E: repository/events.sync
+    C->>H: notify()

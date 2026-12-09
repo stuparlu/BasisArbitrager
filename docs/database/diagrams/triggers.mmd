@@ -16,7 +16,7 @@ flowchart TB
         OPP_TYPE["trg_opp_child_type(type)<br/>child row must match opportunities.type"]
         CO_PAIR["trg_co_unique_pair<br/>one cross opportunity per user and pair"]
         COE_MARKET["trg_coe_market<br/>exchange must have a market for the pair"]
-        TO_MARKETS["trg_to_markets<br/>three different spot markets<br/>one exchange and one closed 3-asset loop"]
+        TO_MARKETS["trg_to_markets (0014)<br/>three different markets of one exchange<br/>any market type<br/>one closed 3-asset loop (token address for a dex leg, symbol otherwise)"]
     end
     CO["cross_opportunities"]
     TRI["triangular_opportunities"]

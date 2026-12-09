@@ -3,36 +3,32 @@ flowchart TB
         LIFESPAN["BAApplication.lifespan()<br/>database.init() -> migrate<br/>bootstrap.seed_defaults()<br/>collector.start() / stop()"]
     end
 
-    subgraph MONITORING["monitoring/ — orchestrator, detection/, recording/: one cycle per interval, on its own thread"]
-        COLL["BAMonitoringOrchestrator.py<br/>state: runs · last_run_ms · took_s · overruns<br/>start · stop · snapshot · configure<br/>run_cycle · _enabled · _pace · _loop"]
-        SCH["BAScheduler<br/>registry · limiter · opportunities · last<br/>refresh · resync · status · run<br/>_plan · _run_task · _store · _board"]
+    subgraph MONITORING["monitoring/ — orchestrator/, evaluation/, detection/, recording/: one cycle per interval, on its own thread"]
+        COLL["orchestrator/BAMonitoringOrchestrator.py<br/>state: runs · last_run_ms · took_s · overruns<br/>start · stop · reset · snapshot · configure<br/>run_cycle · _enabled · _pace · _loop"]
+        SCH["orchestrator/BAMonitoringScheduler.py<br/>limiter · last<br/>refresh · resync · status · run<br/>_plan · _book_items · _run_task · _run_book · _store · _board"]
         EV["recording/BAOpportunityEventRecorder.py<br/>detect(opportunities, now)<br/>asks both detectors, writes opportunity_events"]
-        TRI["detection/BATriangularOpportunityDetector.py<br/>run · _scan · _track · result · hits<br/>listeners = rising edges"]
+        TRI["detection/BATriangularOpportunityDetector.py<br/>run · _scan · _track · result · hits<br/>start = quote asset of market 1 (market_assets)<br/>listeners = rising edges"]
         CROSS["detection/BACrossExchangeOpportunityDetector.py<br/>hits = routes from the board (evaluate)"]
     end
 
-    subgraph FEED["feeds thread + asyncio loop"]
-        FEEDS["BAFeeds<br/>start · stop · set_watched · resync<br/>quote · book · status<br/>_plan · _plan_books · _reconcile · _main"]
-        CONN["BAQuoteConnection (quote stream)<br/>start · set_desired · stop<br/>_run · _receive · _sync · _ping · info"]
-        BOOKC["BABookConnection (order book)<br/>start · stop · _run · _receive<br/>_ping · serve"]
-        STORE["BALiveStore<br/>put · get · drop · clear"]
-        COMMON["BAFeedClock · BARecycle<br/>now_ms() · planned reconnect"]
+    subgraph MEMORY["memory/ — the ONE owner of in-memory state (backend plan §1.4)"]
+        STORE["BAMemoryStore.py · BAMemoryStore<br/>singleton memory · the only import point<br/>set_opportunities · opportunities · board<br/>want_book · wanted_books · put_book · book<br/>quote_ok · book_ok · fail · market · clear · status"]
+        PARTS["parts: BAOpportunityMemory · BAQuoteMemory (owns the board)<br/>BABookMemory (demand + ladders) · BAMarketMemory (was BARegistry)"]
     end
 
-    subgraph GRAPH["shared graph"]
-        EDGE["BAEdge (NamedTuple)<br/>venue · from_asset · to_asset · rate<br/>fee_bps · gas_bps · max_in · ts · max_age_ms<br/>source · market_id · side"]
-        BOARD["BAQuoteBoard<br/>put · drop · prune · edges · get · status"]
-        EVAL["evaluate(path, now_ms, max_skew_ms, compound)<br/>BAPathResult(gross/net/size/problems/legs)"]
-        CYCLES["find_cycles(edges, length, limit)"]
-        TRIS["find_triangles(edges, start, limit)<br/>triangle_key · row · scan"]
+    subgraph EVALGRP["evaluation/ — the shared arbitrage model (pure)"]
+        EDGE["BAEvaluationEdge (NamedTuple)<br/>asset_key · market_assets · buy_edge · sell_edge<br/>venue · from_asset · to_asset · rate<br/>fee_bps · gas_bps · max_in · ts · max_age_ms<br/>source · market_id · side"]
+        BOARD["BAEvaluationBoard (one instance, inside memory)<br/>put · drop · prune · edges · get · status"]
+        EVAL["BAEvaluationPricing · evaluate(path, now_ms, max_skew_ms, compound)<br/>BAEvaluationPathResult(gross/net/size/problems/legs)"]
+        TRIS["BAEvaluationTriangleFinder<br/>find_triangles(edges, start, limit)<br/>triangle_key · row · scan"]
     end
 
     subgraph NOTIFIER["notifier/ — websockets fan-out"]
-        HUB["BAWebSocketsNotifier.py<br/>provide · register · unregister<br/>subscribe · unsubscribe · notify · changed<br/>drop_user · drop_session · _refresh"]
+        HUB["BAWebSocketsNotifier.py<br/>provide · register · unregister<br/>subscribe · unsubscribe · notify · changed<br/>drop_user · drop_session · _refresh (books ride the cycle)"]
         CLIENT["BAWebSocketsNotifierClient.py<br/>put · error · close · next"]
     end
 
-    subgraph OPP["opportunities/ — one object per row of the opportunities read model (BAOpportunitiesRepository.list_all)"]
+    subgraph OPP["opportunity/ — one object per row of the opportunities read model (BAOpportunitiesRepository.list_all)"]
         OPPBASE["BAOpportunity.py · BAOpportunity<br/>markets · evaluate · view · detect"]
         OPPC["crossexchange/BACrossExchangeOpportunity.py"]
         OPPT["triangular/BATriangularOpportunity.py"]
@@ -41,9 +37,9 @@ flowchart TB
         TRIHELP["BATriangularOpportunityDetector.markets_for(w)"]
     end
 
-    subgraph ADP["exchange adapters"]
-        EXBASE["BAExchange ABC + BABookStream"]
-        ADAPTERS["ADAPTERS: BABinance · BABybit · BAJupiter<br/>BARaydium · BAKyberSwap · BAVelora · BAOpenOcean"]
+    subgraph ADP["exchange/ — adapters, one folder per venue"]
+        EXBASE["common/BAExchange ABC<br/>common/cex/BACexExchange · common/dex/BADexExchange<br/>common/BARestEngine (the only caller of requests)<br/>common/dex/BADexExchangeSwapQuote"]
+        ADAPTERS["ADAPTERS: BABinance · BABybit · BAJupiter<br/>cex/<name>/ and dex/<name>/"]
     end
 
     LIFESPAN --> COLL
@@ -51,24 +47,17 @@ flowchart TB
     COLL --> TRI
     COLL --> EV
     COLL --> HUB
-    SCH --> OPPBASE
-    SCH --> FEEDS
-    SCH --> ADP
-    SCH --> BOARD
-    FEEDS --> CONN
-    FEEDS --> BOOKC
-    CONN --> STORE
-    BOOKC --> STORE
-    CONN --> ADP
-    BOOKC --> ADP
-    TRI --> BOARD
+    SCH --> STORE
+    SCH --> ADAPTERS
+    STORE --> PARTS
+    PARTS --> BOARD
+    TRI --> STORE
     TRI --> TRIS
-    EV --> BOARD
+    EV --> STORE
     EV --> CROSS
     EV --> TRI
     EVAL --> EDGE
     BOARD --> EDGE
-    CYCLES --> EDGE
     TRIS --> EVAL
     HUB --> CLIENT
     OPPC -. "subclass" .-> OPPBASE

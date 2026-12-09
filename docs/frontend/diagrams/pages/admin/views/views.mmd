@@ -1,5 +1,5 @@
 flowchart LR
-    GEN["GeneralView<br/>overview counts · collector switch<br/>feeds switch · database card"]
+    GEN["GeneralView<br/>overview counts · collector switch<br/>database card"]
     USERS["UsersView<br/>add · rename · role · active · password · remove"]
     EX["ExchangesView<br/>CRUD · kind/api_base/chain<br/>per-exchange settings card · feed state"]
     TOK["TokensView<br/>CRUD · chain/address/symbol/decimals"]
@@ -7,7 +7,7 @@ flowchart LR
     SET["SettingsView<br/>grouped settings · reset"]
     ACCOUNT["AccountView<br/>own password"]
 
-    GEN --> G1["api.users.list · api.exchanges.list<br/>api.accounts.list · api.pairs.list<br/>api.database.info · api.collector.set<br/>api.feeds.set · api.database.cleanup/load"]
+    GEN --> G1["api.users.list · api.exchanges.list<br/>api.accounts.list · api.pairs.list<br/>api.database.info · api.collector.set<br/>api.database.cleanup/load"]
     USERS --> U1["api.users.*<br/>life.changed(['users'])"]
     EX --> E1["api.exchanges.* · api.settings.list<br/>life.live('state')"]
     TOK --> T1["api.tokens.* · api.exchanges.list<br/>life.changed(['tokens','exchanges'])"]
