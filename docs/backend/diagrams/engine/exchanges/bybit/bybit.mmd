@@ -1,5 +1,5 @@
 classDiagram
-    class Bybit {
+    class BABybit {
         +str name
         +bool batch
         +int calls_per_fetch
@@ -17,7 +17,7 @@ classDiagram
         +validate(exchange, market_type, symbol, quote, tokens)
         +check_account(credentials, is_demo)
     }
-    class BybitBook {
+    class BABybitBook {
         +str topic
         +str url
         +subscribe()
@@ -25,5 +25,5 @@ classDiagram
         +feed(raw)
         +top(n)
     }
-    Bybit --> BybitBook : book stream
-    note for Bybit "REST: GET /v5/market/orderbook category=spot|linear<br/>GET /v5/market/tickers for a batch<br/>quote stream: orderbook.1.&lt;SYM&gt;<br/>book stream: orderbook.50.&lt;SYM&gt; (snapshot + deltas, u rises by 1)<br/>app ping {op:ping}<br/>check_account: signed GET /v5/account/wallet-balance<br/>demo base api-demo.bybit.com"
+    BABybit --> BABybitBook : book stream
+    note for BABybit "REST: GET /v5/market/orderbook category=spot|linear<br/>GET /v5/market/tickers for a batch<br/>quote stream: orderbook.1.&lt;SYM&gt;<br/>book stream: orderbook.50.&lt;SYM&gt; (snapshot + deltas, u rises by 1)<br/>app ping {op:ping}<br/>check_account: signed GET /v5/account/wallet-balance<br/>demo base api-demo.bybit.com"

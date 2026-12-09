@@ -1,5 +1,5 @@
 classDiagram
-    class Exchange {
+    class BAExchange {
         <<abstract>>
         +str name
         +bool batch
@@ -19,25 +19,25 @@ classDiagram
         +stream_topic(market) str
         +stream_subscribe(topics, subscribe) list
         +stream_ping() str
-        +book_stream(market) BookStream
+        +book_stream(market) BABookStream
         +stream_parse(raw) list
     }
-    class BookStream {
+    class BABookStream {
         +str url
         +subscribe() list
         +ping() str
         +feed(raw) bool
         +top(n) tuple
     }
-    class BookGap {
+    class BABookGap {
         +missing depth
     }
-    class DexExchange {
+    class BADexExchange {
         +capabilities() list
         +setting(key)
         +max_age_s(market) int
         +gas_bps(market) float
-        +quote_swap(api_base, token_in, token_out, amount_in, chain) SwapQuote
+        +quote_swap(api_base, token_in, token_out, amount_in, chain) BASwapQuote
         +valid_address(address) bool
         +normalize_address(address) str
         +describe_token(api_base, address, chain) tuple
@@ -52,12 +52,12 @@ classDiagram
         +book(market, depth) dict
         +validate(exchange, market_type, symbol, quote, tokens)
     }
-    class EvmAggregator {
+    class BAEvmAggregator {
         +valid_address(address) bool
         +normalize_address(address) str
         +_chain(chain) int
     }
-    class SwapQuote {
+    class BASwapQuote {
         +int amount_in
         +int amount_out
         +float|None in_usd
@@ -73,17 +73,17 @@ classDiagram
     class ADAPTERS {
         <<registry>>
     }
-    note for ADAPTERS "engine/exchanges/__init__.py<br/>ADAPTERS = {a.name: a for a in (Jupiter(),<br/>Raydium(), KyberSwap(), Velora(),<br/>OpenOcean(), Bybit(), Binance())}<br/>get(name) -> adapter or None"
+    note for ADAPTERS "engine/exchanges/__init__.py<br/>ADAPTERS = {a.name: a for a in (BAJupiter(),<br/>BARaydium(), BAKyberSwap(), BAVelora(),<br/>BAOpenOcean(), BABybit(), BABinance())}<br/>get(name) -> adapter or None"
 
-    Exchange <|-- DexExchange
-    DexExchange <|-- EvmAggregator
-    Exchange <|-- Binance
-    Exchange <|-- Bybit
-    DexExchange <|-- Jupiter
-    DexExchange <|-- Raydium
-    EvmAggregator <|-- KyberSwap
-    EvmAggregator <|-- Velora
-    EvmAggregator <|-- OpenOcean
-    Exchange --> BookStream : creates
-    BookStream ..> BookGap : raises
-    DexExchange ..> SwapQuote : returns
+    BAExchange <|-- BADexExchange
+    BADexExchange <|-- BAEvmAggregator
+    BAExchange <|-- BABinance
+    BAExchange <|-- BABybit
+    BADexExchange <|-- BAJupiter
+    BADexExchange <|-- BARaydium
+    BAEvmAggregator <|-- BAKyberSwap
+    BAEvmAggregator <|-- BAVelora
+    BAEvmAggregator <|-- BAOpenOcean
+    BAExchange --> BABookStream : creates
+    BABookStream ..> BABookGap : raises
+    BADexExchange ..> BASwapQuote : returns

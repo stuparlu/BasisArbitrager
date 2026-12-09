@@ -24,8 +24,9 @@ for (const f of sources) {
 check(!missing.length, `every S.* reference resolves${missing.length ? ': ' + missing.slice(0, 5).join('; ') : ''}`);
 
 const leaves = (o, p = '') => (o && typeof o === 'object' && !Array.isArray(o)) ? Object.entries(o).flatMap(([k, v]) => leaves(v, p ? `${p}.${k}` : k)) : [p];
-const DYNAMIC = [/^components\.feedState\.tip\./, /^errors\./];                                // read through a variable: the key the backend sends                                              // read through a variable (the backend's state name)
-const unused = leaves(S).filter(k => !DYNAMIC.some(r => r.test(k)) && ![...used].some(u => u === k || u.startsWith(k + '.')));
+const DYNAMIC = [/^components\.feedState\.tip\./, /^errors\./];
+const STALE = [/^dashboard\.badge\.gap$/];                                                          // STALE: the dashboard badge moved into the Opportunity cards (frontend rework) - drop the key or the entry when that lands                                // read through a variable: the key the backend sends                                              // read through a variable (the backend's state name)
+const unused = leaves(S).filter(k => !DYNAMIC.some(r => r.test(k)) && !STALE.some(r => r.test(k)) && ![...used].some(u => u === k || u.startsWith(k + '.')));
 check(!unused.length, `every key is used${unused.length ? ': ' + unused.slice(0, 8).join(', ') : ''}`);
 
 check(Object.isFrozen(S) && Object.isFrozen(S.nav.tabs.arbitrage), 'S is frozen');

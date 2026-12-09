@@ -1,43 +1,57 @@
 classDiagram
-    class LoginBody {
+    %% Request bodies only (a response is the entity or a plain dict a service returns).
+    %% One class per file, the file name is the class name: BA<Area><Action>Dto, where <Area> is the name of the controller that takes it
+    %% (BAAccountsNewDto is the body of a route in BAAccountsController.py). The dto package holds no other code.
+    class BAAuthenticationLoginDto {
         +str login
         +str password
     }
-    class PasswordBody {
+    class BAAuthenticationPasswordDto {
         +str current_password
         +str new_password
     }
-    class EventsSeen {
-        +int|None user_id
-    }
-    class AccountNew {
+    class BAAccountsNewDto {
         +int user_id
         +int exchange_id
         +str label
         +bool is_demo
     }
-    class AccountPatch {
+    class BAAccountsPatchDto {
         +str|None label
         +bool|None is_demo
         +bool|None enabled
     }
-    class CredsBody {
+    class BAAccountsCredentialsDto {
         +dict credentials
     }
-    class ExchangeNew {
+    class BACollectorSwitchDto {
+        +bool collecting
+    }
+    class BAFeedSwitchDto {
+        +bool enabled
+    }
+    class BAEventsSeenDto {
+        +int|None user_id
+    }
+    class BAExchangesNewDto {
         +str name
         +str kind
         +str api_base
         +str|None chain
     }
-    class ExchangePatch {
+    class BAExchangesPatchDto {
         +bool|None enabled
         +str|None api_base
         +str|None kind
         +bool|None stream_enabled
         +str|None chain
     }
-    class MarketNew {
+    class BAPairsNewDto {
+        +str base
+        +str quote
+        +list markets
+    }
+    class BAPairsMarketNewDto {
         +int exchange_id
         +str market_type
         +str|None market_symbol
@@ -45,17 +59,12 @@ classDiagram
         +int|None quote_token_id
         +float|None fee_taker_bps
     }
-    class PairNew {
-        +str base
-        +str quote
-        +list markets
-    }
-    class MarketPatch {
+    class BAMarketsPatchDto {
         +float|None fee_taker_bps
         +bool|None enabled
         +str|None market_symbol
     }
-    class ReportNew {
+    class BAReportsNewDto {
         +int user_id
         +str|None name
         +int|None minutes
@@ -63,64 +72,58 @@ classDiagram
         +int|None to_ts
         +float min_net_bps
     }
-    class CollectorSwitch {
-        +bool collecting
-    }
-    class FeedSwitch {
-        +bool enabled
-    }
-    class SettingsPatch {
+    class BASettingsPatchDto {
         +dict values
     }
-    class TokenNew {
+    class BATokensNewDto {
         +str chain
         +str address
         +int|None exchange_id
     }
-    class TokenPatch {
+    class BATokensPatchDto {
         +bool|None enabled
     }
-    class TriangleNew {
+    class BATriangularNewDto {
         +int|None user_id
         +int exchange_id
         +list market_ids
         +float min_net_bps
     }
-    class TrianglePatch {
+    class BATriangularPatchDto {
         +float|None min_net_bps
         +bool|None enabled
     }
-    class UsernameBody {
+    class BAUsersUsernameDto {
         +str username
     }
-    class UserNew {
+    class BAUsersNewDto {
         +str username
         +str|None email
         +str|None password
         +bool is_admin
     }
-    class UserPatch {
+    class BAUsersPatchDto {
         +str|None username
         +str|None email
         +bool|None is_admin
         +bool|None is_active
     }
-    class SetPasswordBody {
+    class BAUsersPasswordDto {
         +str new_password
     }
-    class WatchNew {
-        +int user_id
+    class BAWatchlistNewDto {
+        +int|None user_id
         +int pair_id
         +list exchange_ids
         +float min_gap_bps
     }
-    class WatchPatch {
+    class BAWatchlistPatchDto {
         +list|None exchange_ids
         +float|None min_gap_bps
         +bool|None enabled
     }
 
-    PairNew *-- MarketNew : markets
-    TriangleNew ..> TrianglePatch : same opportunity
-    WatchNew ..> WatchPatch : same watch
-    UserNew ..> UserPatch : same user
+    BAPairsNewDto *-- BAPairsMarketNewDto : markets
+    BATriangularNewDto ..> BATriangularPatchDto : same opportunity
+    BAWatchlistNewDto ..> BAWatchlistPatchDto : same watch
+    BAUsersNewDto ..> BAUsersPatchDto : same user

@@ -5,7 +5,7 @@ import asyncio, json
 import pytest
 from starlette.websockets import WebSocketDisconnect
 
-from backend.controller import ws as ws_controller
+from backend.controller import BAWebSocketsController as ws_controller
 from backend.engine import Client, hub
 from backend.repository import settings as settings_repo
 from backend.service import books, live

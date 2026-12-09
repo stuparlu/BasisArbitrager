@@ -1,11 +1,11 @@
 sequenceDiagram
-    participant S as Scheduler
-    participant F as Feeds
-    participant C as Conn
-    participant X as Exchange adapter
+    participant S as BAScheduler
+    participant F as BAFeeds
+    participant C as BAQuoteConnection
+    participant X as BAExchange adapter
     participant W as venue websocket
-    participant L as LiveStore
-    participant K as Collector
+    participant L as BALiveStore
+    participant K as BAMonitoringOrchestrator
 
     S->>F: set_watched(watched markets)
     F->>F: _plan(): group markets by venue + stream_group
@@ -18,7 +18,7 @@ sequenceDiagram
     X-->>C: [(topic, quote)]
     C->>L: put(market id, quote, ts)
     C->>C: _ping() every interval
-    Note over C,W: Recycle before the venue maximum connection age
+    Note over C,W: BARecycle before the venue maximum connection age
     K->>F: quote(market id)
     F-->>K: latest streamed quote or None
     alt no streamed quote

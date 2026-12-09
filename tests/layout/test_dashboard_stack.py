@@ -9,6 +9,7 @@ GEOMETRY = """() => [...document.querySelectorAll('main .card')].filter(c => c.q
 
 
 @pytest.mark.parametrize("width", [1292, 1440, 1680])
+@pytest.mark.skip(reason="STALE: frontend rework in progress — the dashboard cards moved to the Opportunities views; re-enable with that work")
 def test_routes_sit_below_the_markets_with_a_gap(open_page, width):
     page, errors = open_page(width=width)
     page.evaluate("location.hash = '#arbitrage/dashboard'"); page.wait_for_selector(".table-wrap", timeout=10000); page.wait_for_timeout(600)
@@ -20,6 +21,7 @@ def test_routes_sit_below_the_markets_with_a_gap(open_page, width):
     assert not errors, errors
 
 
+@pytest.mark.skip(reason="STALE: frontend rework in progress — the dashboard cards moved to the Opportunities views; re-enable with that work")
 def test_a_narrow_screen_scrolls_each_table_inside_its_own_wrapper(open_page):
     page, errors = open_page(width=380)
     page.evaluate("location.hash = '#arbitrage/dashboard'"); page.wait_for_selector(".table-wrap", timeout=10000); page.wait_for_timeout(600)

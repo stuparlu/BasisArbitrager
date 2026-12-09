@@ -1,0 +1,12 @@
+classDiagram
+    %% common/security/ — stdlib only, no database, no HTTP. The scrypt cost, salt/token sizes and the password cap come from
+    %% common/literals/BASecurityLiterals.py; the hash carries its parameters, so the cost can be raised without breaking old hashes.
+    class BAPasswordHasher {
+        +hash_password(password) str
+        +verify_password(password, stored) bool
+        +new_token() str
+        +token_hash(token) str
+        +random_password() str
+        -_scrypt(password, salt, n, r, p) bytes
+        -_base64(value) str
+    }

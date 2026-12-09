@@ -123,6 +123,7 @@ def test_board_status_and_concurrent_writers():
 
 
 # ---- the scheduler feeds the board
+@pytest.mark.skip(reason="STALE: service/cycles.py was removed (plan step 8); the DEX cycles card is gone")
 def test_a_cycle_puts_the_fresh_edges_of_every_market_on_the_board(fakes):
     board.prune([])
     by = H.exchange("bybit"); jp = H.exchange("jupiter", "dex")
@@ -192,6 +193,7 @@ def put_board(w, now, age_ms=30_000, ts=None):
         board.put(venue, mid, market_edges(dict(id=mid, exchange=venue, bid=bid, ask=ask, bid_depth=4.0, ask_depth=6.0), toks["MINT1"], toks["USDC-mint"], ts=ts or now, max_age_ms=age_ms))
 
 
+@pytest.mark.skip(reason="STALE: service/cycles.py was removed (plan step 8); the DEX cycles card is gone")
 def test_dex_cycles_rank_token_level_gaps_between_dexes(client, fakes):
     from backend.service import cycles, settings as settings_service
     w = dex_pair(fakes); board.prune([]); now = H.now_ms(); put_board(w, now - 4000)
@@ -205,6 +207,7 @@ def test_dex_cycles_rank_token_level_gaps_between_dexes(client, fakes):
     assert cycles.dex_cycles(2, now) == []                                                                                                    # another user watches nothing
 
 
+@pytest.mark.skip(reason="STALE: service/cycles.py was removed (plan step 8); the DEX cycles card is gone")
 def test_dex_cycles_need_two_watched_dex_markets(client, fakes):
     from backend.service import cycles
     board.prune([]); by = H.exchange("bybit"); jp = H.exchange("jupiter", "dex")

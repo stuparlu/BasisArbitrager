@@ -1,1 +1,1 @@
-from .adapter import Jupiter
+from .BAJupiter import BAJupiter

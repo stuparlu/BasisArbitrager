@@ -1,15 +1,15 @@
 sequenceDiagram
-    participant C as Collector.run_cycle
-    participant S as Scheduler.run
-    participant R as Registry
-    participant F as Feeds
-    participant L as Limiter
-    participant A as Exchange adapter
+    participant C as BAMonitoringOrchestrator.run_cycle
+    participant S as BAScheduler.run
+    participant R as BARegistry
+    participant F as BAFeeds
+    participant L as BALimiter
+    participant A as BAExchange adapter
     participant Q as quotes repo
-    participant B as QuoteBoard
-    participant T as Triangular tracker
+    participant B as BAQuoteBoard
+    participant T as BATriangularOpportunityDetector tracker
     participant E as events.detect
-    participant H as Hub
+    participant H as BAWebSocketsNotifier
 
     C->>S: run(t0)
     S->>S: refresh()

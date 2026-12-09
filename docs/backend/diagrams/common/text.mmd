@@ -1,0 +1,16 @@
+classDiagram
+    %% common/text/ — the machinery the constants files are built from: a nested dict becomes a BATextGroup, every string
+    %% becomes a BATextMessage that knows its key path. No texts live here (common/constants/BA<Type>Constants.py).
+    class BATextGroup {
+        +init(path, tree)
+        +leaves(tree) list
+        +__setattr__(k, v) raises AttributeError
+        +__getattr__(k) raises AttributeError
+    }
+    class BATextMessage {
+        +str key
+        +fill(**params) str
+    }
+
+    BATextGroup --> BATextGroup : sub-group
+    BATextGroup --> BATextMessage : string value

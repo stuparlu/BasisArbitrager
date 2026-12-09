@@ -1,4 +1,7 @@
 classDiagram
+    %% One module per entity, named BA<Name>Entity.py; the class keeps the domain name (User, Exchange, Pair, ...).
+    %% BABaseEntity(Entity) - BAUserEntity(User) - BAExchangeEntity(Exchange) - BAAccountEntity(Account) - BATokenEntity(Token)
+    %% BAPairEntity(Pair, PairMarket, MARKET_TYPES) - BAWatchEntity(Watch) - BATriangularEntity(TriangleWatch) - BASettingEntity(Setting, SETTINGS, BY_KEY)
     class Entity {
         +tuple BOOLS
         +from_row(row) Entity

@@ -1,30 +1,68 @@
-"""Backend texts: the constants structure, coded errors in the HTTP answer, and the checks that keep code, backend texts and frontend texts in step."""
+"""Backend texts: the constants structure, coded errors in the HTTP answer, and the checks that keep code, backend texts and frontend texts in step.
+
+Rule (his order of 9 Dec): every string of the backend lives in `backend/common/constants/BA<Type>Constants.py`; outside that folder the only
+literal text allowed is a format spec inside an f-string (`f"{x:,.2f}"`), because Python allows no expression there.
+"""
 import ast, json, re, subprocess
 from pathlib import Path
 
 import pytest
 
-from backend.strings import T, TEXTS, Msg, leaves
+from backend.common.constants.BAAccountCheckConstants import BAAccountCheckConstants
+from backend.common.constants.BACommonConstants import BACommonConstants
+from backend.common.constants.BAErrorsConstants import BAErrorsConstants
+from backend.common.constants.BAFeedConstants import BAFeedConstants
+from backend.common.constants.BALogConstants import BALogConstants
+from backend.common.constants.BASettingsTextConstants import BASettingsTextConstants
+from backend.common.constants.BAWebSocketConstants import BAWebSocketConstants
 from backend.util.errors import BadRequest, HttpError, NotFound
+from backend.util.text import Msg
 
 ROOT = Path(__file__).resolve().parents[2]            # app/
 
+# the text categories: (class, attribute) — every one is a Group of Msg leaves
+CATEGORIES = [
+    (BAErrorsConstants, "errors"), (BACommonConstants, "common"), (BASettingsTextConstants, "settings"),
+    (BALogConstants, "log"), (BAFeedConstants, "feeds"), (BAWebSocketConstants, "ws"), (BAAccountCheckConstants, "accountCheck"),
+]
+
+
+def _walk(group, out):
+    for _, value in vars(group).items():
+        if isinstance(value, Msg): out[value.key] = value
+        else: _walk(value, out)
+    return out
+
+
+def texts():
+    """Every backend text, keyed by its full key path (`errors.auth.notLoggedIn`)."""
+    out = {}
+    for cls, attr in CATEGORIES: _walk(getattr(cls, attr), out)
+    return out
+
 
 def test_msg_knows_its_key_and_fills_placeholders():
-    assert isinstance(T.errors.auth.notLoggedIn, str) and T.errors.auth.notLoggedIn.key == "errors.auth.notLoggedIn" and T.errors.auth.notLoggedIn == "not logged in"
-    assert T.errors.db.duplicate.fill(constraint="pairs_key") == "duplicate: pairs_key" and T.errors.db.duplicate.fill() == "duplicate: {constraint}"      # a missing value stays visible
+    text = BAErrorsConstants.errors.auth.notLoggedIn
+    assert isinstance(text, Msg) and text.key == "errors.auth.notLoggedIn" and text == "not logged in"
+    assert BAErrorsConstants.errors.db.duplicate.fill(constraint="pairs_key") == "duplicate: pairs_key" and BAErrorsConstants.errors.db.duplicate.fill() == "duplicate: {constraint}"      # a missing value stays visible
 
 
 def test_texts_are_read_only_and_a_typo_fails():
-    with pytest.raises(AttributeError): T.errors.auth.notLoggedIn2
-    with pytest.raises(AttributeError): T.errors.auth = None
+    with pytest.raises(AttributeError): BAErrorsConstants.errors.auth.notLoggedIn2
+    with pytest.raises(AttributeError): BAErrorsConstants.errors.auth = None
+
+
+def test_every_category_is_a_constant_file_with_its_own_class():
+    for cls, attr in CATEGORIES:
+        assert Path(cls.__module__.replace(".", "/") + ".py").name == f"{cls.__name__}.py"
+        assert isinstance(getattr(cls, attr), object) and vars(getattr(cls, attr))
 
 
 def test_coded_errors_keep_their_builtin_type_and_carry_key_and_params():
-    e = BadRequest(T.errors.db.duplicate, constraint="x")
+    e = BadRequest(BAErrorsConstants.errors.db.duplicate, constraint="x")
     assert isinstance(e, ValueError) and str(e) == "duplicate: x" and e.key == "errors.db.duplicate" and e.params == {"constraint": "x"} and e.status == 400
-    assert isinstance(NotFound(T.errors.db.reference), LookupError) and HttpError(429, T.errors.auth.throttled, headers={"Retry-After": "7"}).headers == {"Retry-After": "7"}
-    assert BadRequest(T.errors.db.other, message=object()).body()["error"]["params"]["message"].startswith("<object")                                    # parameters are always JSON-safe
+    assert isinstance(NotFound(BAErrorsConstants.errors.db.reference), LookupError) and HttpError(429, BAErrorsConstants.errors.auth.throttled, headers={"Retry-After": "7"}).headers == {"Retry-After": "7"}
+    assert BadRequest(BAErrorsConstants.errors.db.other, message=object()).body()["error"]["params"]["message"].startswith("<object")                                    # parameters are always JSON-safe
 
 
 def test_http_answer_has_key_params_and_the_plain_detail(client, anon):
@@ -35,54 +73,65 @@ def test_http_answer_has_key_params_and_the_plain_detail(client, anon):
 
 
 def _code_refs():
+    """{key path: files} of every text a module reads (`BAErrorsConstants.errors.auth.notLoggedIn` -> errors.auth.notLoggedIn)."""
     refs = {}
+    classes = {cls.__name__: attr for cls, attr in CATEGORIES}
     for f in (ROOT / "backend").rglob("*.py"):
-        if f.name == "strings.py": continue
-        for m in re.finditer(r"\bT\.([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)", f.read_text()):
-            ref = m.group(1).removesuffix(".fill")                    # a text is used by its key; .fill() is the call on it
+        if "common/constants" in str(f): continue
+        for m in re.finditer(r"\b(" + "|".join(classes) + r")\.(" + "|".join(classes.values()) + r")\.([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)", f.read_text()):
+            ref = f"{m.group(2)}.{m.group(3)}".removesuffix(".fill")       # a text is used by its key; .fill() is the call on it
             refs.setdefault(ref, set()).add(str(f.relative_to(ROOT)))
     return refs
 
 
 def test_every_text_referenced_in_code_exists_and_none_is_unused():
-    keys = {k for k, _ in leaves(TEXTS)}; refs = _code_refs()
+    keys = set(texts()); refs = _code_refs()
     missing = {r: fs for r, fs in refs.items() if r not in keys and not any(k.startswith(r + ".") for k in keys)}
     assert not missing, missing
     assert not [k for k in keys if k not in refs and not any(r == k or k.startswith(r + ".") for r in refs)], "unused texts"
 
 
-def test_settings_texts_come_from_strings(client):
+def test_settings_texts_come_from_the_constants(client):
     s, rows = client.get("/api/settings")
     assert s == 200 and rows
     by = {r["key"]: r for r in rows}
-    assert by["collector.enabled"]["label"] == T.settings.label.collector.enabled and by["collector.enabled"]["help"] == T.settings.help.collector.enabled
-    assert by["feed.bybit.max_streams"]["group"] == T.settings.group.feed.fill(label="Bybit") and by["feed.bybit.max_streams"]["unit"] == T.settings.unit.none
-    assert by["sched.jupiter.rps"]["unit"] == T.settings.unit.perSecond and by["dex.raydium.price_max_age_s"]["help"].endswith("older than this.")
+    texts_ = BASettingsTextConstants.settings
+    assert by["collector.enabled"]["label"] == texts_.label.collector.enabled and by["collector.enabled"]["help"] == texts_.help.collector.enabled
+    assert by["feed.bybit.max_streams"]["group"] == texts_.group.feed.fill(label="Bybit") and by["feed.bybit.max_streams"]["unit"] == texts_.unit.none
+    assert by["sched.jupiter.rps"]["unit"] == texts_.unit.perSecond and by["dex.raydium.price_max_age_s"]["help"].endswith("older than this.")
 
 
-def test_no_sentence_is_written_in_code():
-    """No raise, log line or print carries its text: every one comes from strings.py (plan step 3)."""
-    raises = {"BadRequest", "NotFound", "Forbidden", "Upstream", "HttpError", "Refused", "Unauthorized", "Throttled", "RuntimeError", "ValueError", "LookupError"}
-    literal = lambda a: a and isinstance(a[0], ast.Constant) and isinstance(a[0].value, str)
+def test_no_string_literal_lives_outside_the_constants():
+    """His order of 9 Dec: every string is in backend/common/constants/BA<Type>Constants.py. The only exception Python forces is a format spec
+    inside an f-string (`f"{x:,.2f}"`), where no expression may stand."""
     bad = []
     for f in (ROOT / "backend").rglob("*.py"):
-        if f.name == "strings.py": continue
-        for n in ast.walk(ast.parse(f.read_text())):
-            if isinstance(n, ast.Raise) and isinstance(n.exc, ast.Call):
-                fn = n.exc.func; name = fn.attr if isinstance(fn, ast.Attribute) else getattr(fn, "id", "")
-                if name in raises and literal(n.exc.args): bad.append(f"{f.name}:{n.lineno} raise {name}")
-            if isinstance(n, ast.Call):
-                fn = n.func
-                if isinstance(fn, ast.Attribute) and fn.attr in {"info", "warning", "error", "debug", "exception"} and isinstance(fn.value, ast.Name) and fn.value.id == "log" and literal(n.args): bad.append(f"{f.name}:{n.lineno} log.{fn.attr}")
-                if isinstance(fn, ast.Name) and fn.id == "print" and literal(n.args): bad.append(f"{f.name}:{n.lineno} print")
+        if "common/constants" in str(f): continue
+        tree = ast.parse(f.read_text())
+        docstrings, specs = set(), set()
+        for n in ast.walk(tree):
+            if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and n.body \
+               and isinstance(n.body[0], ast.Expr) and isinstance(n.body[0].value, ast.Constant) and isinstance(n.body[0].value.value, str):
+                docstrings.add(id(n.body[0].value))
+            if isinstance(n, ast.FormattedValue) and n.format_spec is not None:
+                for x in ast.walk(n.format_spec):
+                    if isinstance(x, ast.Constant): specs.add(id(x))
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docstrings and id(n) not in specs:
+                bad.append(f"{f.relative_to(ROOT)}:{n.lineno} {n.value[:40]!r}")
     assert not bad, bad
 
 
 def test_every_error_key_has_a_frontend_text_with_the_same_placeholders():
     js = "import('./frontend/js/strings.js').then(m => console.log(JSON.stringify(m.S.errors)))"
     out = subprocess.run(["node", "--input-type=module", "-e", js.replace("./frontend", str(ROOT / "frontend"))], capture_output=True, text=True, check=True).stdout
-    front = dict(leaves(json.loads(out)))
-    back = {k.removeprefix("errors."): v for k, v in leaves(TEXTS) if k.startswith("errors.")}
+    def flat(tree, path=""):
+        for k, v in tree.items():
+            p = f"{path}.{k}" if path else k
+            if isinstance(v, dict): yield from flat(v, p)
+            else: yield p, v
+    front = dict(flat(json.loads(out)))
+    back = {k.removeprefix("errors."): v for k, v in texts().items() if k.startswith("errors.")}
     assert set(front) == set(back), (set(front) ^ set(back))
     ph = lambda s: sorted(re.findall(r"\{(\w+)\}", s))
     assert not [k for k in back if ph(back[k]) != ph(front[k])]

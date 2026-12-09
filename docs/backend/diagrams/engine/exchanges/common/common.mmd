@@ -1,5 +1,5 @@
 classDiagram
-    class Exchange {
+    class BAExchange {
         <<abstract>>
         +fetch()
         +fetch_many()
@@ -9,15 +9,15 @@ classDiagram
         +check_account()
         +stream_*()
     }
-    class BookStream {
+    class BABookStream {
         <<abstract>>
         +subscribe()
         +ping()
         +feed()
         +top()
     }
-    class BookGap
-    class DexExchange {
+    class BABookGap
+    class BADexExchange {
         <<abstract>>
         +quote_swap() abstract
         +valid_address()
@@ -27,14 +27,14 @@ classDiagram
         +fetch() built from quote_swap
         +book() built from quote_swap
     }
-    class EvmAggregator {
+    class BAEvmAggregator {
         <<abstract>>
         +EVM_CHAIN_IDS
         +valid_address() 0x 40 hex
         +normalize_address() lower
         +_chain() name -> id
     }
-    class SwapQuote {
+    class BASwapQuote {
         +int amount_in
         +int amount_out
         +float|None in_usd
@@ -51,9 +51,9 @@ classDiagram
         +get_json(url, params, timeout, retry) dict
     }
 
-    Exchange <|-- DexExchange
-    DexExchange <|-- EvmAggregator
-    Exchange --> BookStream
-    DexExchange --> SwapQuote
-    DexExchange ..> get_json
-    EvmAggregator ..> get_json
+    BAExchange <|-- BADexExchange
+    BADexExchange <|-- BAEvmAggregator
+    BAExchange --> BABookStream
+    BADexExchange --> BASwapQuote
+    BADexExchange ..> get_json
+    BAEvmAggregator ..> get_json

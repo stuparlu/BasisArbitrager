@@ -1,5 +1,5 @@
 classDiagram
-    class Binance {
+    class BABinance {
         +str name
         +bool batch
         +int calls_per_fetch
@@ -15,7 +15,7 @@ classDiagram
         +book_stream(market)
         +validate(exchange, market_type, symbol, quote, tokens)
     }
-    class BinanceBook {
+    class BABinanceBook {
         +str url
         +list bids
         +list asks
@@ -23,5 +23,5 @@ classDiagram
         +feed(raw)
         +top(n)
     }
-    Binance --> BinanceBook : book on spot
-    note for Binance "REST: GET /api/v3/ticker/bookTicker (one or many symbols)<br/>GET /api/v3/depth?symbol&limit<br/>bookTicker stream: raw /ws, &lt;sym&gt;@bookTicker<br/>depth stream: &lt;sym&gt;@depth20@100ms<br/>spot only; no account check"
+    BABinance --> BABinanceBook : book on spot
+    note for BABinance "REST: GET /api/v3/ticker/bookTicker (one or many symbols)<br/>GET /api/v3/depth?symbol&limit<br/>bookTicker stream: raw /ws, &lt;sym&gt;@bookTicker<br/>depth stream: &lt;sym&gt;@depth20@100ms<br/>spot only; no account check"

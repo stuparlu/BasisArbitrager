@@ -1,61 +1,60 @@
 flowchart LR
     subgraph PUBLIC["PUBLIC — no session"]
-        AUTH["controller/auth.py<br/>prefix /api/auth<br/>POST /login<br/>POST /logout [session_only]<br/>GET /me [session_only]<br/>POST /password [session_only]"]
-        HEALTH["controller/system.py public<br/>GET /api/health"]
+        AUTHENTICATION["controller/BAAuthenticationController.py<br/>prefix /api/auth<br/>POST /login<br/>POST /logout [session_only]<br/>GET /me [session_only]<br/>POST /password [session_only]"]
+        HEALTH["controller/BASystemController.py public<br/>GET /api/health"]
     end
 
-    subgraph USER["Depends(user) — any logged-in user"]
-        SYSTEM["system.router<br/>GET /api/info"]
-        WATCH["watchlist.py<br/>GET/POST /api/watchlist<br/>PATCH/DELETE /api/watchlist/{wid}<br/>GET /api/dashboard<br/>GET /api/history"]
-        TRI["triangular.py<br/>GET/POST /api/triangular<br/>GET /api/triangular/exchanges<br/>GET /{tid}/history<br/>PATCH/DELETE /{tid}"]
-        EVENTS["events.py<br/>GET /api/events<br/>POST /api/events/seen"]
-        ACNT["accounts.py<br/>GET/POST /api/accounts<br/>PATCH/DELETE /{aid}<br/>PUT /{aid}/credentials<br/>DELETE /{aid}/credentials/{key}<br/>POST /{aid}/test"]
-        REPORTS["reports.py<br/>GET/POST /api/reports<br/>GET/DELETE /{rid}"]
+    subgraph USER_ROUTES["Depends(user) — any logged-in user"]
+        SYSTEM["BASystemController.router<br/>GET /api/info"]
+        WATCHLIST["BAWatchlistController.py<br/>GET/POST /api/watchlist<br/>PATCH/DELETE /api/watchlist/{wid}<br/>GET /api/dashboard<br/>GET /api/history"]
+        TRIANGULAR["BATriangularController.py<br/>GET/POST /api/triangular<br/>GET /api/triangular/exchanges<br/>GET /{tid}/history<br/>PATCH/DELETE /{tid}"]
+        EVENTS["BAEventsController.py<br/>GET /api/events<br/>POST /api/events/seen"]
+        ACCOUNTS["BAAccountsController.py<br/>GET/POST /api/accounts<br/>PATCH/DELETE /{aid}<br/>PUT /{aid}/credentials<br/>DELETE /{aid}/credentials/{key}<br/>POST /{aid}/test"]
+        REPORTS["BAReportsController.py<br/>GET/POST /api/reports<br/>GET/DELETE /{rid}"]
     end
 
-    subgraph ADMIN_W["Depends(admin_writes) — reads any user, writes admin"]
-        STATE["collector.py<br/>GET /api/state<br/>POST /api/collector<br/>POST /api/feeds<br/>POST /api/refresh"]
-        EX["exchanges.py<br/>GET/POST /api/exchanges<br/>PATCH/DELETE /{eid}"]
-        TOK["tokens.py<br/>GET/POST /api/tokens<br/>PATCH/DELETE /{tid}"]
-        PAIRS["pairs.py<br/>GET/POST /api/pairs<br/>DELETE /{pid}<br/>POST /{pid}/markets"]
-        MARKETS["markets.py<br/>PATCH/DELETE /api/markets/{mid}<br/>GET /{mid}/history<br/>GET /{mid}/book"]
-        SETTINGS["settings.py<br/>GET/PATCH /api/settings<br/>DELETE /{key}"]
+    subgraph ADMIN_WRITES_ROUTES["Depends(admin_writes) — reads any user, writes admin"]
+        COLLECTOR["BACollectorController.py<br/>GET /api/state<br/>POST /api/collector<br/>POST /api/feeds<br/>POST /api/refresh"]
+        EXCHANGES["BAExchangesController.py<br/>GET/POST /api/exchanges<br/>PATCH/DELETE /{eid}"]
+        TOKENS["BATokensController.py<br/>GET/POST /api/tokens<br/>PATCH/DELETE /{tid}"]
+        PAIRS["BAPairsController.py<br/>GET/POST /api/pairs<br/>DELETE /{pid}<br/>POST /{pid}/markets"]
+        MARKETS["BAMarketsController.py<br/>PATCH/DELETE /api/markets/{mid}<br/>GET /{mid}/history<br/>GET /{mid}/book"]
+        SETTINGS["BASettingsController.py<br/>GET/PATCH /api/settings<br/>DELETE /{key}"]
     end
 
-    subgraph ADMIN["Depends(admin) — administrators only"]
-        USERS["users.py<br/>GET/POST /api/users<br/>PATCH/DELETE /{uid}<br/>POST /{uid}/password"]
-        DB["database.py<br/>GET /api/database<br/>POST /cleanup · /load<br/>GET /backup"]
+    subgraph ADMIN_ROUTES["Depends(admin) — administrators only"]
+        USERS["BAUsersController.py<br/>GET/POST /api/users<br/>PATCH/DELETE /{uid}<br/>POST /{uid}/password"]
+        DATABASE["BADatabaseController.py<br/>GET /api/database<br/>POST /cleanup · /load<br/>GET /backup"]
     end
 
-    subgraph DEPS["controller/deps.py"]
-        SESSION["session_only(request)<br/>cookie th_session -> auth.session_user<br/>401 when absent"]
+    WEBSOCKETS["controller/BAWebSocketsController.py<br/>GET upgrade /api/ws [session_only via COOKIE]<br/>WebSocket<br/>authenticate -> BALiveService<br/>subscribe/unsubscribe -> hub.BAWebSocketsNotifierClient"]
+
+    subgraph COMMON["backend/common/dependencies/ — imported by every router above, BAAppErrors.py also by app.py"]
+        SESSION_ONLY["session_only(request)<br/>cookie th_session -> BAAuthenticationService.session_user<br/>401 when absent"]
         ANNOUNCE["announce(request)<br/>after every successful non-GET:<br/>hub.changed(path[2]) + scheduler.resync()"]
-        R_USER["user = session_only + announce<br/>403 must_change_password"]
-        R_AW["admin_writes = user + admin check<br/>for methods other than GET/HEAD"]
-        R_ADMIN["admin = user + is_admin"]
-        ALLOWED["allowed(check, *args)<br/>runs service.access checks"]
-        IP["client_ip(request)<br/>X-Forwarded-For last, else peer"]
-        SESSION --> R_USER --> R_AW
-        R_USER --> R_ADMIN
-        ANNOUNCE --> R_USER
+        USER["user = session_only + announce<br/>403 must_change_password"]
+        ADMIN_WRITES["admin_writes = user + admin check<br/>for methods other than GET/HEAD"]
+        ADMIN["admin = user + is_admin"]
+        ALLOWED["allowed(check, *args)<br/>calls the BAAccessService check it is given"]
+        CLIENT_IP["client_ip(request)<br/>X-Forwarded-For last, else peer"]
+        APP_ERRORS["BAAppErrors.py<br/>HttpError -> its status · PermissionError -> 403<br/>LookupError -> 404 · ValueError -> 400<br/>RuntimeError -> 502 · Coded answers carry key + params"]
+        SESSION_ONLY --> USER --> ADMIN_WRITES
+        USER --> ADMIN
+        ANNOUNCE --> USER
     end
 
-    WS["controller/ws.py<br/>GET upgrade /api/ws<br/>WebSocket<br/>authenticate -> service.live<br/>subscribe/unsubscribe -> hub.Client"]
-    WS --> SESSION
-
-    AUTH --> SVC_AUTH["service.auth<br/>login · logout · me · change_password"]
-    SYSTEM --> SVC_SYS["service.collector.get_state<br/>db engine"]
-    STATE --> SVC_COL["service.collector<br/>get_state · switch · refresh_now<br/>switch_feeds"]
-    WATCH --> SVC_W["service.watchlist<br/>+ dashboard + history"]
-    TRI --> SVC_T["service.triangular<br/>list · add · patch · delete · history"]
-    EVENTS --> SVC_E["service.events<br/>list_events · mark_seen"]
-    ACNT --> SVC_A["service.accounts<br/>CRUD · credentials · test_connection"]
-    REPORTS --> SVC_R["service.reports<br/>create · list · get · delete"]
-    EX --> SVC_X["service.exchanges"]
-    TOK --> SVC_TK["service.tokens"]
-    PAIRS --> SVC_P["service.pairs"]
-    MARKETS --> SVC_P
-    SETTINGS --> SVC_S["service.settings"]
-    USERS --> SVC_U["service.users"]
-    DB --> SVC_DB["service.database<br/>info · cleanup · backup · load"]
-    ALLOWED --> SVC_ACCESS["service.access<br/>scope · scope_list · owner checks"]
+    AUTHENTICATION --> SERVICE_AUTHENTICATION["BAAuthenticationService<br/>login · logout · me · change_password"]
+    SYSTEM --> SERVICE_SYSTEM["BACollectorService.get_state<br/>db engine"]
+    COLLECTOR --> SERVICE_COLLECTOR["BACollectorService<br/>get_state · switch · refresh_now<br/>switch_feeds"]
+    WATCHLIST --> SERVICE_WATCHLIST["BAWatchlistService<br/>+ dashboard + history"]
+    TRIANGULAR --> SERVICE_TRIANGULAR["BATriangularService<br/>list · add · patch · delete · history"]
+    EVENTS --> SERVICE_EVENTS["BAEventsService<br/>list_events · mark_seen"]
+    ACCOUNTS --> SERVICE_ACCOUNTS["BAAccountsService<br/>CRUD · credentials · test_connection"]
+    REPORTS --> SERVICE_REPORTS["BAReportsService<br/>create · list · get · delete"]
+    EXCHANGES --> SERVICE_EXCHANGES["BAExchangesService"]
+    TOKENS --> SERVICE_TOKENS["BATokensService"]
+    PAIRS --> SERVICE_PAIRS["BAPairsService"]
+    MARKETS --> SERVICE_PAIRS
+    SETTINGS --> SERVICE_SETTINGS["BASettingsService"]
+    USERS --> SERVICE_USERS["BAUsersService"]
+    DATABASE --> SERVICE_DATABASE["BADatabaseService<br/>info · cleanup · backup · load"]

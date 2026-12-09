@@ -1,0 +1,63 @@
+classDiagram
+    %% One module per responsibility, named after the class it holds; the package stays the single import point
+    %% (`from ..database import tx, init, IntegrityError, DatabaseError, engine, applied, vacuum, size, set_max_connections, connections`).
+    %% BAPostgresUnixDriver.py(BAPostgresUnixDriver) - BAPostgresAdapter.py(BAPostgresAdapter) - BAPostgresCursor.py(BAPostgresCursor)
+    %% BAPostgresRow.py(BAPostgresRow) - BADatabaseGate.py(BADatabaseGate) - BADatabaseMigration.py(files, checksum, status, run)
+    %% __init__.py = the access point (no class); one class per file, the file named after the class.
+    %% The fixed numbers (gate wait, slot default, connect timeout, retry step) come from common/literals/BADatabaseLiterals.py, never from a call site.
+    class BADatabaseGate {
+        +int limit
+        -Condition condition
+        +set_limit(n)
+        +hold() contextmanager
+        +status() dict
+    }
+    class BAPostgresRow {
+        +tuple _names
+        +__new__(names, values)
+        +__getitem__(key)
+        +keys() list
+        +factory(cursor) callable
+    }
+    class BAPostgresCursor {
+        +raw
+        +int lastrowid
+        +rowcount
+        +fetchone()
+        +fetchall()
+        +__iter__()
+    }
+    class BAPostgresAdapter {
+        +raw
+        +Regexp INSERT
+        +placeholders(sql) str
+        +execute(sql, params) BAPostgresCursor
+        -_id_tables()
+    }
+    class BAPostgresUnixDriver {
+        +str name
+        +Path migrations
+        +dict conninfo
+        +BADatabaseGate gate
+        -_ids
+        +_connect()
+        +_id_tables() set
+        +vacuum()
+        +size() int
+        +tx() contextmanager
+        +init() list
+        +applied() list
+        +apply(version)
+    }
+    class BADatabaseMigration {
+        +files(driver) list
+        +checksum(text) str
+        +status(driver) list
+        +run(driver) list
+    }
+
+    BAPostgresUnixDriver --> BADatabaseGate : holds
+    BAPostgresUnixDriver --> BAPostgresAdapter : opens per tx
+    BAPostgresUnixDriver ..> BAPostgresRow : row_factory
+    BAPostgresAdapter --> BAPostgresCursor : wraps
+    BAPostgresUnixDriver ..> BADatabaseMigration : init calls run

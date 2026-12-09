@@ -1,6 +1,6 @@
 classDiagram
-    class Feeds {
-        +LiveStore store
+    class BAFeeds {
+        +BALiveStore store
         +dict state
         +start()
         +stop()
@@ -16,7 +16,7 @@ classDiagram
         +_main()
         +_notifier()
     }
-    class Conn {
+    class BAQuoteConnection {
         +str group
         +set_desired(markets)
         +start()
@@ -29,7 +29,7 @@ classDiagram
         +_age()
         +info() dict
     }
-    class BookConn {
+    class BABookConnection {
         +str topic
         +start()
         +stop()
@@ -41,20 +41,20 @@ classDiagram
         +_age()
         +serve()
     }
-    class LiveStore {
+    class BALiveStore {
         +put(market_id, quote, ts)
         +get(market_id) tuple|None
         +drop(market_ids)
         +clear()
     }
-    class Recycle {
+    class BARecycle {
         +planned reconnect
     }
     class helpers {
         +now_ms() int
         +default_connector(group)
     }
-    class Exchange {
+    class BAExchange {
         +stream_group(market)
         +stream_url(group)
         +stream_topic(market)
@@ -64,10 +64,10 @@ classDiagram
         +book_stream(market)
     }
 
-    Feeds --> Conn : one quote connection per venue group
-    Feeds --> BookConn : one order-book connection per market
-    Feeds --> LiveStore
-    Conn --> Exchange
-    BookConn --> Exchange
-    Conn ..> Recycle : reconnect before max age
-    BookConn ..> Recycle
+    BAFeeds --> BAQuoteConnection : one quote connection per venue group
+    BAFeeds --> BABookConnection : one order-book connection per market
+    BAFeeds --> BALiveStore
+    BAQuoteConnection --> BAExchange
+    BABookConnection --> BAExchange
+    BAQuoteConnection ..> BARecycle : reconnect before max age
+    BABookConnection ..> BARecycle

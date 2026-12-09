@@ -1,51 +1,53 @@
 flowchart TB
-    subgraph ENTRY["backend/app.py — 9 lines"]
-        APP["FastAPI(title=BasisArbitrager)<br/>lifespan=lifespan"]
-        REG["errors.register(app)<br/>HttpError · PermissionError · LookupError<br/>ValueError · RuntimeError"]
-        INC["for r in ROUTERS: include_router(r)"]
+    subgraph ENTRY["backend/BAApplication.py — the application"]
+        APP["BAApplication(FastAPI)<br/>title · lifespan · routers · error handlers"]
+        REG["BAAppErrors.register(self)<br/>BAHttpError · PermissionError · LookupError<br/>ValueError · RuntimeError"]
+        INC["for router in ROUTERS: include_router(router)"]
+        LIFE["lifespan(): database.init() -> migrate<br/>bootstrap.seed_defaults()<br/>collector.start() / stop()"]
         APP --> REG --> INC
+        APP --> LIFE
     end
 
-    subgraph STR["backend/strings.py"]
-        MSG["Msg — frozen text + fill(params)"]
+    subgraph STR["backend/common/constants/ + common/text/"]
+        MSG["Msg — text + key + fill(params)"]
         GROUP["Group — property access by key"]
-        TXT["T: errors · common · settings · log<br/>feeds · ws · accountCheck"]
+        TXT["BA<Type>Constants.py, one class per file<br/>texts: errors · common · settingsText · log · feed · webSocket · accountCheck<br/>identifiers: route · http · vocabulary · field · settingKey<br/>database · sql · pattern · environment<br/>BA<Type>Literals.py in common/literals/: fixed numbers"]
         MSG --> GROUP --> TXT
     end
 
     subgraph L1["controller + dto — HTTP"]
-        CTRL["controller/<br/>one APIRouter per area"]
-        DEPS["deps.py<br/>session_only · user · admin_writes · admin<br/>announce() -> hub.changed + scheduler.resync"]
-        ERR["errors.py<br/>Coded -> status + key/params"]
+        CTRL["controller/BA*Controller.py<br/>one APIRouter per area"]
+        DEPS["common/dependencies/BAControllerDependencies.py<br/>session_only · user · admin_writes · admin<br/>announce() -> hub.changed + scheduler.resync"]
+        ERR["common/dependencies/errors/BAAppErrors.py<br/>BACodedError -> status + key/params"]
         DTO["dto/<br/>pydantic request bodies"]
         CTRL --> DEPS
-        CTRL --> ERR
+        APP --> ERR
         CTRL --> DTO
     end
 
     subgraph L2["service — rules and read models"]
-        SVC["service/<br/>access · auth · users · exchanges · tokens<br/>accounts · pairs · settings · watchlist<br/>triangular · dashboard · history · books<br/>reports · collector · live · database<br/>events · costs · validation"]
+        SVC["service/BA*Service.py<br/>Access · Authentication · Users · Exchanges · Tokens<br/>Accounts · Pairs · Settings · Watchlist<br/>BATriangularOpportunityDetector · Dashboard · History · Books<br/>Reports · BAMonitoringOrchestrator · Live · Database<br/>Events · Costs · Validation"]
     end
 
     subgraph L3["repository — SQL only"]
-        REPO["repository/<br/>one module per table group<br/>returns entities or dict rows"]
+        REPO["repository/BA*Repository.py<br/>one module per table group<br/>returns entities or dict rows"]
     end
 
-    subgraph L4["db + entity + util"]
-        DB["db/postgres.py<br/>PostgresDatabase · tx() · gate"]
+    subgraph L4["database + entity + common"]
+        DB["database/BAPostgresUnixDriver.py<br/>BAPostgresUnixDriver · tx() · BADatabaseGate<br/>BAPostgresAdapter · BAPostgresCursor · BAPostgresRow"]
         ENT["entity/<br/>dataclass-like rows"]
-        UTIL["util/<br/>coded errors · security"]
+        UTIL["common/<br/>text · security · literals<br/>dependencies/errors = BACodedError + BAAppErrors"]
     end
 
     subgraph ENG["engine — processes and adapters"]
-        COL["collector.Collector<br/>one thread"]
-        SCH["scheduler.Scheduler<br/>Registry · Limiter"]
-        FEED["feeds.Feeds<br/>one thread + event loop"]
-        TRI["triangular.Triangular"]
+        COL["collector.BAMonitoringOrchestrator<br/>one thread"]
+        SCH["scheduler.BAScheduler<br/>BARegistry · BALimiter"]
+        FEED["feeds.BAFeeds<br/>one thread + event loop"]
+        TRI["triangular.BATriangularOpportunityDetector"]
         EVT["events.detect()"]
-        GRAPH["graph/<br/>Edge · QuoteBoard · evaluate"]
-        ADP["exchanges/<br/>Binance · Bybit · Jupiter · Raydium<br/>KyberSwap · Velora · OpenOcean"]
-        HUB["hub.Hub<br/>asyncio fan-out"]
+        GRAPH["graph/<br/>BAEdge · BAQuoteBoard · evaluate"]
+        ADP["exchanges/<br/>BABinance · BABybit · BAJupiter · BARaydium<br/>BAKyberSwap · BAVelora · BAOpenOcean"]
+        HUB["hub.BAWebSocketsNotifier<br/>asyncio fan-out"]
         LIFE["lifespan()<br/>db.init · bootstrap.seed_defaults<br/>collector.start/stop"]
         LIFE --> COL
         COL --> SCH
@@ -71,9 +73,10 @@ flowchart TB
     CTRL --> UTIL
     SVC --> UTIL
     REPO --> UTIL
-    STR -. "texts by property" .-> CTRL
-    STR -. "texts by property" .-> SVC
-    STR -. "texts by property" .-> ENG
+    STR -. "texts and identifiers by property" .-> CTRL
+    STR -. "texts and identifiers by property" .-> SVC
+    STR -. "texts and identifiers by property" .-> ENG
+    STR -. "texts and identifiers by property" .-> REPO
     HUB -. "dashboard · state · book · changed" .-> CTRL
-    CTRL --> WS["controller/ws.py<br/>/api/ws<br/>per-session Client"]
+    CTRL --> WS["controller/BAWebSocketsController.py<br/>/api/ws<br/>per-session BAWebSocketsNotifierClient"]
     WS --> HUB

@@ -1,0 +1,32 @@
+classDiagram
+    %% common/dependencies/errors/ — one class per file, the file named after the class; BAAppErrors.py in the same folder
+    %% maps them to HTTP. The subclasses also inherit the built-in type the app already catches (ValueError, LookupError,
+    %% RuntimeError, PermissionError), so `except ValueError` written before them keeps working.
+    %% Status codes come from common/literals/BAHttpLiterals.py.
+    class BACodedError {
+        +int status
+        +BATextMessage msg
+        +str key
+        +dict params
+        +body() dict
+    }
+    class BABadRequestError
+    class BANotFoundError
+    class BAForbiddenError
+    class BAUpstreamError
+    class BAHttpError {
+        +int status
+        +dict headers
+    }
+    class BAAppErrors {
+        +register(app) None
+        -_answer(e, status) JSONResponse
+    }
+
+    BACodedError <|-- BABadRequestError : ValueError 400
+    BACodedError <|-- BANotFoundError : LookupError 404
+    BACodedError <|-- BAForbiddenError : PermissionError 403
+    BACodedError <|-- BAUpstreamError : RuntimeError 502
+    BACodedError <|-- BAHttpError : explicit status, headers
+    BAAppErrors ..> BACodedError : answers body()
+    BAAppErrors ..> BAHttpError : uses e.status

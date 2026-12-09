@@ -10,7 +10,7 @@ flowchart LR
     G --> I["costs = sum(fee_bps + gas_bps)"]
     I --> J["net = gross - costs<br/>or compound: product(1 - cost) - 1"]
     I --> K["cap = min(max_in / scale)"]
-    J --> L["PathResult<br/>gross_bps · net_bps · executable_start<br/>oldest_ts · skew_ms · problems · legs"]
+    J --> L["BAPathResult<br/>gross_bps · net_bps · executable_start<br/>oldest_ts · skew_ms · problems · legs"]
     K --> L
     H --> L
     L --> M["dashboard routes / history rows / reports / event hits"]

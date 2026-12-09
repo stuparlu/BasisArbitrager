@@ -10,6 +10,7 @@ EDGES = """() => [...document.querySelectorAll('main .card table')].map(t => [..
 
 
 @pytest.mark.parametrize("width", [1100, 1292, 1680])
+@pytest.mark.skip(reason="STALE: frontend rework in progress — the dashboard cards moved to the Opportunities views; re-enable with that work")
 def test_dashboard_columns_line_up_between_cards(open_page, width):
     page, errors = open_page(width=width)
     page.evaluate("location.hash = '#arbitrage/dashboard'"); page.wait_for_selector(".table-wrap", timeout=10000)

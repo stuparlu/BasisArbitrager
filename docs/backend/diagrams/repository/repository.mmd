@@ -1,39 +1,40 @@
 flowchart LR
-    subgraph UTIL["repository/_util.py"]
+    %% One module per table group, named BA<Name>Repository.py (triangles -> BATriangularRepository, matching BATriangularService/Controller).
+    subgraph UTIL["repository/BARepositoryUtil.py"]
         U["now()<br/>need(c,table,id)<br/>readable(DatabaseError)"]
     end
 
     subgraph IDENTITY["identity and access"]
-        AUTH["auth.py<br/>get_login · get_hash · set_password<br/>clear_must_change · touch_login<br/>create_session · find_session · touch_session<br/>delete_session · delete_session_id<br/>prune_sessions · record_attempt<br/>clear_failures · failures · prune_attempts"]
-        USERS["users.py<br/>list_all · get · add · update · delete<br/>_last_admin_guard · _taken"]
-        ACC["accounts.py<br/>_with_keys · list_all · get · add · update · delete<br/>set_credentials · delete_credential · get_credentials"]
-        BOOT["bootstrap.py<br/>seed_defaults()"]
+        AUTH["BAAuthenticationRepository.py<br/>get_login · get_hash · set_password<br/>clear_must_change · touch_login<br/>create_session · find_session · touch_session<br/>delete_session · delete_session_id<br/>prune_sessions · record_attempt<br/>clear_failures · failures · prune_attempts"]
+        USERS["BAUsersRepository.py<br/>list_all · get · add · update · delete<br/>_last_admin_guard · _taken"]
+        ACC["BAAccountsRepository.py<br/>_with_keys · list_all · get · add · update · delete<br/>set_credentials · delete_credential · get_credentials"]
+        BOOT["BABootstrapRepository.py<br/>seed_defaults()"]
     end
 
     subgraph CATALOG["exchange catalog"]
-        EX["exchanges.py<br/>list_all · get · add · update · delete"]
-        TOK["tokens.py<br/>list_all · get · add · set_enabled · delete"]
-        PAIRS["pairs.py<br/>_markets · _pair · list_all · get<br/>_insert_market · add · delete<br/>add_market · update_market · delete_market"]
+        EX["BAExchangesRepository.py<br/>list_all · get · add · update · delete"]
+        TOK["BATokensRepository.py<br/>list_all · get · add · set_enabled · delete"]
+        PAIRS["BAPairsRepository.py<br/>_markets · _pair · list_all · get<br/>_insert_market · add · delete<br/>add_market · update_market · delete_market"]
     end
 
     subgraph OPPS["opportunities"]
-        OPPS_R["opportunities.py<br/>_base · _markets · _links · _row<br/>list_all · get"]
-        CROSS["watchlist.py<br/>_links · _watch · _check<br/>list_all · get · add · update · delete"]
-        TRI["triangles.py<br/>list_all · get · add · update · delete"]
-        EV["events.py<br/>_hits · open_events · sync · list_all<br/>unread · mark_seen · get · close_unwatched"]
+        OPPS_R["BAOpportunitiesRepository.py<br/>_base · _markets · _links · _row<br/>list_all · get"]
+        CROSS["BAWatchlistRepository.py<br/>_links · _watch · _check<br/>list_all · get · add · update · delete"]
+        TRI["BATriangularRepository.py<br/>list_all · get · add · update · delete"]
+        EV["BAEventsRepository.py<br/>_hits · open_events · sync · list_all<br/>unread · mark_seen · get · close_unwatched"]
     end
 
     subgraph QUOTES["quotes and history"]
-        Q["quotes.py<br/>watched_markets · save_many · get_market<br/>save_quote · latest_quote · prune_history<br/>market_history_rows · markets_with_quotes<br/>pair_markets · history_rows<br/>history_rows_between · history_bounds"]
+        Q["BAQuotesRepository.py<br/>watched_markets · save_many · get_market<br/>save_quote · latest_quote · prune_history<br/>market_history_rows · markets_with_quotes<br/>pair_markets · history_rows<br/>history_rows_between · history_bounds"]
     end
 
     subgraph REPORTS["reports"]
-        REP["reports.py<br/>list_all · get · save · delete"]
+        REP["BAReportsRepository.py<br/>list_all · get · save · delete"]
     end
 
     subgraph CONFIG["settings and operations"]
-        SET["settings.py<br/>_stored · invalidate · value · overridden<br/>set_many · reset"]
-        DB["database.py<br/>stats · reset · migrations<br/>dump_batches · replace_all · _replace_all"]
+        SET["BASettingsRepository.py<br/>_stored · invalidate · value · overridden<br/>set_many · reset"]
+        DB["BADatabaseRepository.py<br/>stats · reset · migrations<br/>dump_batches · replace_all · _replace_all"]
     end
 
     subgraph TABLES["PostgreSQL tables"]

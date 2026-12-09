@@ -1,7 +1,7 @@
 classDiagram
-    class Scheduler {
-        +Registry registry
-        +Limiter limiter
+    class BAScheduler {
+        +BARegistry registry
+        +BALimiter limiter
         +list opportunities
         +dict last
         +refresh() list
@@ -15,7 +15,7 @@ classDiagram
         +_store(results, ts)
         +_board(market, quote, ts)
     }
-    class Registry {
+    class BARegistry {
         +dict _d
         +Lock _lock
         +sync(watched)
@@ -26,21 +26,21 @@ classDiagram
         +errors() dict
         +status() dict
     }
-    class Limiter {
+    class BALimiter {
         +begin(interval)
         +take(venue, cost) bool
         +slot(venue) contextmanager
         +status() dict
     }
-    class Opportunity {
+    class BAOpportunity {
         +markets()
         +evaluate(board, now)
         +view()
         +detect(result)
     }
-    class CrossExchangeOpportunity
-    class TriangularOpportunity
-    class Exchange {
+    class BACrossExchangeOpportunity
+    class BATriangularOpportunity
+    class BAExchange {
         +bool batch
         +int calls_per_fetch
         +fetch(market)
@@ -48,15 +48,15 @@ classDiagram
         +max_age_s(market)
         +gas_bps(market)
     }
-    class QuoteBoard {
+    class BAQuoteBoard {
         +put(venue, key, edges)
         +get(venue, key)
     }
 
-    Scheduler --> Registry
-    Scheduler --> Limiter
-    Scheduler --> Opportunity
-    Opportunity <|-- CrossExchangeOpportunity
-    Opportunity <|-- TriangularOpportunity
-    Scheduler ..> Exchange : fetches through
-    Scheduler ..> QuoteBoard : writes edges
+    BAScheduler --> BARegistry
+    BAScheduler --> BALimiter
+    BAScheduler --> BAOpportunity
+    BAOpportunity <|-- BACrossExchangeOpportunity
+    BAOpportunity <|-- BATriangularOpportunity
+    BAScheduler ..> BAExchange : fetches through
+    BAScheduler ..> BAQuoteBoard : writes edges

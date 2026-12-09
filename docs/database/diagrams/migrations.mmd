@@ -12,6 +12,6 @@ flowchart LR
     M11["0011_opportunities<br/>opportunities · cross child<br/>cross exchanges · triangular<br/>opportunity_events<br/>copy watchlist rows, drop old tables"]
 
     M1 --> M2 --> M3 --> M4 --> M5 --> M6 --> M7 --> M8 --> M9 --> M10 --> M11
-    RUN["db.migrate.run(db)<br/>files() in version order<br/>checksum()"] --> APPLY["apply(version)<br/>run SQL, insert schema_migrations"]
+    RUN["BADatabaseMigration.run(driver)<br/>files() in version order<br/>checksum()"] --> APPLY["apply(version)<br/>run SQL, insert schema_migrations"]
     APPLY --> M1
     M11 --> STATE["current schema<br/>see schema.mmd"]

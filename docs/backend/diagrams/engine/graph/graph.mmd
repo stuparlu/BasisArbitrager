@@ -1,5 +1,5 @@
 classDiagram
-    class Edge {
+    class BAEdge {
         +str venue
         +str from_asset
         +str to_asset
@@ -13,7 +13,7 @@ classDiagram
         +int|None market_id
         +str side
     }
-    class PathResult {
+    class BAPathResult {
         +str start_asset
         +float gross_bps
         +float net_bps
@@ -24,7 +24,7 @@ classDiagram
         +tuple legs
         +ok() bool
     }
-    class QuoteBoard {
+    class BAQuoteBoard {
         +dict _edges
         +Lock _lock
         +put(venue, key, edges)
@@ -36,10 +36,10 @@ classDiagram
     }
     class functions {
         +asset_key(symbol, chain, address) str
-        +buy_edge(market, base, quote, fee_bps, gas_bps, ts, max_age_ms, source) Edge
-        +sell_edge(market, base, quote, fee_bps, gas_bps, ts, max_age_ms, source) Edge
+        +buy_edge(market, base, quote, fee_bps, gas_bps, ts, max_age_ms, source) BAEdge
+        +sell_edge(market, base, quote, fee_bps, gas_bps, ts, max_age_ms, source) BAEdge
         +market_edges(market, base, quote, fee_bps, gas_bps, ts, max_age_ms, source) tuple
-        +evaluate(path, now_ms, max_skew_ms, compound) PathResult
+        +evaluate(path, now_ms, max_skew_ms, compound) BAPathResult
         +find_cycles(edges, length, limit) list
         +find_triangles(edges, start, limit) list
         +triangle_key(path) str
@@ -47,7 +47,7 @@ classDiagram
         +scan(triangles, now_ms, min_net_bps, max_rows, labels) dict
     }
 
-    QuoteBoard o-- Edge : stores
-    functions ..> Edge : builds
-    functions ..> PathResult : returns
-    functions ..> QuoteBoard : reads
+    BAQuoteBoard o-- BAEdge : stores
+    functions ..> BAEdge : builds
+    functions ..> BAPathResult : returns
+    functions ..> BAQuoteBoard : reads
