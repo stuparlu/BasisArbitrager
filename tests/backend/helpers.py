@@ -38,7 +38,9 @@ def world(fees=(10.0, 10.0)):
 
 
 def watch(pair_id, exchange_ids, user_id=ADMIN, min_gap=0.0):
-    return watchlist.add(user_id, pair_id, sorted(exchange_ids), min_gap)
+    """The opportunity OBJECT (id, pair_id, exchange_ids, min_gap_bps) — the repository only hands out rows."""
+    from backend.engine.opportunity.BAOpportunityLoader import get
+    return get(watchlist.add(user_id, pair_id, sorted(exchange_ids), min_gap)["id"])
 
 
 def history(market_id, rows):

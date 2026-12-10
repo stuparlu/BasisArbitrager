@@ -5,7 +5,7 @@ import threading
 
 from ....repository import BAQuotesRepository as quotes
 from ....repository import BASettingsRepository as settings
-from ....repository import BATriangularRepository as watches
+from ...opportunity.BAOpportunityLoader import load
 from ...memory import memory
 from ..evaluation import market_assets, market_leg, market_names
 from ..evaluation.BAEvaluationTriangleFinder import find_triangles, scan
@@ -13,6 +13,7 @@ from .BAOpportunityDetector import BAOpportunityDetector
 from ....common.constants.BASettingKeyConstants import BASettingKeyConstants
 from ....common.constants.BAFieldConstants import BAFieldConstants
 from ....common.constants.BAPatternConstants import BAPatternConstants
+from ....common.constants.BAVocabularyConstants import BAVocabularyConstants
 
 
 def markets_for(w):
@@ -28,7 +29,7 @@ class BATriangularOpportunityDetector(BAOpportunityDetector):
 
     def run(self, now_ms):
         """One evaluation of every enabled triangular opportunity (the collector calls it after each cycle)."""
-        ws = watches.list_all(enabled_only=True)
+        ws = load(enabled_only=True, type=BAVocabularyConstants.TRIANGULAR)
         with self._lock:
             ids = {w.id for w in ws}
             for wid in set(self.results) - ids: del self.results[wid]

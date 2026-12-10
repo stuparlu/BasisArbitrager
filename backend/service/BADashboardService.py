@@ -1,13 +1,12 @@
 """Gap maths: buy on exchange A at its ask, sell on exchange B at its bid, minus both taker fees."""
 import time
-from dataclasses import asdict
 
 from ..engine import collector
 from ..engine.monitoring.evaluation import buy_edge, evaluate, market_edges, sell_edge
 from ..repository import BAQuotesRepository as quotes
 from ..repository import BASettingsRepository as settings
 from ..repository import BAUsersRepository as users
-from ..repository import BAWatchlistRepository as watchlist
+from ..engine.opportunity.BAOpportunityLoader import load
 from . import BACostsService as costs
 from . import BATriangularService as triangular
 from ..common.constants.BAErrorsConstants import BAErrorsConstants
@@ -59,7 +58,7 @@ def _live(m):
 def watch_view(user_id):
     """The user's watchlist rows with each watched market's latest quote and the buy/sell routes ranked by net gap."""
     out = []
-    for w in watchlist.list_all(user_id):
+    for w in load(user_id, enabled_only=False, type=BAVocabularyConstants.CROSS):
         ms = [dict(id=m[BAFieldConstants.ID], label=f"{m[BAFieldConstants.EXCHANGE]}{BAPatternConstants.SPACE}{m[BAFieldConstants.MARKET_TYPE]}", exchange=m[BAFieldConstants.EXCHANGE], market_type=m[BAFieldConstants.MARKET_TYPE], market_symbol=m[BAFieldConstants.MARKET_SYMBOL], fee_taker_bps=m[BAFieldConstants.FEE_TAKER_BPS],
                    bid=m[BAFieldConstants.BID], ask=m[BAFieldConstants.ASK], price=m[BAFieldConstants.PRICE], bid_depth=m[BAFieldConstants.BID_DEPTH], ask_depth=m[BAFieldConstants.ASK_DEPTH], fetched_at=m[BAFieldConstants.FETCHED_AT], source=m[BAFieldConstants.SOURCE],
                    route=m[BAFieldConstants.ROUTE], impact_bps=m[BAFieldConstants.IMPACT_BPS], gas_bps=costs.gas_bps(m), max_age_s=costs.max_age_s(m))      # route / impact: what a DEX quote says about itself; gas: folded into the net gap
@@ -68,7 +67,7 @@ def watch_view(user_id):
         for m in ms: m[BAVocabularyConstants.STATE_STALE] = bool(m[BAFieldConstants.FETCHED_AT] and m[BAFieldConstants.MAX_AGE_S] and now - m[BAFieldConstants.FETCHED_AT] > m[BAFieldConstants.MAX_AGE_S] * 1000)        # shown, but not used for gaps or alerts
         base, _, quote = w.pair.partition(BAPatternConstants.SLASH)
         routes = _routes([m for m in ms if m[BAFieldConstants.FETCHED_AT] and not m[BAVocabularyConstants.STATE_STALE]], w.min_gap_bps, (base, quote), now)
-        out.append(asdict(w) | {BAFieldConstants.MARKETS: ms, BAFieldConstants.ROUTES: routes, BAFieldConstants.BEST: routes[0] if routes else None})
+        out.append(w.view() | {BAFieldConstants.MARKETS: ms, BAFieldConstants.ROUTES: routes, BAFieldConstants.BEST: routes[0] if routes else None})
     return out
 
 

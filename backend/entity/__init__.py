@@ -4,6 +4,4 @@ from .BAExchangeEntity import Exchange
 from .BAPairEntity import MARKET_TYPES, Pair, PairMarket
 from .BASettingEntity import BY_KEY, SETTINGS, Setting
 from .BATokenEntity import Token
-from .BATriangularEntity import TriangleWatch
 from .BAUserEntity import User
-from .BAWatchEntity import Watch

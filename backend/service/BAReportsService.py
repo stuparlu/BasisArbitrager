@@ -9,7 +9,7 @@ from ..repository import BAQuotesRepository as quotes
 from ..repository import BAReportsRepository as repo
 from ..repository import BASettingsRepository as settings
 from ..repository import BAUsersRepository as users
-from ..repository import BAWatchlistRepository as watchlist
+from ..engine.opportunity.BAOpportunityLoader import load
 from . import BACostsService as costs
 from . import BAValidationService as v
 from .BADashboardService import route_net
@@ -19,6 +19,7 @@ from ..common.constants.BAErrorsConstants import BAErrorsConstants
 from ..common.dependencies.errors import BABadRequestError, BANotFoundError
 from ..common.constants.BASettingKeyConstants import BASettingKeyConstants
 from ..common.constants.BAFieldConstants import BAFieldConstants
+from ..common.constants.BAVocabularyConstants import BAVocabularyConstants
 from ..common.constants.BAHttpConstants import BAHttpConstants
 from ..common.constants.BAPatternConstants import BAPatternConstants
 
@@ -95,7 +96,7 @@ def create(user_id, name=None, minutes=None, from_ts=None, to_ts=None, min_net_b
     if not -1000 <= min_net_bps <= 100000: raise BABadRequestError(BAErrorsConstants.errors.reports.minNetBpsRange)
     frm, to = _period(minutes, from_ts, to_ts, int(time.time() * 1000))
     name = v.text(name, BAErrorsConstants.errors.common.what.name) if name else BACommonConstants.common.report.defaultName.fill(time=datetime.now().strftime(BAHttpConstants.DATETIME_MINUTE))
-    ws = watchlist.list_all(user_id); out, samples = [], 0
+    ws = load(user_id, enabled_only=False, type=BAVocabularyConstants.CROSS); out, samples = [], 0
     for w in ws:
         ms = [m for m in quotes.pair_markets(w.pair_id) if m[BAFieldConstants.EXCHANGE_ID] in w.exchange_ids]
         entry, n = _analyse(w, ms, quotes.history_rows_between([m[BAFieldConstants.ID] for m in ms], frm, to), min_net_bps,

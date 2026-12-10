@@ -3,7 +3,7 @@ Each function returns normally or raises PermissionError (the controller maps it
 from ..repository import BAAccountsRepository as accounts
 from ..repository import BAReportsRepository as reports
 from ..repository import BATriangularRepository as triangles
-from ..repository import BAWatchlistRepository as watchlist
+from ..engine.opportunity.BAOpportunityLoader import get
 from ..common.constants.BAErrorsConstants import BAErrorsConstants
 
 from ..common.dependencies.errors import BAForbiddenError
@@ -27,7 +27,7 @@ def _owner(me, owner):
 
 
 def watch(me, wid):
-    w = watchlist.get(wid)
+    w = get(wid)
     if w: _owner(me, w.user_id)
 
 

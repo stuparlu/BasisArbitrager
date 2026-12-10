@@ -1,5 +1,4 @@
 from ..database import DatabaseError, tx
-from ..entity import TriangleWatch
 from .BARepositoryUtil import need, now, readable
 from ..common.constants.BADatabaseConstants import BADatabaseConstants
 from ..common.constants.BAFieldConstants import BAFieldConstants
@@ -11,13 +10,13 @@ _SQL = BASqlConstants.SELECT_TRIANGLES
 
 def list_all(user_id=None, enabled_only=False):
     q = _SQL + BASqlConstants.WHERE + (BAFieldConstants.AND_O_ENABLED_1_AND_E_ENABLED_1 if enabled_only else BAPatternConstants.EMPTY) + BASqlConstants.ORDER_2
-    with tx() as c: return [TriangleWatch.from_row(r) for r in c.execute(q, (user_id, user_id))]
+    with tx() as c: return [dict(r) for r in c.execute(q, (user_id, user_id))]
 
 
 def get(tid):
     with tx() as c:
         r = c.execute(_SQL + BASqlConstants.WHERE_5, (tid,)).fetchone()
-        return TriangleWatch.from_row(r) if r else None
+        return dict(r) if r else None
 
 
 def add(user_id, exchange_id, market_ids, min_net_bps):

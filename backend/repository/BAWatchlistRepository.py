@@ -1,7 +1,6 @@
-"""Cross-exchange opportunities. The table used to be `watchlist`; the API keeps its old field names (pair_id,
-exchange_ids, min_gap_bps) so the existing UI and history/report code keep working, plus `type`."""
+"""Cross-exchange opportunities, SQL only: rows out (plain dicts with `exchange_ids`), plain values in. The object that carries
+the behaviour is engine/opportunity — a repository never imports the engine."""
 from ..database import DatabaseError, tx
-from ..entity import Watch
 from .BARepositoryUtil import need, now, readable
 from ..common.constants.BAErrorsConstants import BAErrorsConstants
 
@@ -21,7 +20,7 @@ def _links(c, wid=None):
     return out
 
 
-def _watch(r, links): return Watch.from_row(r, exchange_ids=links.get(r[BAFieldConstants.ID], []))
+def _row(r, links): return dict(r, **{BAFieldConstants.EXCHANGE_IDS: links.get(r[BAFieldConstants.ID], [])})
 
 
 def _check(c, pair_id, exchange_ids):
@@ -33,13 +32,13 @@ def _check(c, pair_id, exchange_ids):
 def list_all(user_id=None):
     with tx() as c:
         links = _links(c)
-        return [_watch(r, links) for r in c.execute(_SQL + BASqlConstants.WHERE_ORDERED_2, (user_id, user_id))]
+        return [_row(r, links) for r in c.execute(_SQL + BASqlConstants.WHERE_ORDERED_2, (user_id, user_id))]
 
 
 def get(wid):
     with tx() as c:
         r = c.execute(_SQL + BASqlConstants.WHERE_5, (wid,)).fetchone()
-        return _watch(r, _links(c, wid)) if r else None
+        return _row(r, _links(c, wid)) if r else None
 
 
 def add(user_id, pair_id, exchange_ids, min_gap_bps=0.0):

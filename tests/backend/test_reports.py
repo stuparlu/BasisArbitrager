@@ -108,7 +108,7 @@ def test_report_ignores_markets_not_on_the_watch_and_other_users(rw):
     bob = users.add_user("bob")
     with pytest.raises(ValueError, match="no stored quotes"): reports.create(bob.id, minutes=30)      # bob watches nothing
     from backend.service import BAWatchlistService as watchlist
-    wl = [w for w in watchlist.list_watchlist(1)][0]; watchlist.patch_watch(wl.id, exchange_ids=[rw["ex_a"]])
+    wl = watchlist.list_watchlist(1)[0]; watchlist.patch_watch(wl["id"], exchange_ids=[rw["ex_a"]])
     assert reports.create(1, minutes=30)["pairs"] == []                                               # one exchange: no route can exist
 
 

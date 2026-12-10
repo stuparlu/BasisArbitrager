@@ -4,7 +4,8 @@ import pytest
 from backend import database as db
 from backend.database import tx
 from backend.engine.exchange.common import BAExchange as Exchange
-from backend.entity import Exchange as ExchangeEntity, Watch
+from backend.entity import Exchange as ExchangeEntity
+from backend.engine.opportunity.crossexchange.BACrossExchangeOpportunity import BACrossExchangeOpportunity
 from backend.repository.BARepositoryUtil import need, now, readable
 from backend.service import BAValidationService as v
 from . import helpers as H
@@ -39,7 +40,8 @@ def test_entity_from_row_maps_columns_and_bools():
         def keys(self): return list(super().keys())
     x = ExchangeEntity.from_row(R(row)); assert x.enabled is True and x.accounts_count == 2 and x.fetcher is False and not hasattr(x, "extra")
     assert ExchangeEntity.from_row(R(dict(row, enabled=0))).enabled is False
-    w = Watch.from_row(R(dict(id=1, user_id=1, pair_id=1, min_gap_bps=1.0, enabled=1, created_at=1)), exchange_ids=[1, 2]); assert w.exchange_ids == [1, 2] and w.pair == ""
+    w = BACrossExchangeOpportunity({"id": 1, "user_id": 1, "pair_id": 1, "min_net_bps": 1.0, "enabled": 1, "created_at": 1,
+                                      "pair": "BTC/USDT", "exchange_ids": [1, 2]}); assert w.exchange_ids == [1, 2] and w.enabled is True and w.min_gap_bps == 1.0
 
 
 def test_need_and_now():

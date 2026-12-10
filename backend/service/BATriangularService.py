@@ -9,6 +9,7 @@ from ..engine.monitoring.evaluation.BAEvaluationTriangleFinder import find_trian
 from ..repository import BAExchangesRepository as exchanges
 from ..repository import BAQuotesRepository as quotes
 from ..repository import BASettingsRepository as settings
+from ..engine.opportunity.BAOpportunityLoader import get, load
 from ..repository import BATriangularRepository as repo
 from ..common.constants.BAErrorsConstants import BAErrorsConstants
 
@@ -22,16 +23,6 @@ from ..common.constants.BAVocabularyConstants import BAVocabularyConstants
 def _num(x, what, lo, hi):
     if isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x) or not lo <= x <= hi: raise BABadRequestError(BAErrorsConstants.errors.triangular.numberRange, what=what, lo=f"{lo:g}", hi=f"{hi:g}")
     return float(x)
-
-
-def _leg(m): return market_leg(m)                    # symbols: a DEX pair is named by its token addresses, which nobody can read
-
-
-def _addresses(m):
-    """`chain:base/quote` for a market that has token addresses, '' for a plain CEX market (shown in the detail modal)."""
-    base, quote = m.get(BAFieldConstants.BASE_ADDRESS), m.get(BAFieldConstants.QUOTE_ADDRESS)
-    if not base: return BAPatternConstants.EMPTY
-    return f"{m.get(BAFieldConstants.CHAIN)}{BAPatternConstants.COLON}{base}{BAPatternConstants.SLASH}{quote}"
 
 
 def _markets(ids):
@@ -48,19 +39,9 @@ def _markets(ids):
     return ms
 
 
-def _view(w):
-    ms = [m for m in (quotes.get_market(i) for i in w.market_ids) if m]
-    return dict(id=w.id, user_id=w.user_id, exchange_id=w.exchange_id, exchange=w.exchange,
-                market_1_id=w.market_1_id, market_2_id=w.market_2_id, market_3_id=w.market_3_id, market_ids=w.market_ids,
-                markets=[dict(id=m[BAFieldConstants.ID], label=_leg(m), market_symbol=m[BAFieldConstants.MARKET_SYMBOL],
-                              pair=f"{m[BAFieldConstants.BASE_SYMBOL]}{BAPatternConstants.SLASH}{m[BAFieldConstants.QUOTE_SYMBOL]}",
-                              addresses=_addresses(m)) for m in ms],
-                start_asset=market_assets(ms[0])[1] if ms else None,
-                start_label=market_names(ms[0]).get(market_assets(ms[0])[1]) if ms else None,
-                min_net_bps=w.min_net_bps, enabled=w.enabled, result=triangular.result(w.id))
-
-
-def list_watches(user_id=None): return [_view(w) for w in repo.list_all(user_id)]
+def list_watches(user_id=None):
+    """The user's triangular opportunities, each as its object's view()."""
+    return [o.view() for o in load(user_id, enabled_only=False, type=BAVocabularyConstants.TRIANGULAR)]
 
 
 def view(user_id):
@@ -78,11 +59,12 @@ def add_watch(user_id, exchange_id, market_ids, min_net_bps=0.0):
     if not ex: raise BANotFoundError(BAErrorsConstants.errors.triangular.exchangeNotFound, exchange_id=exchange_id)
     ms = _markets(list(market_ids))
     if ms[0][BAFieldConstants.EXCHANGE_ID] != exchange_id: raise BABadRequestError(BAErrorsConstants.errors.triangular.oneExchange)
-    return _view(repo.add(user_id, exchange_id, [m[BAFieldConstants.ID] for m in ms], _num(min_net_bps, BAErrorsConstants.errors.common.what.minNetBps, -10000, 10000)))
+    return get(repo.add(user_id, exchange_id, [m[BAFieldConstants.ID] for m in ms], _num(min_net_bps, BAErrorsConstants.errors.common.what.minNetBps, -10000, 10000))[BAFieldConstants.ID]).view()
 
 
 def patch_watch(tid, min_net_bps=None, enabled=None):
-    return _view(repo.update(tid, None if min_net_bps is None else _num(min_net_bps, BAErrorsConstants.errors.common.what.minNetBps, -10000, 10000), enabled))
+    repo.update(tid, None if min_net_bps is None else _num(min_net_bps, BAErrorsConstants.errors.common.what.minNetBps, -10000, 10000), enabled)
+    return get(tid).view()
 
 
 def delete_watch(tid): repo.delete(tid); return {BAFieldConstants.DELETED: tid}
@@ -92,7 +74,7 @@ def history(tid, minutes=1440):
     """When the triangle was at or above its level, over the stored quote history of its three markets: samples, hits,
     best/average net, availability and windows, exactly like a cross-exchange report. Costs are the current taker fees."""
     from .BAReportsService import GAP_FACTOR, _Run                  # reports imports the dashboard, which imports this module for its push block: import late
-    w = repo.get(tid)
+    w = get(tid)
     if not w: raise BANotFoundError(BAErrorsConstants.errors.triangular.watchNotFound, tid=tid)
     top = settings.value(BASettingKeyConstants.HISTORY_MAX_MINUTES)
     if isinstance(minutes, bool) or not isinstance(minutes, int) or not 1 <= minutes <= top: raise BABadRequestError(BAErrorsConstants.errors.triangular.minutesRange, top=top)
@@ -104,7 +86,7 @@ def history(tid, minutes=1440):
     by_ts = {}
     for r in quotes.history_rows(list(ms), minutes): by_ts.setdefault(r[BAFieldConstants.TS], {})[r[BAFieldConstants.PAIR_MARKET_ID]] = r
     tss = sorted(by_ts)
-    out = dict(watch=_view(w) | dict(result=None), minutes=minutes, markets=len(ms), samples=len(tss), triangles=[])
+    out = dict(watch=w.view() | dict(result=None), minutes=minutes, markets=len(ms), samples=len(tss), triangles=[])
     if not tss or not tris: return out
     diffs = [b - a for a, b in zip(tss, tss[1:])]
     period_ms = max(1000.0, statistics.median(diffs) if diffs else 5000.0); limit_ms = period_ms * GAP_FACTOR

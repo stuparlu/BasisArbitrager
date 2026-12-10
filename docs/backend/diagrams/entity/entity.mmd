@@ -1,7 +1,9 @@
 classDiagram
     %% One module per entity, named BA<Name>Entity.py; the class keeps the domain name (User, Exchange, Pair, ...).
+    %% An OPPORTUNITY is not an entity any more (option A, 10 Dec): the `opportunities` row is the engine object itself
+    %% (engine/opportunity: BAOpportunity.from_row / markets() / view()), and the repositories only hand out dicts.
     %% BABaseEntity(Entity) - BAUserEntity(User) - BAExchangeEntity(Exchange) - BAAccountEntity(Account) - BATokenEntity(Token)
-    %% BAPairEntity(Pair, PairMarket, MARKET_TYPES) - BAWatchEntity(Watch) - BATriangularEntity(TriangleWatch) - BASettingEntity(Setting, SETTINGS, BY_KEY)
+    %% BAPairEntity(Pair, PairMarket, MARKET_TYPES) - BASettingEntity(Setting, SETTINGS, BY_KEY)
     class Entity {
         +tuple BOOLS
         +from_row(row) Entity
@@ -78,30 +80,6 @@ classDiagram
         +int|None quote_token_id
         +str symbol_label
     }
-    class Watch {
-        +int id
-        +int user_id
-        +int pair_id
-        +list exchange_ids
-        +float min_gap_bps
-        +bool enabled
-        +int created_at
-        +str pair
-        +str type
-    }
-    class TriangleWatch {
-        +int id
-        +int user_id
-        +int exchange_id
-        +int market_1_id
-        +int market_2_id
-        +int market_3_id
-        +float min_net_bps
-        +bool enabled
-        +int created_at
-        +str exchange
-        +market_ids() list
-    }
     class Setting {
         +str key
         +str group
@@ -130,8 +108,6 @@ classDiagram
     Entity <|-- Token
     Entity <|-- Pair
     Entity <|-- PairMarket
-    Entity <|-- Watch
-    Entity <|-- TriangleWatch
     Pair "1" o-- "many" PairMarket : markets
     Exchange "1" o-- "many" PairMarket : lists
     Token "0..1" <-- "many" PairMarket : base_token_id

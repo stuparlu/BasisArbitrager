@@ -1,10 +1,9 @@
 """Chart data read from the stored quote_history."""
-from dataclasses import asdict
 import time
 
 from ..repository import BAQuotesRepository as quotes
 from ..repository import BASettingsRepository as settings
-from ..repository import BAWatchlistRepository as watchlist
+from ..engine.opportunity.BAOpportunityLoader import get
 from . import BACostsService as costs
 from .BADashboardService import route_net
 from ..common.constants.BACommonConstants import BACommonConstants
@@ -38,7 +37,7 @@ def history(watch_id, minutes=60, points=None, from_ts=None, to_ts=None):
     whole retention can be shown; `to_ts` in the future is clamped to now). Also returns `bounds` (oldest/newest stored row)."""
     if (from_ts is None) != (to_ts is None): raise BABadRequestError(BAErrorsConstants.errors.history.needBothOrMinutes)
     minutes, points = _window(minutes, points)
-    w = watchlist.get(watch_id)
+    w = get(watch_id)
     if not w: raise BANotFoundError(BAErrorsConstants.errors.history.watchNotFound, watch_id=watch_id)
     ms = [m for m in quotes.pair_markets(w.pair_id) if m[BAFieldConstants.EXCHANGE_ID] in w.exchange_ids]
     for m in ms: m[BAFieldConstants.LABEL] = f"{m[BAFieldConstants.EXCHANGE]}{BAPatternConstants.SPACE}{m[BAFieldConstants.MARKET_TYPE]}"
@@ -70,6 +69,6 @@ def history(watch_id, minutes=60, points=None, from_ts=None, to_ts=None):
     stats = dict(points=len(pts), raw_points=total, from_ts=pts[0][0] if pts else None, to_ts=pts[-1][0] if pts else None,
                  max_net=max(vals) if vals else None, min_net=min(vals) if vals else None,
                  pct_above=round(100 * sum(v >= w.min_gap_bps for v in vals) / len(vals), 1) if vals else None)
-    return dict(watch=asdict(w), markets=[{BAFieldConstants.ID: m[BAFieldConstants.ID], BAFieldConstants.LABEL: m[BAFieldConstants.LABEL], BAFieldConstants.FEE_TAKER_BPS: m[BAFieldConstants.FEE_TAKER_BPS], BAFieldConstants.ENABLED: bool(m[BAFieldConstants.ENABLED])} for m in ms], ts=[p[0] for p in pts], prices=prices,
+    return dict(watch=w.view(), markets=[{BAFieldConstants.ID: m[BAFieldConstants.ID], BAFieldConstants.LABEL: m[BAFieldConstants.LABEL], BAFieldConstants.FEE_TAKER_BPS: m[BAFieldConstants.FEE_TAKER_BPS], BAFieldConstants.ENABLED: bool(m[BAFieldConstants.ENABLED])} for m in ms], ts=[p[0] for p in pts], prices=prices,
                 routes={n: [p[2].get(n) for p in pts] for n in names}, best=best, min_gap_bps=w.min_gap_bps, stats=stats,
                 bounds=dict(first_ts=first, last_ts=last), window=dict(from_ts=frm, to_ts=to))

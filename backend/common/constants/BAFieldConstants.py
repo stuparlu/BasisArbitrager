@@ -145,6 +145,7 @@ class BAFieldConstants:
     METHOD = 'method'
     MIGRATIONS = 'migrations'
     MIN_NET_BPS = 'min_net_bps'
+    MIN_GAP_BPS = 'min_gap_bps'                      # the API's name for min_net_bps on a cross opportunity (kept for the UI)
     MUST_CHANGE_PASSWORD = 'must_change_password'
     N = 'n'
     NET_BPS = 'net_bps'
@@ -162,6 +163,7 @@ class BAFieldConstants:
     OVERRUNS = 'overruns'
     PAIR = 'pair'
     PAIR_ID = 'pair_id'
+    CREATED_AT = 'created_at'
     PAIR_MARKET_ID = 'pair_market_id'
     PARAMS = 'params'
     PASSWORD_HASH = 'password_hash'
@@ -207,6 +209,7 @@ class BAFieldConstants:
     SRC_DECIMALS = 'srcDecimals'
     SRC_USD = 'srcUSD'
     START = 'start'
+    START_ASSET = 'start_asset'
     START_LABEL = 'start_label'
     ADDRESSES = 'addresses'
     START_TS = 'start_ts'

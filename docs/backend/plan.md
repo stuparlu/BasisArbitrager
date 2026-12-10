@@ -86,19 +86,24 @@ from a function-only module, `BARouteConstants.External.BA<Venue>`, missing sibl
 
 ## 4. Open work
 
-1. **Option A (agreed 9 Dec): one object per opportunity, the two old entities die.** Today one table has three shapes
-   (`entity/BAWatchEntity.py:Watch`, `entity/BATriangularEntity.py:TriangleWatch`, the `BAOpportunitiesRepository`
-   read-model dict) plus the engine objects. After the step: `BACrossExchangeOpportunity`/`BATriangularOpportunity` gain
-   `from_row(row)` and `view()` (keeping today's JSON names — `min_gap_bps`, `pair`, `exchange_ids`, `market_ids` — even
-   though the column is `min_net_bps`); the two repositories stay SQL-only and never import `engine` (they return rows, writes
-   take plain values, `BAOpportunitiesRepository` becomes the single read path); the services build the objects and return
-   `view()`; `BAWatchEntity`/`BATriangularEntity` and their exports are deleted (`entity/` keeps only real entities). Risk: a
-   repository→engine import would be a layer cycle, so the object is built in the service/loader only.
-2. **Class rework** of what is still module-level functions (`service/`, `repository/`, `controller/`, `dto/`), in small steps.
+1. **Option A — DONE 10 Dec: one object per opportunity, the two old entities died.** `BAOpportunity.from_row(row)` + `markets()`
+   + `view()`; every column of the read model becomes an attribute (and never shadows the behaviour), `min_gap_bps` stays the API's
+   name for `min_net_bps`. `BACrossExchangeOpportunity.view()` returns the cross payload; `BATriangularOpportunity.view()` builds the
+   three markets (labels, addresses), `start_asset`/`start_label` and attaches the tracker's result — `BATriangularService._view()` and
+   its `_leg`/`_addresses` helpers are gone. The repositories are SQL-only and return dicts (`BAWatchlistRepository._row`,
+   `BATriangularRepository`), `BAOpportunityLoader` is the single read path (`load(user_id, enabled_only, type)` and `get(id)`) and every
+   consumer uses it: dashboard, history, reports, access checks, the triangular detector. `entity/BAWatchEntity.py` (`Watch`) and
+   `entity/BATriangularEntity.py` (`TriangleWatch`) are deleted with their exports. Verified: backend 340 passed / 23 skipped.
+2. **Class rework** of what is still module-level functions (`service/` 21 files, `repository/` 17, `controller/` 17; `dto/` is already
+   one class per file). **Attempted 10 Dec as a bulk transform and reverted**: wrapping a module's functions into `@staticmethod`s of a
+   class named after the file breaks every module that used the module ALIAS to reach a non-class name — sibling helpers and constants
+   (`route_net`, `_Run`, `GAP_FACTOR`), the `vacuum` the tests patch, and even the module's own unqualified calls. It has to go module
+   by module, and the same step must repoint its importers (class import) and its own cross-references (`X.f()`) — one module and its
+   consumers, verified by the suite before the next one.
 3. Programme backlog: reports from events, lot step and minimum order size, auto-trading layer (separate plan), prediction
    model only after enough `quote_history` (an earlier directional test showed no edge after fees).
 
-**State at 9 Dec (re-checked in the tree, nothing of §4 started):** §4.1 today — `entity/BAWatchEntity.py` (`Watch`) is still used by
+**State at 9 Dec (kept for the record; §4.1 is done now):** §4.1 today — `entity/BAWatchEntity.py` (`Watch`) is still used by
 `repository/BAWatchlistRepository.py` (`_watch`), `entity/BATriangularEntity.py` (`TriangleWatch`) still by `repository/BATriangularRepository.py`;
 `BAOpportunity` stores `self.row` and reads four fields, the two subclasses hold only `type = …`, `view()` raises `NotImplementedError` in
 the base and `BATriangularService._view()` shapes the JSON. Already satisfied: no repository imports `engine`. §4.2 — `service/` 21 files /
