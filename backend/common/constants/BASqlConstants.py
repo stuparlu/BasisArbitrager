@@ -11,6 +11,7 @@ class BASqlConstants:
     DELETE_LOGIN_ATTEMPTS_FILTERED = ('DELETE FROM login_attempts WHERE identifier=? AND ok=0')
     DELETE_LOGIN_ATTEMPTS_FILTERED_2 = ('DELETE FROM login_attempts WHERE ts<?')
     DELETE_OPPORTUNITIES_BY_ID = ('DELETE FROM opportunities WHERE id=?')
+    DELETE_OPPORTUNITY_EVENTS_FILTERED = ('DELETE FROM opportunity_events WHERE ended_at IS NOT NULL AND ended_at < ?')
     DELETE_PAIRS_BY_ID = ('DELETE FROM pairs WHERE id=?')
     DELETE_PAIR_MARKETS_BY_ID = ('DELETE FROM pair_markets WHERE id=?')
     DELETE_QUOTE_HISTORY_FILTERED = ('DELETE FROM quote_history WHERE ts < ?')

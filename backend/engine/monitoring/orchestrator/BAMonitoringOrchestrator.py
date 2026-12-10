@@ -1,12 +1,13 @@
 """The monitoring cycle and its long-running thread: while switched on, one pass every interval — the scheduler decides and
 fetches a quote for every market the opportunities need, the triangular detector prices them, the event recorder logs the
-rising edges and the history is pruned now and then. It is the only long-running process: started by the application
+rising edges and the history and the event log are pruned now and then. It is the only long-running process: started by the application
 lifespan, never at import; stopped on shutdown."""
 import threading, time
 from typing import Any
 
 from ....repository import BAQuotesRepository as quotes
 from ....repository import BASettingsRepository as settings
+from ....repository import BAEventsRepository as events
 from ...notifier.BAWebSocketsNotifier import hub
 from ..recording.BAOpportunityEventRecorder import BAOpportunityEventRecorder
 from .BAMonitoringScheduler import scheduler
@@ -61,7 +62,9 @@ class BAMonitoringOrchestrator:
         except Exception as e: out = dict(out, triangular_error=f"{type(e).__name__}{BAPatternConstants.COLON_SPACE}{e}")
         try: BAOpportunityEventRecorder.detect(memory.opportunities(), now)      # rising edges of both opportunity types
         except Exception as e: out = dict(out, events_error=f"{type(e).__name__}{BAPatternConstants.COLON_SPACE}{e}")
-        if t0 - self._last_prune > settings.value(BASettingKeyConstants.COLLECTOR_PRUNE_EVERY_S): quotes.prune_history(settings.value(BASettingKeyConstants.COLLECTOR_HISTORY_DAYS)); self._last_prune = t0
+        if t0 - self._last_prune > settings.value(BASettingKeyConstants.COLLECTOR_PRUNE_EVERY_S):
+            days = settings.value(BASettingKeyConstants.COLLECTOR_HISTORY_DAYS)
+            quotes.prune_history(days); events.prune(days); self._last_prune = t0      # the event log keeps the quote retention
         with self._lock:
             self.errors.clear(); self.errors.update(memory.errors())
             self.state.update(runs=self.state[BAFieldConstants.RUNS] + 1, last_run_ms=int(time.time() * 1000), took_s=round(time.time() - t0, 1), **out)

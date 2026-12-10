@@ -6,6 +6,7 @@ hit, so `ended_at` is that cycle's timestamp (the last cycle it was still above 
 import json
 
 from ..database import tx
+from .BARepositoryUtil import now
 from ..common.constants.BAFieldConstants import BAFieldConstants
 from ..common.constants.BAPatternConstants import BAPatternConstants
 from ..common.constants.BASqlConstants import BASqlConstants
@@ -66,6 +67,13 @@ def get(event_id):
     with tx() as c:
         r = c.execute(BASqlConstants.SELECT_OPPORTUNITY_EVENTS_BY_ID, (event_id,)).fetchone()
         return _hits([r])[0] if r else None
+
+
+def prune(days):
+    """Delete events that ended longer ago than the quote retention (`collector.history_days`, the same window as quote_history).
+    An event that is still open (ended_at NULL) is never touched."""
+    with tx() as c:
+        return c.execute(BASqlConstants.DELETE_OPPORTUNITY_EVENTS_FILTERED, (now() - int(days * 86400 * 1000),)).rowcount
 
 
 def close_unwatched(opportunity_ids, now_ms):

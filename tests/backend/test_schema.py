@@ -202,3 +202,52 @@ def test_report_pair_keeps_its_label_when_the_pair_is_deleted():
         rid, w["pair"], "BTC/USDT", 5, 2, 1.0, 1.0, 1, 2, 1.0, 1.0, 1, "r")
     run("DELETE FROM pairs WHERE id=?", w["pair"])
     assert one("SELECT pair_id FROM report_pairs") is None and one("SELECT pair FROM report_pairs") == "BTC/USDT"
+
+
+# ---- opportunities (0011-0015)
+def triangle():
+    """A closed loop on ONE exchange: BTC/USDT, ETH/USDT, BTC/ETH. Returns (exchange_id, [market ids])."""
+    e = H.exchange("bybit")
+    p1 = H.pair("BTC", "USDT", [(e.id, "spot", "BTCUSDT", 1)])
+    p2 = H.pair("ETH", "USDT", [(e.id, "spot", "ETHUSDT", 1)])
+    p3 = H.pair("BTC", "ETH", [(e.id, "spot", "BTCETH", 1)])
+    return e.id, [p1.markets[0].id, p2.markets[0].id, p3.markets[0].id]
+
+
+def watch_triangle(exchange_id, market_ids, user_id=1):
+    run("INSERT INTO opportunities(user_id, type, min_net_bps, created_at) VALUES(?, 'triangular', 0, 1)", user_id)
+    oid = one("SELECT max(id) FROM opportunities")
+    run("INSERT INTO triangular_opportunities(opportunity_id, exchange_id, market_1_id, market_2_id, market_3_id) VALUES(?,?,?,?,?)",
+        oid, exchange_id, *market_ids)
+    return oid
+
+
+def test_a_triangle_is_unique_per_user_and_set_of_markets():
+    ex, m = triangle()
+    watch_triangle(ex, m)
+    with pytest.raises(Bad): watch_triangle(ex, m[1:] + m[:1])                # rotated = the same three markets
+    run("INSERT INTO users(username, created_at) VALUES('bob', 1)")
+    bob = one("SELECT id FROM users WHERE username='bob'")
+    assert watch_triangle(ex, m, user_id=bob)                              # another user may watch it
+
+
+def test_a_triangle_must_use_one_exchange_and_one_loop():
+    ex, m = triangle()
+    other = H.exchange("binance")
+    p = H.pair("SOL", "USDT", [(other.id, "spot", "SOLUSDT", 1), (ex, "spot", "SOLUSDT", 1)])
+    with pytest.raises(Bad): watch_triangle(ex, [m[0], p.markets[0].id, m[2]])       # market of another exchange
+    p4 = H.pair("BTC", "DOGE", [(ex, "spot", "BTCDOGE", 1)])
+    with pytest.raises(Bad): watch_triangle(ex, [m[0], m[1], p4.markets[0].id])      # BTC in all three: not a loop
+
+
+def test_event_prune_keeps_open_and_recent_events():
+    from backend.repository import BAEventsRepository as events
+    now, old = H.now_ms(), H.now_ms() - 8 * 86400 * 1000
+
+    def event(label, started, ended):
+        run("INSERT INTO opportunity_events(user_id, type, label, started_at, last_seen_at, ended_at, net_bps_start, net_bps_max, legs, fees_bps) VALUES(1,'cross',?,?,?,?,1,1,'[]','[]')",
+            label, started, ended or started, ended)
+
+    event("old", old, old); event("fresh", now, now); event("open", old, None)
+    assert events.prune(7) == 1
+    assert [r[0] for r in run("SELECT label FROM opportunity_events ORDER BY label")] == ["fresh", "open"]
