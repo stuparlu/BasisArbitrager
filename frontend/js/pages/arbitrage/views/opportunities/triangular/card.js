@@ -11,9 +11,9 @@ import { drawMarkets, refreshAges } from '../markets-table.js';
 
 const legsText = x => (x.legs ?? []).map(l => `${l.market} ${l.side} ${fmtPx(l.price)}`).join(IconLiterals.SEPARATOR);
 const rowsOf = r => r?.directions ?? r?.hits ?? [];                 // both ways round the loop, best first (a loop earns at most one way)
-const sign = x => x.net_bps >= 0 ? 'pos' : 'neg';                   // green when positive, red when negative — below the level is not grey
+const sign = x => x.net_bps >= 0 ? 'pos' : 'neg';                   // the NUMBER carries the colour (green positive, red negative), the path stays grey like the cross-exchange card
 const detailOpts = r => ({class: 'table--nowrap table--fixed', minWidth: DimensionLiterals.TABLE.triangularHits.minWidth, rows: rowsOf(r), empty: S.empty.triangular.empty.hits, columns: [
-  {label: S.titles.triangular.col.path, key: 'path', align: 'left', cellClass: sign},
+  {label: S.titles.triangular.col.path, key: 'path', align: 'left'},
   {label: S.titles.triangular.col.netBps, width: DimensionLiterals.TABLE.triangularHits.netBps, render: x => fmt(x.net_bps, 2), cellClass: sign},
   {label: S.titles.triangular.col.grossBps, width: DimensionLiterals.TABLE.triangularHits.grossBps, render: x => fmt(x.gross_bps, 2)},
   {label: S.titles.triangular.col.size, width: DimensionLiterals.TABLE.triangularHits.size, render: x => x.size == null ? S.labels.core.format.none : fill(S.labels.common.unit.amount, {value: fmt(x.size, 4), asset: x.start})},
@@ -47,11 +47,11 @@ export class TriangularOpportunityCard extends OpportunityCard {
     const rows = rowsOf(r).slice(0, 5);
     const best = !rows.length && r?.best ? {path: r.best.path, net_bps: r.best.net_bps} : null;
     render(this.mini, ...(rows.length
-      ? rows.map(x => h('div', {class: `opp-mini__row ${sign(x)}`, title: x.path},
+      ? rows.map(x => h('div', {class: 'opp-mini__row', title: x.path},
           h('span', {class: 'opp-mini__path', text: x.path}),
           h('span', {class: `opp-mini__net ${sign(x)}`, text: fill(S.labels.common.unit.bps, {value: fmt(x.net_bps, 2)})})))
       : best
-        ? [h('div', {class: `opp-mini__row ${sign(best)}`, title: best.path},
+        ? [h('div', {class: 'opp-mini__row', title: best.path},
             h('span', {class: 'opp-mini__path', text: best.path}),
             h('span', {class: `opp-mini__net ${sign(best)}`, text: fill(S.labels.common.unit.bps, {value: fmt(best.net_bps, 2)})}))]
         : [h('span', {class: r?.error ? 'neg' : 'mut', text: r?.error ?? S.empty.triangular.empty.hits})]));

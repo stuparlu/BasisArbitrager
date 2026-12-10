@@ -11,9 +11,6 @@
 .opp-mini__row { display:flex; justify-content:space-between; align-items:baseline; gap:14px; min-width:0; font-size:15px; line-height:1.45; }
 .opp-mini__path { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--mut); }
 .opp-mini__net { font-variant-numeric:tabular-nums; white-space:nowrap; }
-/* A triangular row is the whole loop, so its legs take the same sign colour as its net (a path is grey only when there is no sign to show). */
-.opp-mini__row.pos .opp-mini__path { color:var(--pos); }
-.opp-mini__row.neg .opp-mini__path { color:var(--neg); }
 .card--collapsible > h2 { margin:0; }
 .card__toggle { all:unset; box-sizing:border-box; display:flex; align-items:center; gap:8px; width:100%; cursor:pointer; font:inherit; color:inherit; text-transform:inherit; letter-spacing:inherit; }
 .card__toggle:focus-visible { outline:2px solid var(--accent, #4c8dff); outline-offset:2px; border-radius:4px; }
