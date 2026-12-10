@@ -18,7 +18,10 @@ One plan per layer: this file (frontend), `docs/backend/plan.md`, `docs/database
    detail modal with the full markets/routes or hits; a card is 440 px grid minimum, the modal 80 vw wide; negative net
    bps is red, positive green. A triangular card lists **both directions of its loop** (`result.directions`: every priced
    direction, best first, each flagged `hit`), not just the found ones — a loop can only earn one way round, so a card fed
-   by `hits` alone could never show the reverse.
+   by `hits` alone could never show the reverse. **A detail modal is live**: `openModal` takes `onClose`, the card keeps the
+   modal's hosts and patches them (`showTable`) on every push, and its Age column counts on once a second. The triangular
+   modal opens with its three legs and both sides of their book (`Markets`, one shared table with the cross modal:
+   `views/opportunities/markets-table.js`) above the token-symbol line, then the hits.
 4. **Triangular = three markets of ONE exchange, any market type** (spot, perp, dex): the add form lists every enabled
    exchange and every enabled market of the chosen venue, and validates a closed loop. Legs are chosen by the user — there
    is no "suggest legs" action.

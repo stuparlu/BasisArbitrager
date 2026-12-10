@@ -14,6 +14,7 @@ import { TriangularOpportunityCard } from './card.js';
 import {RouteLiterals} from '../../../../../common/literals/routes/RouteLiterals.js';
 import {IconLiterals} from '../../../../../common/literals/icons/IconLiterals.js';
 import {VocabularyLiterals} from '../../../../../common/literals/vocabulary/VocabularyLiterals.js';
+import {TimeLiterals} from '../../../../../common/literals/time/TimeLiterals.js';
 import { title, route } from '../../../../../common/format/index.js';
 
 const label = w => [title(w.exchange), route(w.markets)].filter(Boolean).join(IconLiterals.SEPARATOR);
@@ -25,7 +26,7 @@ export class TriangularView extends View {
   constructor() {
     super({id: RouteLiterals.VIEWS.arbitrage.triangular, label: S.titles.nav.tabs.arbitrage.triangular});
     const life = this.life;
-  let watches = [], exchanges = [], pairs = [], pushed = null;
+  let watches = [], exchanges = [], pairs = [], pushed = null, pushedAt = 0;
   const cards = new Map();                           // opportunity id -> TriangularOpportunityCard
 
   const cardsHost = h('div', {class: 'opp-grid'}), watchHost = h('div');
@@ -53,10 +54,10 @@ export class TriangularView extends View {
   }
 
   /** The pushed part (the `triangles` key of the dashboard message): one card per triangular opportunity. */
-  function renderCards(rows) {
+  function renderCards(rows, now) {
     const want = rows.map(w => {
       let c = cards.get(w.id); if (!c) cards.set(w.id, c = new TriangularOpportunityCard(w.id));
-      c.update(w); return c.el;
+      c.update(w, {now}); return c.el;
     });
     for (const id of [...cards.keys()]) if (!rows.some(w => w.id === id)) cards.delete(id);
     if (!want.length) want.push(emptyCard);
@@ -65,8 +66,15 @@ export class TriangularView extends View {
   }
 
   function onPush(d) {
-    pushed = d; const t = d.triangles; if (!t) return;
-    renderCards(t.watches ?? []);
+    pushed = d; pushedAt = Date.now(); const t = d.triangles; if (!t) return;
+    renderCards(t.watches ?? [], d.now);
+  }
+
+  /** Once a second the modal's Age column counts on from the last push. */
+  function tickCards() {
+    if (!pushed) return;
+    const now = pushed.now + (Date.now() - pushedAt);
+    for (const card of cards.values()) card.tick(now);
   }
 
   function syncLegs() {
@@ -102,6 +110,7 @@ export class TriangularView extends View {
       load().catch(e => toast(e.message, 'bad'));
       if (session.activeId != null) life.live(VocabularyLiterals.TOPICS.dashboard, {user_id: session.activeId}, onPush);
       else renderCards([]);
+      life.every(TimeLiterals.AGE_TICK_MS, tickCards);
       life.changed([VocabularyLiterals.CHANGED.triangular, VocabularyLiterals.CHANGED.exchanges, VocabularyLiterals.CHANGED.watchlist, VocabularyLiterals.CHANGED.pairs, VocabularyLiterals.CHANGED.markets], () => load().catch(() => {}));
     };
   }

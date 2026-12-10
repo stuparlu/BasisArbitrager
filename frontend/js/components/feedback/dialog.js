@@ -34,8 +34,9 @@ export const askInput = (label, value = '', title = S.titles.components.dialog.t
 /** Secret typed by the user (shown as dots), or null when cancelled. */
 export const askPassword = (label, title = S.labels.common.label.password) => dialog({title, message: label, input: '', inputType: 'password', okText: S.buttons.components.dialog.btn.setPassword});
 
-/** Read-only detail modal: arbitrary DOM content, a Close button, Escape/backdrop close. Not a promise; returns nothing the caller needs. */
-export function openModal({title, content, wide = true}) {
+/** Read-only detail modal: arbitrary DOM content, a Close button, Escape/backdrop close. Not a promise; the caller builds `content` once and
+ *  keeps the elements it wants to update live (a push can patch them), `onClose` tells it the modal is gone. */
+export function openModal({title, content, wide = true, onClose = null}) {
   if (closeCurrent) closeCurrent(null);
   const prevFocus = document.activeElement;
   const close = Button({label: S.buttons.common.btn.close, variant: 'secondary', onClick: () => finish()});
@@ -43,7 +44,7 @@ export function openModal({title, content, wide = true}) {
     onMousedown: e => { if (e.target === box) finish(); },
     onKeydown: e => { if (e.key === 'Escape') { e.preventDefault(); finish(); } }},
     Card({}, h('div', {class: 'modal__head'}, h('h1', {text: title}), close), h('div', {class: 'modal__body'}, content)));
-  function finish() { box.remove(); closeCurrent = null; if (prevFocus?.focus) prevFocus.focus(); }
+  function finish() { box.remove(); closeCurrent = null; if (prevFocus?.focus) prevFocus.focus(); onClose?.(); }
   closeCurrent = finish;
   document.body.append(box);
   close.focus();

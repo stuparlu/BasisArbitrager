@@ -165,6 +165,20 @@ def test_three_dex_markets_of_one_venue_make_a_triangle(client):
     assert r["start_asset"] == f"solana:{w['usdc'].address}"                                   # the quote token of market 1, as the board keys it
     assert [m["label"] for m in r["markets"]] == ["SOL/USDC", "WBTC/SOL", "WBTC/USDC"]
     assert r["start_label"] == "USDC" and r["markets"][0]["addresses"] == f"solana:{w['sol'].address}/{w['usdc'].address}"   # symbols first, addresses for the modal
+    assert [m["market_type"] for m in r["markets"]] == ["dex", "dex", "dex"] and r["markets"][0]["max_age_s"] is not None   # the legs table reads the same keys as the cross modal
+
+
+def test_a_triangular_leg_carries_its_own_quote(client, fakes):
+    """The detail modal shows every leg's book (bid AND ask: either direction of the loop needs both sides), not only the hits."""
+    w = dex_triangle()
+    ids = w["ids"]
+    s, created = client.post("/api/triangular", dict(user_id=1, exchange_id=w["ex"].id, market_ids=ids, min_net_bps=0))
+    assert s == 200, created
+    from backend.repository import BAQuotesRepository as quotes
+    quotes.save_quote(ids[0], bid=99.0, ask=100.0, price=99.5, bid_depth=1.0, ask_depth=2.0)
+    quote = next(m for m in client.get("/api/triangular")[1] if m["market_ids"] == ids)["markets"][0]
+    assert (quote["bid"], quote["ask"], quote["bid_depth"], quote["ask_depth"], quote["price"]) == (99.0, 100.0, 1.0, 2.0, 99.5)
+    assert quote["fetched_at"] is not None and quote["fee_taker_bps"] == 0.0 and quote["gas_bps"] >= 0.0
 
 
 def test_a_dex_triangle_must_still_close_a_loop(client):

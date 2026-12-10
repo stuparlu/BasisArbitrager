@@ -7,6 +7,7 @@ import { fmt, fmtPx, title, route } from '../../../../../common/format/index.js'
 import { S, fill } from '../../../../../common/literals/index.js';
 import {IconLiterals} from '../../../../../common/literals/icons/IconLiterals.js';
 import {DimensionLiterals} from '../../../../../common/literals/dimensions/DimensionLiterals.js';
+import { drawMarkets, refreshAges } from '../markets-table.js';
 
 const legsText = x => (x.legs ?? []).map(l => `${l.market} ${l.side} ${fmtPx(l.price)}`).join(IconLiterals.SEPARATOR);
 const rowsOf = r => r?.directions ?? r?.hits ?? [];                 // both ways round the loop, best first (a loop earns at most one way)
@@ -20,11 +21,13 @@ const detailOpts = r => ({class: 'table--nowrap table--fixed', minWidth: Dimensi
   {label: S.titles.triangular.col.lasted, width: DimensionLiterals.TABLE.triangularHits.lasted, render: x => fill(S.labels.common.unit.seconds, {value: x.lasted_s ?? 0})},
 ]});
 
-/** One triangular opportunity: a compact card (title + triangle net bps) that opens all hits in a detail modal. */
+/** One triangular opportunity: a compact card (title + triangle net bps) that opens the three legs, their quotes and every hit in a detail modal.
+ *  The modal is LIVE: a push patches the legs table, the token line, the summary and the hits table in place, and the Age column counts on. */
 export class TriangularOpportunityCard extends OpportunityCard {
   constructor(id) {
     super({id});
     this.data = null;
+    this.detailHosts = null;                        // set while the detail modal is open
     this.mini = h('div', {class: 'opp-mini'});
     this.body.append(this.mini);
     this.el.classList.add('card--mini', 'card--click');
@@ -34,8 +37,8 @@ export class TriangularOpportunityCard extends OpportunityCard {
     this.el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.detail(); } };
   }
 
-  update(w) {
-    this.data = {w};
+  update(w, {now} = {}) {
+    this.data = {w, now: now ?? w.result?.ts ?? null};
     this.setEnabled(w.enabled);
     this.setHeader([title(w.exchange), route(w.markets)].filter(Boolean).join(IconLiterals.SEPARATOR), w.enabled ? null : [' ', Badge(S.badges.triangular.status.paused)]);        // compact: title (and paused) only
     this.setSummary(null);
@@ -51,19 +54,36 @@ export class TriangularOpportunityCard extends OpportunityCard {
             h('span', {class: 'opp-mini__path', text: best.path}),
             h('span', {class: `opp-mini__net ${best.net_bps >= 0 ? 'pos' : 'neg'}`, text: fill(S.labels.common.unit.bps, {value: fmt(best.net_bps, 2)})}))]
         : [h('span', {class: r?.error ? 'neg' : 'mut', text: r?.error ?? S.empty.triangular.empty.hits})]));
+    this.refreshDetail();
   }
 
   detail() {
     if (!this.data) return;
-    const {w} = this.data, r = w.result, hits = h('div');
-    showTable(hits, detailOpts(r));
-    const markets = w.markets ?? [], withAddresses = markets.filter(m => m.addresses);      // a DEX market is named by its tokens: show both
+    const {w} = this.data;
+    this.detailHosts = {markets: h('div'), tokens: h('p', {class: 'mut'}), addresses: h('div', {class: 'mut'}), summary: h('p'), hits: h('div')};
     openModal({title: title(w.exchange), content: h('div', {},
-      h('p', {class: 'mut', text: markets.map(m => m.label).join(IconLiterals.ARROW) + IconLiterals.SEPARATOR + fill(S.texts.opportunities.detail.threshold, {bps: fmt(w.min_net_bps, 2)})}),
-      withAddresses.length ? h('div', {class: 'mut'}, withAddresses.map(m => h('div', {text: `${m.label}${IconLiterals.SEPARATOR}${m.addresses}`}))) : null,
-      h('p', {class: r?.error ? 'neg' : 'mut', text: r?.error
-        ? r.error
-        : fill(S.messages.triangular.msg.cardSummary, {found: r?.hit_count ?? 0, priced: r?.checked ?? 0, stale: r?.stale ?? 0, best: r?.best ? fmt(r.best.net_bps, 2) : S.labels.core.format.none})}),
-      h('h3', {text: S.labels.common.label.hits}), hits)});
+      h('h3', {text: S.labels.common.label.markets}), this.detailHosts.markets,
+      this.detailHosts.tokens, this.detailHosts.addresses, this.detailHosts.summary,
+      h('h3', {text: S.labels.common.label.hits}), this.detailHosts.hits),
+      onClose: () => { this.detailHosts = null; }});
+    this.refreshDetail();
   }
+
+  /** Patch the open modal from the latest push (no-op when it is closed). */
+  refreshDetail() {
+    const hosts = this.detailHosts;
+    if (!hosts || !this.data) return;
+    const {w, now} = this.data, r = w.result, markets = w.markets ?? [];
+    const withAddresses = markets.filter(m => m.addresses);                          // a DEX market is named by its tokens: show both
+    drawMarkets(hosts.markets, markets, {now, dex: markets.some(m => m.market_type === 'dex')});
+    render(hosts.tokens, markets.map(m => m.label).join(IconLiterals.ARROW) + IconLiterals.SEPARATOR + fill(S.texts.opportunities.detail.threshold, {bps: fmt(w.min_net_bps, 2)}));
+    render(hosts.addresses, ...withAddresses.map(m => h('div', {text: `${m.label}${IconLiterals.SEPARATOR}${m.addresses}`})));
+    hosts.addresses.hidden = !withAddresses.length;
+    hosts.summary.className = r?.error ? 'neg' : 'mut';
+    render(hosts.summary, r?.error ? r.error : fill(S.messages.triangular.msg.cardSummary, {found: r?.hit_count ?? 0, priced: r?.checked ?? 0, stale: r?.stale ?? 0, best: r?.best ? fmt(r.best.net_bps, 2) : S.labels.core.format.none}));
+    showTable(hosts.hits, detailOpts(r));
+  }
+
+  /** The Age column counts on from the last scan. */
+  tick(now) { if (this.detailHosts) refreshAges(this.detailHosts.markets, now); }
 }

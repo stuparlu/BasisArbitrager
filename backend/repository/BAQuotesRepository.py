@@ -44,9 +44,10 @@ def save_many(items, ts):
 
 
 def get_market(mid):
-    """One market with its pair and exchange info (same shape as watched_markets entries), or None."""
+    """One market with its pair, exchange and its latest quote (the same shape as watched_markets entries plus `bid, ask, price, bid_depth,
+    ask_depth, route, impact_bps, fetched_at`), or None."""
     with tx() as c:
-        r = c.execute(f"""{BASqlConstants.SELECT_FRAGMENT}{_MARKET_COLS}{BAPatternConstants.SPACE}{_MARKET_FROM}{BASqlConstants.WHERE_FRAGMENT_3}""", (mid,)).fetchone()
+        r = c.execute(f"""{BASqlConstants.SELECT_FRAGMENT}{_MARKET_COLS}{BAPatternConstants.COMMA_SPACE}{BASqlConstants.COLUMNS_LATEST_QUOTE}{BAPatternConstants.SPACE}{_MARKET_FROM}{BASqlConstants.JOIN_LATEST_QUOTES}{BASqlConstants.WHERE_FRAGMENT_3}""", (mid,)).fetchone()
     return dict(r) if r else None
 
 

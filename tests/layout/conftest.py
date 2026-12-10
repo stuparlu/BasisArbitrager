@@ -39,7 +39,13 @@ TOKENS = [dict(id=1, chain="solana", address="3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6v
           dict(id=2, chain="solana", address="Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", symbol="USDT", decimals=6, enabled=True, created_at=NOW, markets_count=1)]
 REPORTS = [dict(id=1, user_id=1, name="week", created_at=NOW, minutes=10080, min_net_bps=0.0, pairs=1)]
 
-TRIANGLES = dict(watches=[dict(id=1, user_id=1, exchange_id=1, exchange="bybit", start_asset="USDT", min_net_bps=5.0, enabled=True,
+TRI_MARKETS = [dict(id=11, label="BTCUSDT", market_symbol="BTCUSDT", pair="BTC/USDT", market_type="spot", exchange="bybit", addresses="",
+                    bid=99999.5, ask=100000.5, price=100000.0, bid_depth=1.0, ask_depth=1.2, fee_taker_bps=10.0, gas_bps=0.0, max_age_s=30, fetched_at=NOW - 2000),
+               dict(id=12, label="ETHBTC", market_symbol="ETHBTC", pair="ETH/BTC", market_type="spot", exchange="bybit", addresses="",
+                    bid=0.0299, ask=0.03, price=0.02995, bid_depth=2.0, ask_depth=2.5, fee_taker_bps=10.0, gas_bps=0.0, max_age_s=30, fetched_at=NOW - 2000),
+               dict(id=13, label="ETHUSDT", market_symbol="ETHUSDT", pair="ETH/USDT", market_type="spot", exchange="bybit", addresses="",
+                    bid=3003.1, ask=3003.2, price=3003.15, bid_depth=3.0, ask_depth=3.5, fee_taker_bps=10.0, gas_bps=0.0, max_age_s=30, fetched_at=NOW - 2000)]
+TRIANGLES = dict(watches=[dict(id=1, user_id=1, exchange_id=1, exchange="bybit", start_asset="USDT", min_net_bps=5.0, enabled=True, markets=TRI_MARKETS,
                                result=dict(error=None, ts=NOW, markets=3, triangles=2, checked=2, stale=0, hit_count=1, best=dict(path="USDT → BTC → ETH → USDT", net_bps=12.34),
                                            hits=[dict(path="USDT → BTC → ETH → USDT", key="1|2|3", net_bps=12.3456, gross_bps=42.5, size=1234.5678, profit=1.5242, start="USDT", age_s=0.5, lasted_s=7,
                                                       legs=[dict(market="BTCUSDT", side="buy", price=100000.5, size=1.0), dict(market="ETHBTC", side="buy", price=0.03, size=2.0), dict(market="ETHUSDT", side="sell", price=3003.1, size=3.0)])],
