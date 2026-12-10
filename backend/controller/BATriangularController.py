@@ -23,9 +23,9 @@ def add_watch(b: BATriangularNewDto, me=Depends(user)): return service.add_watch
 
 
 @router.get(BARouteConstants.Triangular.HISTORY)
-def history(tid: int, minutes: int = 1440, me=Depends(user)):
+def history(tid: int, minutes: int = 1440, points: int | None = None, from_ts: int | None = None, to_ts: int | None = None, me=Depends(user)):
     allowed(access.triangle, me, tid)
-    return service.history(tid, minutes)
+    return service.history(tid, minutes, points, from_ts, to_ts)
 
 
 @router.patch(BARouteConstants.Triangular.DETAIL)

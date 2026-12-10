@@ -10,8 +10,9 @@ One plan per layer: this file (frontend), `docs/backend/plan.md`, `docs/database
 
 1. **Dashboard shows only the collector state and its controls.** No pair or opportunity elements.
 2. **The Opportunities tab** (was Watchlist) sits right after Dashboard and has two subtabs, **Cross-Exchange** and
-   **Triangular**; adding and removing opportunities happens there. History has the same two subtabs and owns the
-   triangular history tables.
+   **Triangular**; adding and removing opportunities happens there. History has the same two subtabs and both render the SAME
+   chart panel (`views/history/panel.js`: price + net-gap charts, one window, presets/All/custom, zoom/pan, live follow); the
+   triangular subtab adds the triangles and windows tables from the same fetch.
 3. **One base card:** `pages/arbitrage/views/opportunities/opportunity-card.js` (`OpportunityCard`: persistent `el`/`head`/`body`, `setHeader`,
    `setEnabled`, `update()`/`tick()` in place, optional fold); `CrossExchangeOpportunityCard` and
    `TriangularOpportunityCard` are subclasses that load their own data. Cards are compact (title + net bps) and open a

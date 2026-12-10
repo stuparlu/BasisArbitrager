@@ -78,7 +78,7 @@ export class ButtonsLiterals {
       btn: {generate: 'Generate report', open: 'Open', hide: 'Hide', details: 'Details'},
     },
     triangular: {
-      btn: {add: 'Add', showHistory: 'Show history'},
+      btn: {add: 'Add'},
     },
   });
 }

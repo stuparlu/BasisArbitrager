@@ -191,6 +191,8 @@ class BAFieldConstants:
     ROUTE = 'route'
     ROUTER = 'router'
     ROUTES = 'routes'
+    PRICES = 'prices'
+    STATS = 'stats'
     ROUTE_PLAN = 'routePlan'
     ROUTE_SUMMARY = 'routeSummary'
     ROWS = 'rows'

@@ -57,7 +57,8 @@ Wording: "circular" and "triangular" are the same thing; UI and code say **Trian
 - `engine/exchange/` — `common/BAExchange`, `common/BARestEngine`, `common/cex/BACexExchange`, `common/dex/BADexExchange`,
   `common/dex/BADexExchangeSwapQuote`; adapters `cex/binance`, `cex/bybit`, `dex/jupiter`.
 - `engine/notifier/` — `BAWebSocketsNotifier` (fan-out, `changed`) + its client; book subscriptions push when `ts` changes.
-- `service/` — 20 modules: opportunity/watch services, `BATriangularService`, `BABooksService` (demand only: registers what
+- `service/` — 20 modules: opportunity/watch services, `BATriangularService` (its `/history` returns the same chart payload as
+  `/api/history` — `ts`/`prices`/`routes`/`best`/`stats`/`bounds`/`window` — plus the triangles/windows tables), `BABooksService` (demand only: registers what
   the UI wants and returns the store's ladders with `pending`/`age_s`), `BADashboardService`, `BALiveService`, plus
   exchanges/tokens/pairs/accounts/users/settings/database/auth/reports/history/costs/validation/collector.
 - Migrations `0001`–`0015`; applied on start-up by `BADatabaseMigration`.

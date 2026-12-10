@@ -181,6 +181,40 @@ def test_a_triangular_leg_carries_its_own_quote(client, fakes):
     assert quote["fetched_at"] is not None and quote["fee_taker_bps"] == 0.0 and quote["gas_bps"] >= 0.0
 
 
+def test_history_is_owner_checked(client):
+    """The history endpoint runs the access check (it used to 500: the repository returns dicts, the check read `.user_id`)."""
+    w = dex_triangle()
+    s, created = client.post("/api/triangular", dict(user_id=1, exchange_id=w["ex"].id, market_ids=w["ids"], min_net_bps=0))
+    assert s == 200, created
+    tid = created["id"]
+    s, d = client.get(f"/api/triangular/{tid}/history")
+    assert s == 200 and d["ts"] == [] and d["prices"] == {} and d["min_gap_bps"] == 0 and d["stats"]["points"] == 0
+    _, bob = bob_client(client)
+    assert bob.get(f"/api/triangular/{tid}/history")[0] == 403
+    assert client.get("/api/triangular/999999/history")[0] == 404
+    assert client.get(f"/api/triangular/{tid}/history?minutes=0")[0] == 400
+
+
+def test_history_returns_prices_and_net_series(client):
+    """The chart data: one mid series per leg and one net series per direction of the loop, over the same ts, plus stats and window."""
+    w = dex_triangle()
+    s, created = client.post("/api/triangular", dict(user_id=1, exchange_id=w["ex"].id, market_ids=w["ids"], min_net_bps=0))
+    assert s == 200, created
+    tid, now = created["id"], H.now_ms()
+    rows = []
+    for i in range(5):
+        ts = now - (5 - i) * 10_000
+        for mid, (bid, ask) in zip(w["ids"], ((100.0, 100.5), (0.0099, 0.0101), (1.0, 1.02))): rows.append((mid, ts, bid, ask))
+    H.history_many(rows)
+    s, d = client.get(f"/api/triangular/{tid}/history?minutes=60")
+    assert s == 200 and len(d["ts"]) == 5 and sorted(d["prices"]) == ["SOL/USDC", "WBTC/SOL", "WBTC/USDC"]
+    assert all(len(x) == 5 for x in d["prices"].values()) and len(d["routes"]) == 2 and all(len(x) == 5 for x in d["routes"].values())
+    assert d["stats"]["points"] == 5 and d["stats"]["raw_points"] == 5 and d["stats"]["from_ts"] == d["ts"][0]
+    assert d["prices"]["SOL/USDC"][0] == pytest.approx(100.25) and d["bounds"]["last_ts"] is not None
+    s, d2 = client.get(f"/api/triangular/{tid}/history?from_ts={now - 30_000}&to_ts={now}")       # an explicit window, like the cross chart
+    assert s == 200 and len(d2["ts"]) == 3 and d2["window"]["to_ts"] == now
+
+
 def test_a_dex_triangle_must_still_close_a_loop(client):
     w = dex_triangle()
     s, r = client.post("/api/triangular", dict(user_id=1, exchange_id=w["ex"].id, market_ids=[w["ids"][0], w["ids"][0], w["ids"][1]], min_net_bps=0))

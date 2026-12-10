@@ -56,6 +56,15 @@ TRIANGLES = dict(watches=[dict(id=1, user_id=1, exchange_id=1, exchange="bybit",
                           dict(id=2, user_id=1, exchange_id=1, exchange="bybit", start_asset=None, min_net_bps=0.0, enabled=False, result=None)])
 TRI_WATCHES = [dict(w, result=None) for w in TRIANGLES["watches"]]
 DASHBOARD["triangles"] = TRIANGLES
+# The Triangular History subtab renders the shared chart panel: the same series shape as /api/history, plus its own tables.
+TRI_HISTORY = dict(watch=TRI_WATCHES[0], markets=3, samples=2,
+                   triangles=[dict(path="USDT → BTC → ETH → USDT", key="1|2|3", legs=["BTCUSDT", "ETHBTC", "ETHUSDT"], samples=2, hits=1,
+                                   max_net_bps=12.35, avg_net_bps=4.0, first_seen=NOW - 60000, last_seen=NOW, available_s=20.0, longest_s=10.0,
+                                   windows=[dict(start_ts=NOW - 40000, end_ts=NOW, max_net_bps=12.35, duration_s=20.0)])],
+                   ts=[NOW - 60000, NOW], prices={"BTCUSDT": [100000.5, 100001.5], "ETHBTC": [0.03, 0.0301], "ETHUSDT": [3003.1, 3003.2]},
+                   routes={"USDT → BTC → ETH → USDT": [11.0, 12.35], "USDT → ETH → BTC → USDT": [-77.0, -78.5]}, best=[11.0, 12.35], min_gap_bps=5.0,
+                   stats=dict(points=2, raw_points=2, from_ts=NOW - 60000, to_ts=NOW, max_net=12.35, min_net=11.0, pct_above=100.0),
+                   bounds=dict(first_ts=NOW - 60000, last_ts=NOW), window=dict(from_ts=NOW - 3600000, to_ts=NOW))
 ROUTES = {"auth/me": ME, "users": USERS, "exchanges": EXCHANGES, "tokens": TOKENS, "pairs": PAIRS, "watchlist": WATCH, "accounts": ACCOUNTS, "reports": REPORTS,
           "state": STATE, "info": dict(version="test"), "settings": _settings(),
           "database": dict(engine="postgres", size_bytes=1048576, rows={"quote_history": 10, "users": 2}, connections=dict(limit=20, used=1)),
@@ -67,6 +76,7 @@ def api_stub(route):
     body = ROUTES.get(path)
     if path.endswith("/history") and path.startswith("markets/"): body = dict(ts=[NOW - 60000, NOW], mid=[100.0, 101.0], raw_points=2)
     if path == "history": body = dict(ts=[NOW - 60000, NOW], prices={"binance spot": [100.0, 101.0]}, routes={"r": [1.0, 2.0]}, bounds=dict(first_ts=NOW - 60000, last_ts=NOW), stats=dict(raw_points=2, points=2), min_gap_bps=1)
+    if path.startswith("triangular/") and path.endswith("/history"): body = TRI_HISTORY
     if path.endswith("/book") and path.startswith("markets/"): body = dict(kind="orderbook", ts=NOW, cached=False, bids=[[100.0, 1.0]], asks=[[101.0, 1.0]], market=dict(pair="BTC/USDT", exchange="binance", market_type="spot", market_symbol="BTCUSDT"), summary=dict(bid=100.0, ask=101.0, mid=100.5, spread_bps=99.0))
     if body is None: body = [] if route.request.method == "GET" else {}
     route.fulfill(status=200, content_type="application/json", body=json.dumps(body))

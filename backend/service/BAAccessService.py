@@ -43,4 +43,4 @@ def report(me, rid):
 
 def triangle(me, tid):
     t = triangles.get(tid)
-    if t: _owner(me, t.user_id)
+    if t: _owner(me, t[BAFieldConstants.USER_ID])

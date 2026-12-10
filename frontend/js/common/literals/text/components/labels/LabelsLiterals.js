@@ -118,10 +118,8 @@ export class LabelsLiterals {
       stat: {pairsWithArbitrage: 'Pairs with arbitrage', samples: 'Samples', threshold: 'Threshold'},
     },
     triangular: {
-      period: {hour: 'last hour', hours6: 'last 6 hours', hours24: 'last 24 hours', days7: 'last 7 days'},
       label: {
         foundAtNet: 'Found at net ≥ (bps)',
-        watch: 'Watch',
         leg1: 'Leg 1 (its quote asset is the start)',
         leg2: 'Leg 2',
         leg3: 'Leg 3',
