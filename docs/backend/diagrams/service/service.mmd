@@ -13,7 +13,7 @@ flowchart LR
 
     subgraph TRADE["opportunity read models"]
         S_WATCH["BAWatchlistService.py<br/>list_watchlist · add_watch<br/>patch_watch · delete_watch"]
-        S_TRI["BATriangularService.py<br/>_num · _leg · _markets · _view<br/>list_watches · view · exchange_options<br/>add_watch · patch_watch · delete_watch · history"]
+        S_TRI["BATriangularService.py<br/>_num · _markets<br/>list_watches · view · exchange_options<br/>add_watch · patch_watch · delete_watch<br/>history: chart series (ts/prices/routes/best/stats/bounds) + triangles/windows tables"]
         S_DASH["BADashboardService.py<br/>_edges · route_net · _routes<br/>_live · watch_view · dashboard"]
         S_EV["BAEventsService.py<br/>list_events · mark_seen"]
         S_HIST["BAHistoryService.py<br/>_window · market_history · history"]

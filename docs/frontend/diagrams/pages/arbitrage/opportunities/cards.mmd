@@ -14,17 +14,29 @@ classDiagram
     }
     class CrossExchangeOpportunityCard {
         +object data
+        +object detailHosts
         +Element mini
-        +update(w, now, dex)
-        +detail() modal
-        +tick()
+        +update(w, {now, dex})
+        +detail() opens the modal, onClose clears detailHosts
+        +refreshDetail() patches the open modal from the push
+        +tick(now) ages
     }
     class TriangularOpportunityCard {
         +object data
+        +object detailHosts
         +Element mini
-        +update(w)
-        +detail() modal
+        +update(w, {now})
+        +detail() Markets table, token line, addresses, summary, hits
+        +refreshDetail() patches the open modal from the push
+        +tick(now) ages
+    }
+    class MarketsTable {
+        +marketOpts(rows, now, dex)
+        +drawMarkets(host, rows, now, dex)
+        +refreshAges(host, now)
     }
 
     OpportunityCard <|-- CrossExchangeOpportunityCard
     OpportunityCard <|-- TriangularOpportunityCard
+    CrossExchangeOpportunityCard ..> MarketsTable : markets table and its ages
+    TriangularOpportunityCard ..> MarketsTable : legs table and its ages

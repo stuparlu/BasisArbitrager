@@ -18,8 +18,12 @@ flowchart TB
     V_OPP --> V_TRI["views/opportunities/triangular/index.js<br/>subtab view"]
     V_HIST --> H_X["views/history/cross-exchange/index.js"]
     V_HIST --> H_TRI["views/history/triangular/index.js"]
+    H_X --> CHART["views/history/panel.js<br/>HistoryPanel: watch/range/from-to toolbar<br/>both charts · one window · zoom/pan · live follow"]
+    H_TRI --> CHART
     V_OPP --> C_CROSS["views/opportunities/cross-exchange/card.js"]
     V_TRI --> C_TRI["views/opportunities/triangular/card.js"]
+    C_CROSS --> MKT["views/opportunities/markets-table.js<br/>marketOpts · drawMarkets · refreshAges"]
+    C_TRI --> MKT
 
     ADMIN --> A_GEN["views/general.js"]
     ADMIN --> A_USERS["views/users.js"]

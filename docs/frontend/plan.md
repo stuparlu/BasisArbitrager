@@ -80,9 +80,11 @@ One plan per layer: this file (frontend), `docs/backend/plan.md`, `docs/database
   stats), `inputs/` (form, dropdown, password-form, `fields/`), `display/` (data-table, chart + its `viewport.js` maths, order-book, settings-card),
   `feedback/` (dialog, toast, collector-status), `shell/` (sidebar, tabs).
 - **Every Arbitrage view is a folder** with `index.js`; a view that owns subtabs gives each its own subfolder with its own
-  `View` (`index.js`) and, where it has one, its card. So `views/history/` = `index.js` (tab chrome) +
-  `cross-exchange/index.js` (charts, window, auto-refresh) + `triangular/index.js` (triangles/windows tables), and
-  `views/opportunities/` = `index.js` + `opportunity-card.js` + `cross-exchange/{index.js, card.js}` +
+  `View` (`index.js`) and, where it has one, its card. So `views/history/` = `index.js` (tab chrome) + `panel.js`
+  (`HistoryPanel`: toolbar, window, presets, zoom/pan, live follow — the SAME panel in both subtabs) +
+  `cross-exchange/index.js` and `triangular/index.js` (each renders the panel and the triangular one adds its
+  triangles/windows tables from the same fetch), and `views/opportunities/` = `index.js` + `opportunity-card.js` +
+  `markets-table.js` (the one markets table both detail modals draw) + `cross-exchange/{index.js, card.js}` +
   `triangular/{index.js, card.js}`; the single-concern views (`dashboard/`, `events/`, `live/`, `pairs/`) are folders with
   just `index.js`. The Triangular subtab of History no longer lives in the Opportunities view.
 - **Page-owned parts** live inside the page: `pages/arbitrage/views/opportunities/` is the Opportunities tab — `index.js`
