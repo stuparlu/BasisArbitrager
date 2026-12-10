@@ -1,20 +1,24 @@
 flowchart TB
-    S["strings.js<br/>export const S<br/>export const fill(text, params)"]
-    S --> NAV["nav<br/>brand · pages · tabs"]
-    S --> COMMON["common<br/>label · btn · msg · unit · confirm"]
-    S --> APP["app<br/>brand · version · loggedInAs<br/>logout · connectionLost · refused"]
-    S --> LOGIN["login<br/>label · btn · msg · title · note"]
-    S --> COMPONENTS["components<br/>badge · button · card · table<br/>fields · dialog · toast · chart<br/>feedState · orderBook"]
-    S --> CORE["core<br/>format · socket"]
-    S --> DASH["dashboard<br/>col · msg · badge · tip · empty"]
-    S --> WATCH["watchlist<br/>label · btn · title · note · col · msg · confirm"]
-    S --> OPP["opportunities<br/>subtab · empty"]
-    S --> EVENTS["events<br/>title · label · btn · note · col · status · type · empty · msg"]
-    S --> TRI["triangular<br/>period · label · btn · title · note · col · status · empty · msg"]
-    S --> HIST["history<br/>label · btn · col · msg · empty · note"]
-    S --> PAIRS["pairs<br/>label · btn · col · msg · empty · note"]
-    S --> LIVE["live<br/>label · btn · col · msg · empty · note"]
-    S --> REPORTS["reports<br/>label · btn · title · col · stat · period · sort · msg · confirm · empty"]
-    S --> ADMIN["admin<br/>general · users · exchanges · tokens · accounts · settings · account"]
-    S --> ERRORS["errors<br/>one key path per backend coded error"]
-    S --> FILL["fill(text, params)<br/>{name} substitution"]
+    S["common/literals/index.js — the single import point<br/>export const S (one property per KIND)<br/>export { fill }"]
+    S --> TEXT["common/text/<br/>TextMessage (String + key + .fill(params))<br/>TextGroup (nested dict → frozen namespace)<br/>fill(text, params)"]
+    subgraph APP["errors — literals/errors/"]
+        ERRORS["literals/errors/ErrorsLiterals.js<br/>S.errors.&lt;group&gt;.&lt;key&gt; (157)<br/>one key path per backend coded error"]
+        MESSAGES["literals/text/messages/MessagesLiterals.js<br/>S.messages.… (155)<br/>msg · confirm · prompt · tip"]
+    end
+    subgraph COMPONENTS["text — literals/text/ (messages + component kinds)"]
+        TITLES["text/components/titles/TitlesLiterals.js<br/>S.titles.&lt;screen&gt;.&lt;group&gt;.&lt;key&gt; (143)<br/>col · cols · title · pages · tabs · subtab · brand"]
+        BUTTONS["text/components/buttons/ButtonsLiterals.js<br/>S.buttons.… (52)<br/>btn groups, dialog buttons, close"]
+        LABELS["text/components/labels/LabelsLiterals.js<br/>S.labels.… (112)<br/>label · unit · format · range · period · sort · stat"]
+        NOTES["text/components/notes/NotesLiterals.js<br/>S.notes.… (26)<br/>note groups"]
+        EMPTY["text/components/empty/EmptyLiterals.js<br/>S.empty.… (20)<br/>empty-state texts"]
+        PLACE["text/components/placeholders/PlaceholdersLiterals.js<br/>S.placeholders.… (16)<br/>placeholder · choose"]
+        BADGES["text/components/badges/BadgesLiterals.js<br/>S.badges.… (20)<br/>badge · status · type"]
+        TEXTS["text/components/texts/TextsLiterals.js<br/>S.texts.… (3)<br/>the catch-all: texts that are none of the kinds"]
+    end
+    S --> APP
+    S --> COMPONENTS
+    FILL["fill(text, params) / text.fill(params)<br/>{name} substitution; a missing value stays visible"]
+    TEXT --- FILL
+    RULE["the kind is set by a CONTAINER (col, btn, msg, label …),<br/>never by a leaf that shares a group's name;<br/>the old group name stays in the path, so no collisions"]
+    S --- RULE
+    TEST["tests/frontend/strings.test.mjs<br/>every S.… reference resolves, no unused key"] -.-> S

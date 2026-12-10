@@ -1,12 +1,13 @@
-/* core/dom.js patch(): a display-only tree is updated in place (same nodes, new text/attributes), replaced only where its shape changes;
+/* core/dom/patch.js patch(): a display-only tree is updated in place (same nodes, new text/attributes), replaced only where its shape changes;
  * the order book uses it so a pushed book keeps the scroll position of what the user is reading. */
 import { JSDOM } from 'jsdom';
 const dom = new JSDOM('<!doctype html><body></body>', {url: 'http://app.test/', pretendToBeVisual: true});
 const g = globalThis;
 for (const k of ['window', 'document', 'location', 'HTMLElement', 'Node']) Object.defineProperty(g, k, {value: dom.window[k], configurable: true, writable: true});
 Object.defineProperty(g, 'navigator', {value: dom.window.navigator, configurable: true});
-const {h, patch} = await import('../../frontend/js/core/dom.js');
-const {OrderBook} = await import('../../frontend/js/components/order-book.js');
+const {h} = await import('../../frontend/js/core/dom/build.js');
+const {patch} = await import('../../frontend/js/core/dom/patch.js');
+const {OrderBook} = await import('../../frontend/js/components/display/order-book.js');
 let bad = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad = 1; };
 
 const tree = n => h('div', {class: 'a'}, h('table', {class: 'bk'}, ...[...Array(n)].map((_, i) => h('tr', {class: i % 2 ? 'ask' : 'bid'}, h('td', {text: `p${i}`}), h('td', {}, h('span', {text: `q${i}`}))))));

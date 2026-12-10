@@ -122,7 +122,7 @@ def test_no_string_literal_lives_outside_the_constants():
 
 
 def test_every_error_key_has_a_frontend_text_with_the_same_placeholders():
-    js = "import('./frontend/js/strings.js').then(m => console.log(JSON.stringify(m.S.errors)))"
+    js = "import('./frontend/js/common/literals/index.js').then(m => console.log(JSON.stringify(m.S.errors)))"
     out = subprocess.run(["node", "--input-type=module", "-e", js.replace("./frontend", str(ROOT / "frontend"))], capture_output=True, text=True, check=True).stdout
     def flat(tree, path=""):
         for k, v in tree.items():

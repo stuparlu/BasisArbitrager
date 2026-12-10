@@ -13,6 +13,7 @@ BASE = os.environ.get("TEST_BASE_URL", "http://frontend:8080").rstrip("/")
 WS_URL = BASE.replace("http", "ws", 1) + "/api/ws"
 ADMIN_USER = os.environ.get("TEST_ADMIN_USER", "admin")
 ADMIN_PW = os.environ.get("TEST_ADMIN_PASSWORD", "")
+CHANGED_PW = ADMIN_PW + "-e2e-password-1"                              # fixed (not random) and long enough for auth.password_min_len: a clone that keeps running stays usable
 SETTING_KEYS = ("collector.enabled", "collector.interval_s", "book.max_depth")
 
 
@@ -51,15 +52,18 @@ class Stack:
 @pytest.fixture(scope="session")
 def stack():
     if not ADMIN_PW: pytest.skip("set TEST_ADMIN_PASSWORD in docker/.env to run the live checks against the running stack")
-    admin = requests.Session()
-    r = admin.post(f"{BASE}/api/auth/login", json={"login": ADMIN_USER, "password": ADMIN_PW})
-    if r.status_code != 200: pytest.fail(f"cannot log in to {BASE} as {ADMIN_USER}: HTTP {r.status_code} {r.text[:100]} (TEST_ADMIN_USER / TEST_ADMIN_PASSWORD)")
+    admin, pw, why = requests.Session(), ADMIN_PW, ""
+    for candidate in (ADMIN_PW, CHANGED_PW):                              # a clone that already ran the suite carries CHANGED_PW
+        r = admin.post(f"{BASE}/api/auth/login", json={"login": ADMIN_USER, "password": candidate})
+        if r.status_code == 200: pw = candidate; break
+        why = f"HTTP {r.status_code} {r.text[:100]}"
+    else:
+        pytest.fail(f"cannot log in to {BASE} as {ADMIN_USER}: {why} (TEST_ADMIN_USER / TEST_ADMIN_PASSWORD, or a clone left by an older run)")
     me = admin.get(f"{BASE}/api/auth/me")
     if me.status_code == 200 and me.json().get("must_change_password"):
-        # the test clone seeds its administrator from ADMIN_PASSWORD, which always starts as `must_change_password` (a fresh stack);
-        # the new one is generated, so it is independent of the length/rules of TEST_ADMIN_PASSWORD
-        new_pw = "e2e-" + uuid.uuid4().hex[:12] + "-1"
-        admin.post(f"{BASE}/api/auth/password", json={"current_password": ADMIN_PW, "new_password": new_pw}).raise_for_status()
+        # the test clone seeds its administrator from ADMIN_PASSWORD and always starts as `must_change_password`; the second password is
+        # FIXED (not random) so a clone that keeps running between two runs is still usable
+        admin.post(f"{BASE}/api/auth/password", json={"current_password": pw, "new_password": CHANGED_PW}).raise_for_status()
     name, pw0, pw1 = "e2e-" + uuid.uuid4().hex[:8], "e2e-first-password-1", "e2e-final-password-2"
     r = admin.post(f"{BASE}/api/users", json={"username": name, "password": pw0, "is_admin": True}); r.raise_for_status(); uid = r.json()["id"]
     first = requests.Session(); first.post(f"{BASE}/api/auth/login", json={"login": name, "password": pw0}).raise_for_status()

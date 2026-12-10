@@ -12,7 +12,7 @@ One plan per layer: this file (frontend), `docs/backend/plan.md`, `docs/database
 2. **The Opportunities tab** (was Watchlist) sits right after Dashboard and has two subtabs, **Cross-Exchange** and
    **Triangular**; adding and removing opportunities happens there. History has the same two subtabs and owns the
    triangular history tables.
-3. **One base card:** `components/opportunity-card.js` (`OpportunityCard`: persistent `el`/`head`/`body`, `setHeader`,
+3. **One base card:** `pages/arbitrage/views/opportunities/opportunity-card.js` (`OpportunityCard`: persistent `el`/`head`/`body`, `setHeader`,
    `setEnabled`, `update()`/`tick()` in place, optional fold); `CrossExchangeOpportunityCard` and
    `TriangularOpportunityCard` are subclasses that load their own data. Cards are compact (title + net bps) and open a
    detail modal with the full markets/routes or hits; a card is 440 px grid minimum, the modal 80 vw wide; negative net
@@ -20,24 +20,70 @@ One plan per layer: this file (frontend), `docs/backend/plan.md`, `docs/database
 4. **Triangular = three markets of ONE exchange, any market type** (spot, perp, dex): the add form lists every enabled
    exchange and every enabled market of the chosen venue, and validates a closed loop. Legs are chosen by the user — there
    is no "suggest legs" action.
-5. **Strings:** `frontend/js/strings.js` exports a frozen `S`, grouped by category, read by property (`S.nav.dashboard`).
-   No user-visible literal in frontend code: add the text to `strings.js` first. Every backend error key must exist here
-   with the same placeholders; `tests/frontend/strings.test.mjs` checks that every `S.*` reference resolves and no key is
-   unused.
+5. **Strings:** the texts live under `frontend/js/common/literals/`, **one module per KIND**. The app-level kinds sit
+   at the top — `errors/ErrorsLiterals.js`, `messages/MessagesLiterals.js` — and the UI-element kinds under
+   `components/<kind>/`: `titles/`, `buttons/`, `labels/`, `notes/`, `empty/`, `placeholders/`, `badges/`, `texts/`
+   (catch-all), each `static <kind> = new TextGroup(<kind>, {…})`, read as `S.<kind>.<screen>.<group>.<key>`
+   (`S.titles.dashboard.col.market`, `S.messages.admin.users.msg.renamed`, `S.errors.auth.notLoggedIn`), never a literal.
+   The kind is set by a container (`col`, `title`, `btn`, `msg`, `label`, …), never by a leaf that happens to share a
+   group's name; the old group name is kept in the path so two groups with the same leaf do not collide.
+   `common/literals/index.js` is only the single import point (`S` + `fill`). Machinery in `common/text/`: `TextMessage extends String`
+   (carries its key, `.fill(params)`) and `TextGroup` (nested dict → frozen namespace, lists frozen too). No user-visible
+   literal in frontend code: a new text is a new key in the kind module first. Every backend error key must exist here with
+   the same placeholders; `tests/frontend/strings.test.mjs` checks that every `S.*` reference resolves and no key is unused.
+   A missing key is `undefined` here (the test is the guard, there is no import-time throw like the backend): one text
+   object per key would need a `Proxy`, which breaks `JSON.stringify`/devtools for the parity test.
 6. **DEX markets look and behave like CEX markets**; there is no DEX-specific card.
 7. **A push must not reset scroll or typed text**; tables scroll inside their own wrapper; layout and jsdom tests are
    updated in the same pass as the view.
-8. Views are `View`/`Page` subclasses (`core/view.js`, `core/page.js`): `show()` restarts and calls `onShow()`, `hide()`
+8. Views are `View`/`Page` subclasses (`core/view/view.js`, `core/view/page.js`): `show()` restarts and calls `onShow()`, `hide()`
    stops and calls `onHide()`. Components are functions; form fields are classes.
 
 ## 2. What exists (0.22.2)
 
 - Pages: `pages/arbitrage/` (Dashboard, Opportunities cross + triangular, Events, History, Live), `pages/admin/`
-  (General, Users, Exchanges, Tokens, Accounts, Account, Settings, Database), `pages/login`, `pages/pairs`, `pages/reports`.
-- `core/`: `socket.js` (one browser↔backend socket, topics `changed`, `state`, `dashboard`, `live`…), `view.js`, `page.js`,
-  `api.js`, `life.js`, `dom.js`, `format.js`.
-- Cards and components: `components/opportunity-card.js` base, `pages/arbitrage/cards/{cross-exchange,triangular}.js`,
-  `components/{button,card,table,modal,chart}.js`, form fields under `components/fields/`.
+  (General, Users, Exchanges, Tokens, Accounts, Account, Settings, Database), `pages/authentication/` (login), `pages/pairs`, `pages/reports`.
+- `common/`: `text/` (`TextMessage`, `TextGroup`, `fill`) and `literals/` — app-level kinds `errors/`, `messages/` at the
+  top, UI-element kinds under `literals/components/` (titles, buttons, labels, notes, empty, placeholders, badges, texts);
+  `common/literals/index.js` assembles `S` from them.
+- `api/` (split 9 Dec): **one class sends** — `transport/index.js` holds `class Transport` + `transport`, the only module in the UI
+  that calls `fetch` (`get(path, query)`, `post`, `patch`, `put`, `delete`, `upload(path, file)`, `url(path)`,
+  `request(path, opt)`, `onUnauthorized(fn)`, and `errorText` for the key→text mapping). **Everything else only describes** — one
+  module per backend RESOURCE, each function one line of method + path + payload, no fetch and no error handling — **grouped the
+  way the UI is**: `arbitrage/` (`dashboard` = dashboard + history, `events`, `markets`, `pairs`, `triangular`, `watchlist`) and
+  `administration/` (`accounts`, `database`, `exchanges`, `settings`, `tokens`, `users`) — several peers each, named files. Every
+  other group is a folder with its own `index.js` named after the backend controller that answers it: `authentication/` (login
+  flow), `collector/` (state · refresh · the on/off switch), `system/` (the app info) and `reports/`. `index.js` is the single import
+  point, so pages still call `api.<resource>.<action>()` with an unchanged shape. Paths stay in `ApiRouteLiterals`;
+  `literals.test.mjs` fails on a hand-built path in `api/` and on a `fetch(` outside `api/transport/index.js`.
+- `core/` (restructured 9 Dec): a FOLDER groups peers of one kind (never a single file — a lone concern stays a file, the backend's
+  `common/` rule), files are named after the class they hold, and a thing that owns state is a class with its ONE instance at the
+  bottom of its module.
+  - `dom/` (`query.js`: `$`, `$$` | `build.js`: `esc`, `append`, `h`, `clear`, `render` | `patch.js`: `patch`, private `sync`);
+  - `view/` — the lifecycle-bound base layer: `view.js` (`View`), `page.js` (`Page`), `lifecycle.js` (`Lifecycle`, one per view:
+    `every`, `live`, `changed`, `on`, `stop`);
+  - `state/` — server-owned state cached in the tab: `session.js` (`Session` + `session`: `me`, `users`, `activeId`, `isAdmin`,
+    `setMe`, `refreshUsers`, `onChange`), `settings.js` (`Settings` + `settings`: `load`, `get`, `ms`);
+  - `connection/` — the one live transport, its entry `index.js` (class `Socket` + `socket`: `start`, `stop`, `connected`,
+    `onStatus`, `onUnauthorized`, `subscribe`, private `_keyOf`/`_send`/`_dispatch`/`_open`).
+
+  Nothing else is core: the chart's axis maths (`zoomView`, `panView`, `atRightEdge`) sits with the chart that uses it, in
+  `components/display/viewport.js`, and value/time formatting (`fmt`, `fmtQty`, `fmtTime`, `fmtBytes`, `shortSymbol`) is
+  framework-free display help shared by pages and components, so it is `common/format/index.js`.
+- **Shared components** (`components/`, only what two or more pages use; step 30): `primitives/` (badge, button, card,
+  stats), `inputs/` (form, dropdown, password-form, `fields/`), `display/` (data-table, chart + its `viewport.js` maths, order-book, settings-card),
+  `feedback/` (dialog, toast, collector-status), `shell/` (sidebar, tabs).
+- **Every Arbitrage view is a folder** with `index.js`; a view that owns subtabs gives each its own subfolder with its own
+  `View` (`index.js`) and, where it has one, its card. So `views/history/` = `index.js` (tab chrome) +
+  `cross-exchange/index.js` (charts, window, auto-refresh) + `triangular/index.js` (triangles/windows tables), and
+  `views/opportunities/` = `index.js` + `opportunity-card.js` + `cross-exchange/{index.js, card.js}` +
+  `triangular/{index.js, card.js}`; the single-concern views (`dashboard/`, `events/`, `live/`, `pairs/`) are folders with
+  just `index.js`. The Triangular subtab of History no longer lives in the Opportunities view.
+- **Page-owned parts** live inside the page: `pages/arbitrage/views/opportunities/` is the Opportunities tab — `index.js`
+  (tab chrome + which subtab, no data), `opportunity-card.js` (base), and one folder per subtab:
+  `cross-exchange/{index.js (CrossExchangeView), card.js}` and `triangular/{index.js (TriangularView), card.js}`.
+  Both subtabs are `View` subclasses owning their own lifecycle — only the visible one is subscribed. The page heading's
+  `(user)` is filled by the parent. Rule: one consumer = the page owns it; two or more = `components/`.
 - Live page: a book the cycle has not fetched yet says so in the table (`live.msg.bookPending`), the toolbar prints the
   book's age (`live.msg.bookAge`), and a book error from the pushed `state.errors` replaces the table.
 
@@ -51,19 +97,114 @@ One plan per layer: this file (frontend), `docs/backend/plan.md`, `docs/database
 | 6 | Watchlist → **Opportunities** right after Dashboard; Cross-Exchange subtab holds the cards moved off the Dashboard; Dashboard is collector state only; DEX cycles card and its strings deleted | 0.20 |
 | 9 | `TriangularOpportunityCard` + Triangular subtab (`#arbitrage/opportunities/triangular`), three-market add form, watches table, history | 0.20 |
 | 10 | Events view: list, unread-only filter, unread counter, mark all seen; refreshed from the dashboard push | 0.20 |
-| 13 | **exchange streams removal**: `components/feed-state.js` deleted; Live feeds card, exchange Websocket column, websocket-limits card, the `feed` key prefix, the cross-card Source column, `api.feeds` and ~25 texts gone; `core/socket.js` and every push topic untouched | 0.21.0 |
+| 13 | **exchange streams removal**: `components/feed-state.js` deleted; Live feeds card, exchange Websocket column, websocket-limits card, the `feed` key prefix, the cross-card Source column, `api.feeds` and ~25 texts gone; `core/connection/index.js` and every push topic untouched | 0.21.0 |
 | 16 | Live page shows the book's pending state, its age and a book error from `state.errors` (`bookPending`, `bookAge`); dead `noFetcher`/`fetchFailed` removed | 0.22.0 |
 | 19 | triangular add form loses the spot filter and the cex-only exchange list: any enabled exchange, any enabled market of the venue (`triangular.needSpot`/`needCex` deleted) | 0.22.2 |
+| 20 | **strings split**: texts under `js/common/literals/` as one module per KIND, kind-first key paths (`S.titles.dashboard.col.market`), machinery `js/common/text/` (`TextMessage` + `TextGroup` + `fill`), `common/literals/index.js` is only the import point; all 693 references rewritten mechanically; `errorText` and the Dashboard Collecting button made boxed-String safe | working tree |
+| 20b | text modules moved under `literals/text/` (`text/messages/`, `text/components/<kind>/`); `errors/` stays a sibling of `text/`; keys untouched, only the barrel's import paths and the `TextGroup` import depth changed | working tree |
+| 30 | **components categorized by sharing**: `components/{primitives,inputs(with fields/),display,feedback,shell}` hold only what two or more pages use; page-owned parts stay in the page — the Opportunities tab is now a folder `pages/arbitrage/views/opportunities/{index.js, opportunity-card.js, cross-exchange/card.js, triangular/index.js, triangular/card.js}`; imports rewritten by path resolution, test imports updated; `diagrams/components/components.mmd` rewritten, cards/fields diagrams follow the code | working tree |
 
 ## 4. Open work
 
 1. Card clean-up (summary line, fewer columns, filters) and the class rework of the rest of the frontend, in small steps,
-   each agreed before it starts.
+   each agreed before it starts. Strings are done (step 20); the next structural step is the file/class names of
+   `components/`, `core/` and `pages/` (one class per file, PascalCase), with the diagram approved before any file moves.
 2. The detail modal / sizing rules above were built but are still only statically checked (jsdom covers behaviour, the
    layout suite covers alignment and no sideways scrolling — the modal itself wants a real look in the browser).
+3. **The literal programme (§5)** — texts are done; routes, icons, vocabulary, numbers, colours and CSS values are not.
+   Its steps run one at a time, in the order below.
 
-## 5. Rules that stay
+## 5. Literal programme — target structure and what is not categorized yet (measured at step 20)
+
+His order: **all literals**, not only texts. `S` holds texts only — an id, a route, an icon, a number or a colour never
+goes into it. `errors` stays its own module (a coded API error path shared with the backend, not UI text).
+
+```
+js/common/
+  text/                              machinery: TextMessage, TextGroup, fill
+  literals/
+    errors/ErrorsLiterals.js         S.errors.<group>.<key>  (157)
+    text/                            every other TEXT literal
+      messages/MessagesLiterals.js   S.messages.…  (155)  msg · confirm · prompt · tip
+      components/<kind>/…            S.<kind>.…    titles, buttons, labels, notes, empty, placeholders, badges, texts
+    icons/IconLiterals.js            glyphs by role
+    routes/RouteLiterals.js          page ids, view ids, hrefs, DEFAULT_VIEW, LEGACY, MOVED_TO_ADMIN, '#'
+    routes/ApiRouteLiterals.js       the 33 API paths; every api/<resource>.js builds its URLs from them
+    vocabulary/VocabularyLiterals.js socket topics, `what` values, settings keys, close codes
+    colours/ColourLiterals.js        every JS colour (series palette; axis/text colours read the CSS tokens)
+    dimensions/DimensionLiterals.js  every JS px size: margins, radii, line widths, font size, DataTable widths/minWidths
+    counts/CountLiterals.js          counts and caps: chart ticks, point threshold
+    ratios/RatioLiterals.js          fractions: y padding, zoom steps, backoff jitter
+    time/TimeLiterals.js             every ms/s value (ping, silence, backoff, toasts, ticks, refetch, chart minSpan)
+css/literals.css                     CSS-owned numbers + colour tokens + the breakpoint values
+```
+
+Numbers are filed by KIND, not by the component that uses them (the backend's `BADatabaseLiterals`/`BAHttpLiterals`
+precedent): the chart reads `ColourLiterals.SERIES`, `DimensionLiterals.PLOT_LEFT`, `CountLiterals.CHART_TICKS`,
+`RatioLiterals.ZOOM_STEP`, `TimeLiterals.CHART_MIN_SPAN` — four modules, no `ChartLiterals`.
+
+| family | where it lives today | size (measured) | target |
+| --- | --- | --- | --- |
+| user-visible text | `S` (kind modules) | 707, 10 kinds | **DONE** (step 20); the files move under `text/` in step 20b |
+| page ids, hrefs, old URLs | `app.js` 15–17, 20–22, 34, 54–56; `pages/*/index.js` | 9 legacy rows, 3 moved-to-admin ids, 3 page ids + 3 hrefs, 13 view ids + 2 `DEFAULT_VIEW`, the `#` prefix | `literals/routes/RouteLiterals.js` |
+| API paths | `api/` (one module per resource) | 33 | `literals/routes/ApiRouteLiterals.js` — no exception |
+| icons / glyphs | `app.js` nav + most views | 13 distinct, 99 occurrences (`·`×40, `–`×20, `…`×10, `●`×6, `—`×5, `✕`×4, `→`×4, `≥`×3, `▾`×2, `▸`×2, `⚙`, `▤`, `⇄`) | `literals/icons/IconLiterals.js` |
+| push + settings vocabulary | `app.js:63`, `core/view/lifecycle.js`, views, `core/state/settings.js` callers | 4 topics, 12 `what` values, 4 setting keys, 2 close codes (4401, 4403) | `literals/vocabulary/VocabularyLiterals.js` |
+| time numbers | `core/connection/index.js`, `components/toast.js`, `app.js:48`, `pages/admin/views/general.js`, `views/history.js`, `views/dashboard.js` | ~12 (ping 20 s, silence 50 s, backoff 500 ms→15 s, banner 1.5 s, toast 3.5/8 s, reload 1.2 s, refetch 250 ms, tick 1 s, chart `minSpan` 30 s) | `literals/time/TimeLiterals.js` |
+| px sizes in JS | `showTable`/`DataTable` callers, `pages/arbitrage/cards/*`, `components/chart.js` | 38 `width`/`minWidth` values + plot margins L66 R12 T8 B24, point radius 2.2, line width 1.6, font 11px | `literals/dimensions/DimensionLiterals.js` |
+| counts and caps in JS | `components/chart.js` | tick count 4, "draw points under 60" | `literals/counts/CountLiterals.js` |
+| fractions in JS | `components/chart.js`, `components/display/viewport.js`, `core/connection/index.js` | y padding 0.08, zoom steps 0.03 / 0.0015, backoff jitter 0.7/0.6 | `literals/ratios/RatioLiterals.js` |
+| colours in JS | `components/chart.js` | 8 series colours + 2 axis colours that duplicate CSS tokens | `literals/colours/ColourLiterals.js`; the axis/text colours read the CSS tokens |
+| CSS numbers | 16 stylesheets | 213 `px`; ~10 structural (control height 29, sidebar width, card 440 / grid 640 / live 480, table padding, modal width) | `css/literals.css` |
+| CSS colours | `base.css` `:root` tokens + 6 one-offs; duplicated in `chart.js` | 10 tokens, 6 one-offs | tokens only; JS reads them via `getComputedStyle` |
+| breakpoints | `css/layout.css` | 2 (`900px`, `1150px`) | declared as `--bp-compact` / `--bp-wide` in `css/literals.css`; the `@media` rules keep the literal number with a comment (no `var()` in `@media`) |
+| `index.html` | shell | 6 (doctype, lang, charset, viewport, title fallback, asset paths) | documented exemption |
+
+### core/ (done 9 Dec)
+
+`core/dom.js` held three concerns (query, build, patch-and-sync) and `session.js`/`settings.js`/`socket.js` mixed a singleton
+object with free functions hanging off the module (`setMe()`, `refreshUsers()`, `loadSettings()`, `setting()`, `ms()`), while
+`lifecycle` was a factory returning a closure bag that owns timers. Now: `core/{dom,view,state}` by kind (`core/dom/{query,build,patch}.js`, `core/view/{view,page,lifecycle}.js`,
+`core/state/{session,settings}.js`, `core/connection/index.js`), class
+`Lifecycle` with `View` doing `new Lifecycle()`, and class + singleton-bottom modules for session/settings/socket — every
+operation is a method of the singleton (`session.setMe(u)`, `settings.load()`, `settings.get(k)`, `settings.ms(k)`). 45 files
+had their imports repointed; `patch.test.mjs`, `views.test.mjs` and `literals.test.mjs` follow the new paths. Verified against
+the built `0.22.2` tests image with the working tree mounted: backend 338 passed / 23 skipped, jsdom **ALL OK**, layout
+**33 passed / 12 skipped**, e2e **4 / 2** — and e2e now runs TWICE on the same clone (the fixture used to rotate the admin
+password to a random value, so a second run got 401; `CHANGED_PW` is a fixed, long-enough suffix and login falls back to it).
+
+### Steps (one concern each; status at the working tree)
+
+**Done:** 20b (text modules under `literals/text/`), 21 (routes), 22 (icons), 23 (vocabulary), 24 (time), 25
+(`DimensionLiterals.TABLE` — the six tables' widths and min widths), 26 (colours, counts, ratios), 26b (format +
+byte-unit texts), 27 (API routes), 28 (CSS literals). **Done in 29 so far:** `strings.test.mjs` fixed (boxed-String
+leaves) and the new `literals.test.mjs` scan; both pass from the tests image against the working tree; `tests/layout` **33 passed / 12 skipped** and the jsdom views/patch/socket tests pass against it too. Still to do once he orders it: rebuild the tests image (it carries only the 0.22.2 test files) and run the full suite + e2e from the clone.
+**Platform exemption (narrowed by his correction):** only the browser's own API stays literal — HTML tag names, DOM
+property and event names (`textContent`, `click`, `wheel`, `visibilitychange`, …), `typeof` results, CSS class names and
+body classes (`non-admin`), and the `esc()` entity map. Everything the APP chooses is a literal: the `h()` prop protocol
+(`DomLiterals.PROP_CLASS/TEXT/STYLE/PROP_HANDLER_PREFIX`) and the `Intl` option values the app picks
+(`FormatLiterals.INTL_TWO_DIGIT/SHORT/NUMERIC`, `INTL_HOUR_MINUTE`, `INTL_MONTH_DAY`, `INTL_DATE_TIME`, and the
+`digits()`/`maxDigits()` option builders). `literals.test.mjs` fails if `core/dom/build.js` compares quoted protocol names or
+if `format.js` passes an inline Intl options object.
+
+| step | what |
+| --- | --- |
+| 20b | move `messages/` and `components/<kind>/` under `literals/text/`; the barrel's paths and the modules' `TextGroup` import adjust; keys untouched |
+| 21 | `literals/routes/RouteLiterals.js`: page ids, view ids, hrefs, `DEFAULT_VIEW`s, `LEGACY`, `MOVED_TO_ADMIN`, the `#` prefix; `app.js` and `pages/*/index.js` read it |
+| 22 | `literals/icons/IconLiterals.js`: every glyph by role (`SEPARATOR`, `NONE`, `ELLIPSIS`, `DOT`, `CLOSE`, `ARROW`, `CARET_DOWN/RIGHT`, …), views repointed |
+| 23 | `literals/vocabulary/VocabularyLiterals.js`: socket topics, `what` values, settings keys, websocket close codes |
+| 24 | `literals/time/TimeLiterals.js`: every millisecond/second value, including the socket backoff constants and the chart's `minSpan` |
+| 25 | `literals/dimensions/DimensionLiterals.js`: the six tables' widths / min widths as `TABLE.<table>.<column>` |
+| 26 | `literals/colours/ColourLiterals.js` + `literals/counts/CountLiterals.js` + `literals/ratios/RatioLiterals.js`: series palette (axis/text colours read the CSS tokens), tick count and point threshold, y padding / zoom steps / jitter |
+| 27 | `literals/routes/ApiRouteLiterals.js`: the 33 paths out of the `api/` modules, which keep the request logic |
+| 28 | `css/literals.css` imported first in `main.css`: the ~10 structural values as custom properties, the 6 one-off colours into tokens, `--bp-*` declared with the media rules keeping the literal number |
+| 29 | test pass: fix `tests/frontend/strings.test.mjs` (`leaves()` must treat `instanceof String` as a leaf, the `S.nav…` assertion is dead), add a literal scan (fail on a `px`/hex/route literal outside the owning module; `index.html` limited to the six bootstrap values), then jsdom + layout |
+
+## 6. Rules that stay
 
 - Everything runs in containers; the real stack is touched only when he says so.
-- No user-visible literal in frontend code; a new text is a new `strings.js` key first.
+- No literal in frontend code — text, id, route, icon, number or colour: the owning literals module comes first.
+  `S` holds texts; identifiers, numbers and colours have their own modules under `literals/`.
+- One home per value: CSS owns the layout numbers a stylesheet lays out, JS reads them with `getComputedStyle`; a value
+  no stylesheet sees lives in a JS literals module.
 - Language: English only; the structure allows another language later.

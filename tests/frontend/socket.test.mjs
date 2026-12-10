@@ -1,4 +1,4 @@
-/* core/socket.js: connect, subscribe/unsubscribe routing, reconnect + resubscribe, close codes 4401/4403. */
+/* core/connection/index.js: connect, subscribe/unsubscribe routing, reconnect + resubscribe, close codes 4401/4403. */
 import { JSDOM } from 'jsdom';
 const dom = new JSDOM('<!doctype html><body></body>', {url: 'https://app.test/', pretendToBeVisual: true});
 const g = globalThis;
@@ -14,7 +14,7 @@ g.WebSocket = FakeWS;
 const ok = (c, m) => { if (!c) { console.error('FAIL', m); process.exitCode = 1; } else console.log('ok  ', m); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
-const { socket } = await import('../../frontend/js/core/socket.js');
+const { socket } = await import('../../frontend/js/core/connection/index.js');
 const status = []; socket.onStatus((c, r) => status.push([c, r]));
 let unauthorized = 0; socket.onUnauthorized(() => unauthorized++);
 

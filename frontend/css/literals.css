@@ -1,0 +1,21 @@
+/* The CSS-owned literal values: the sizes a stylesheet lays out, in ONE place. A value a component stylesheet uses
+ * more than once, or that JS or the layout tests also need, is named here and read as var(--name).
+ * Incidental per-rule spacing (padding, gaps) stays inline: a variable per padding makes a rule unreadable.
+ * The JS side of a shared value is read with getComputedStyle(document.documentElement).getPropertyValue('--name'). */
+
+:root {
+  /* controls: every select, input and button is one 29px row, so captions and boxes line up */
+  --control-h: 29px;
+
+  /* page shell */
+  --sidebar-w: 230px;
+
+  /* grids */
+  --opp-card-min: 440px;          /* opportunity cards, auto-fill */
+  --live-panel-min: 380px;        /* the book panel of the live grid */
+
+  /* breakpoints: declared here as the single documented source, but a @media condition cannot take var(),
+   * so layout.css repeats the number with a comment pointing at these names. */
+  --bp-wide: 1150px;              /* live grid loses its second column */
+  --bp-compact: 900px;            /* the sidebar stacks above the page */
+}

@@ -3,19 +3,19 @@ main { flex:1; min-width:0; padding:20px 24px 60px; }
 .row { display:flex; gap:12px; flex-wrap:wrap; align-items:end; margin-bottom:8px; }
 .toolbar { display:flex; gap:10px; align-items:center; margin-bottom:12px; flex-wrap:wrap; }
 .toolbar--end { align-items:flex-end; }                      /* labelled fields (caption above) next to a button or check box: line up on the bottom edge */
-.toolbar--end .field--inline { padding-bottom:0; height:29px; }      /* same 29px row as selects, inputs and buttons, so centres line up */
-.toolbar--end > span.mut { height:29px; display:flex; align-items:center; }
+.toolbar--end .field--inline { padding-bottom:0; height:var(--control-h); }      /* same row height as selects, inputs and buttons, so centres line up */
+.toolbar--end > span.mut { height:var(--control-h); display:flex; align-items:center; }
 .toolbar > span:empty { display:none; }
 .live-grid > * { min-width:0; }
 /* the tables of one dashboard card: markets on top, routes below, a clear space between them; each scrolls inside its own wrapper on a narrow screen */
 .stack { display:flex; flex-direction:column; gap:28px; }
 .stack > * { min-width:0; }
-.live-grid { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(min(380px,100%),1fr); gap:12px; align-items:start; }
+.live-grid { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(min(var(--live-panel-min),100%),1fr); gap:12px; align-items:start; }
 .live-grid .stats { gap:16px 22px; } .live-grid .stats b { font-size:15px; }
 .scroll-x { overflow-x:auto; }
 .stale { opacity:.5; }
-@media (max-width: 1150px) { .live-grid { grid-template-columns:1fr; } }
-@media (max-width: 900px) { body { flex-direction:column; } main { padding:14px 12px 40px; } }
+@media (max-width: 1150px) {          /* --bp-wide */ .live-grid { grid-template-columns:1fr; } }
+@media (max-width: 900px) {          /* --bp-compact */ body { flex-direction:column; } main { padding:14px 12px 40px; } }
 .page-head { display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; margin-bottom:14px; } .page-head h1 { margin:0; }
 .status { font-size:12px; }
-.row .field--inline, .form-row .field--inline { padding-bottom:0; height:29px; }      /* bottom-aligned form rows: same 29px row as inputs, so the check box centre matches */
+.row .field--inline, .form-row .field--inline { padding-bottom:0; height:var(--control-h); }      /* bottom-aligned form rows: same row height as inputs, so the check box centre matches */

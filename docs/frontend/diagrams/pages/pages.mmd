@@ -1,5 +1,5 @@
 flowchart TB
-    LOGIN["pages/login.js<br/>showLogin(root) -> Promise&lt;user&gt;<br/>forcePasswordChange(root) -> Promise&lt;user&gt;"]
+    LOGIN["pages/authentication/login.js<br/>showLogin(root) -> Promise&lt;user&gt;<br/>forcePasswordChange(root) -> Promise&lt;user&gt;"]
     ARB["pages/arbitrage/index.js<br/>ArbitragePage<br/>tabs: dashboard · opportunities · events · history · pairs · live<br/>DEFAULT_VIEW=dashboard<br/>legacy watchlist/triangular aliases"]
     REP["pages/reports/index.js<br/>ReportsPage<br/>generate · saved list · report detail"]
     ADMIN["pages/admin/index.js<br/>AdminPage<br/>admin: general · users · exchanges · tokens · accounts · settings · account<br/>normal user: accounts · login"]
@@ -9,15 +9,17 @@ flowchart TB
     REP --> APP
     ADMIN --> APP
 
-    ARB --> V_DASH["views/dashboard.js"]
-    ARB --> V_OPP["views/opportunities.js"]
-    ARB --> V_EV["views/events.js"]
-    ARB --> V_HIST["views/history.js"]
-    ARB --> V_PAIRS["views/pairs.js"]
-    ARB --> V_LIVE["views/live.js"]
-    V_OPP --> V_TRI["views/triangular.js<br/>embedded triangular subtab"]
-    V_OPP --> C_CROSS["cards/cross-exchange.js"]
-    V_TRI --> C_TRI["cards/triangular.js"]
+    ARB --> V_DASH["views/dashboard/index.js"]
+    ARB --> V_OPP["views/opportunities/index.js"]
+    ARB --> V_EV["views/events/index.js"]
+    ARB --> V_HIST["views/history/index.js"]
+    ARB --> V_PAIRS["views/pairs/index.js"]
+    ARB --> V_LIVE["views/live/index.js"]
+    V_OPP --> V_TRI["views/opportunities/triangular/index.js<br/>subtab view"]
+    V_HIST --> H_X["views/history/cross-exchange/index.js"]
+    V_HIST --> H_TRI["views/history/triangular/index.js"]
+    V_OPP --> C_CROSS["views/opportunities/cross-exchange/card.js"]
+    V_TRI --> C_TRI["views/opportunities/triangular/card.js"]
 
     ADMIN --> A_GEN["views/general.js"]
     ADMIN --> A_USERS["views/users.js"]

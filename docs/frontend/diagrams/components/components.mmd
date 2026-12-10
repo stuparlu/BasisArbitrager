@@ -1,53 +1,46 @@
-flowchart LR
-    subgraph PRIMITIVES["primitives"]
-        BADGE["Badge(content, tone)<br/>Chips(...items)"]
-        BUTTON["Button({label, variant, size, submit, onClick})<br/>setVariant · setLabel · CloseButton<br/>whileBusy"]
-        CARD["Card({title, meta, collapsible}, ...children)<br/>Note(text)"]
-        STATS["StatsRow(items)"]
-        TABS["Tabs({tabs})<br/>setActive(id)"]
-        SIDEBAR["Sidebar({brand, subtitle, items, footer})<br/>setActive(id)"]
+flowchart TB
+    subgraph PRIMITIVES["components/primitives/ — know nothing about the app"]
+        BADGE["badge.js<br/>Badge(content, tone) · Chips(items)"]
+        BUTTON["button.js<br/>Button({label, variant, size, submit, onClick})<br/>CloseButton · setVariant · setLabel · whileBusy"]
+        CARD["card.js<br/>Card({title, meta, collapsible}, …children) · Note(text)"]
+        STATS["stats.js<br/>StatsRow(items)"]
     end
 
-    subgraph DATA["data display"]
-        TABLE["DataTable({columns, rows, empty, minWidth, class})<br/>updateTable · showTable<br/>actionsColumn(render)"]
-        CHART["LineChart({...})<br/>Legend(...)"]
-        BOOK["OrderBook({market, depth})"]
-        COLL["CollectorStatus()<br/>start · stop"]
-        FEED["FeedState(exchange, state)<br/>updateFeedStates(root, states)"]
+    subgraph INPUTS["components/inputs/ — own form state and fields"]
+        FORM["form.js<br/>Form({onSubmit, layout, class}, …children) · FormRow(…)"]
+        DROPDOWN["dropdown.js<br/>Dropdown({options, value, onChange})"]
+        PASSWORD["password-form.js<br/>PasswordForm({extra, onDone})"]
+        FIELDS["fields/<br/>field.js Field · text.js TextField, PasswordField, NumberField<br/>select.js SelectField, CheckGroup · checkbox.js CheckboxField<br/>index.js re-exports"]
     end
 
-    subgraph FORMS["forms and dialogs"]
-        FORM["Form({onSubmit, layout, class}, ...children)<br/>FormRow(...)"]
-        DROPDOWN["Dropdown({...})"]
-        DIALOG["dialog({...})<br/>askConfirm · askInput · askPassword<br/>openModal({title, content})"]
-        PASSWORD["PasswordForm({extra, onDone})"]
-        TOAST["toast(message, tone)<br/>act(fn, okMessage)"]
-        SETCARD["SettingsCard({title, ...})"]
+    subgraph DISPLAY["components/display/ — render one data shape"]
+        TABLE["data-table.js<br/>DataTable({columns, rows, empty, minWidth, class})<br/>showTable · updateTable · actionsColumn"]
+        CHART["chart.js<br/>LineChart({…}) · Legend(names)"]
+        BOOK["order-book.js<br/>OrderBook({market, depth})"]
+        SETCARD["settings-card.js<br/>SettingsCard({title, rows, reload, collapsible?, bare?})"]
     end
 
-    subgraph CARDCLASS["opportunity cards"]
-        OPCARD["OpportunityCard<br/>id · el · head · body · label · summary<br/>setHeader · setSummary · setEnabled<br/>update · tick"]
-        CROSS["CrossExchangeOpportunityCard"]
-        TRI["TriangularOpportunityCard"]
+    subgraph FEEDBACK["components/feedback/ — transient state"]
+        DIALOG["dialog.js<br/>openModal({title, content}) · askConfirm · askInput<br/>askPassword · dialog"]
+        TOAST["toast.js<br/>toast(message, tone) · act(fn, okMessage)"]
+        STATUS["collector-status.js<br/>CollectorStatus() · start · stop"]
     end
 
-    subgraph FIELDS["components/fields"]
-        FIELD["Field<br/>label · input · el · err<br/>mount · focus · onChange"]
-        TEXT["TextField · PasswordField · NumberField"]
-        SELECT["SelectField · CheckGroup"]
-        CHECK["CheckboxField"]
+    subgraph SHELL["components/shell/ — navigation chrome"]
+        SIDEBAR["sidebar.js<br/>Sidebar({brand, subtitle, items, footer}) · setActive"]
+        TABS["tabs.js<br/>Tabs({tabs}) · setActive"]
     end
 
-    BADGE --> DOM["core/dom h / render"]
+    BADGE --> DOM["core/dom/build.js · patch.js<br/>h · render · esc · patch"]
     BUTTON --> DOM
     CARD --> DOM
-    TABLE --> DOM
-    FORM --> FIELD
-    PASSWORD --> FORM
+    SHELL --> DOM
+    DISPLAY --> DOM
+    INPUTS --> PRIMITIVES
+    FEEDBACK --> PRIMITIVES
     SETCARD --> CARD
-    OPCARD --> CARD
-    CROSS --> OPCARD
-    TRI --> OPCARD
-    TEXT -. "subclass" .-> FIELD
-    SELECT -. "subclass" .-> FIELD
-    CHECK -. "subclass" .-> FIELD
+    PASSWORD --> FORM
+    FORM --> FIELDS
+    TABLE -. "sizes" .-> LIT["common/literals/<br/>DimensionLiterals.TABLE"]
+    CHART -. "colours · counts · ratios · times" .-> LIT2["common/literals/<br/>ColourLiterals · CountLiterals<br/>RatioLiterals · TimeLiterals"]
+    DIALOG -. "texts" .-> STR["strings.js S<br/>(kind modules)"]

@@ -1,0 +1,29 @@
+/** Words the frontend and backend share: live-socket topics and protocol operations, the `what` values of the `changed`
+ *  push, the settings keys the UI reads or writes, and the websocket close codes. Read as
+ *  `VocabularyLiterals.TOPICS.dashboard`, `VocabularyLiterals.SETTINGS.collectorHistoryDays`. */
+export class VocabularyLiterals {
+  /** Live subscriptions (`socket.subscribe(topic, …)`). */
+  static TOPICS = Object.freeze({dashboard: 'dashboard', state: 'state', book: 'book', changed: 'changed'});
+
+  /** Operations on the live socket. */
+  static OPERATIONS = Object.freeze({sub: 'sub', unsub: 'unsub', ping: 'ping', pong: 'pong', ready: 'ready', error: 'error'});
+
+  /** `msg.what` of the `changed` push: which entity group was edited. */
+  static CHANGED = Object.freeze({
+    settings: 'settings', users: 'users', exchanges: 'exchanges', accounts: 'accounts', pairs: 'pairs',
+    markets: 'markets', tokens: 'tokens', triangular: 'triangular', watchlist: 'watchlist',
+    database: 'database', refresh: 'refresh', collector: 'collector', events: 'events',
+  });
+
+  /** Settings keys the UI reads or writes (`GET /api/settings` values). */
+  static SETTINGS = Object.freeze({
+    collectorInterval: 'collector.interval_s',
+    collectorMaxQuoteAge: 'collector.max_quote_age_s',
+    collectorHistoryDays: 'collector.history_days',
+    liveTicksMax: 'ui.live_ticks_max',
+  });
+
+  /** Websocket close codes the client acts on. */
+  static CLOSE_SESSION_ENDED = 4401;
+  static CLOSE_REFUSED = 4403;
+}

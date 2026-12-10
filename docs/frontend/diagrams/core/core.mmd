@@ -1,22 +1,31 @@
 flowchart LR
-    subgraph DOM["core/dom.js"]
+    subgraph QUERY["core/dom/query.js"]
+        QS["$(selector, root)"]
+        QSA["$$(selector, root)"]
+    end
+
+    subgraph BUILD["core/dom/build.js"]
         ESC["esc(value)"]
         H["h(tag, props, ...children)"]
         APPEND["append(parent, ...children)"]
         CLEAR["clear(node)"]
         RENDER["render(node, ...children)"]
-        PATCH["patch(node, props)"]
     end
 
-    subgraph FORMAT["core/format.js"]
+    subgraph PATCHGRP["core/dom/patch.js"]
+        PATCH["patch(host, next)"]
+        SYNC["sync(parent, cur, next) — private"]
+    end
+
+    subgraph FORMAT["common/format/index.js"]
         FMT["fmt · fmtPx · fmtQty"]
         TIME["fmtTime · fmtDateTime · fmtDur"]
         BYTES["fmtBytes"]
         SHORT["shortSymbol"]
     end
 
-    subgraph LIFE["core/lifecycle.js"]
-        MAKE["lifecycle()"]
+    subgraph LIFE["core/view/lifecycle.js — class Lifecycle, one per view"]
+        MAKE["new Lifecycle()"]
         EVERY["every(ms, fn)"]
         LIVE["live(topic, params, handler)"]
         CHANGED["changed(what, fn)"]
@@ -24,41 +33,42 @@ flowchart LR
         STOP["stop()"]
     end
 
-    subgraph VIEW["core/view.js"]
+    subgraph VIEW["core/view/view.js"]
         VCLASS["View<br/>id · label · el · life"]
         VSHOW["show() -> onShow()"]
         VHIDE["hide() -> onHide()"]
     end
 
-    subgraph PAGE["core/page.js"]
+    subgraph PAGE["core/view/page.js"]
         PCLASS["Page<br/>el"]
         PSHOW["show(sub) -> onShow(sub)"]
     end
 
-    subgraph SESSION["core/session.js"]
+    subgraph SESSION["core/state/session.js — class Session, singleton session"]
         SME["session.me · users"]
         ACTIVE["session.activeId · isAdmin"]
-        SETME["setMe(user)"]
-        REFRESH["refreshUsers()"]
+        SETME["session.setMe(user)"]
+        REFRESH["session.refreshUsers()"]
+        ONSESSION["session.onChange(fn)"]
     end
 
-    subgraph SETTINGS["core/settings.js"]
-        LOAD["loadSettings()"]
-        GET["setting(key)"]
-        MS["ms(key)"]
+    subgraph SETTINGS["core/state/settings.js — class Settings, singleton settings"]
+        LOAD["settings.load()"]
+        GET["settings.get(key)"]
+        MS["settings.ms(key)"]
     end
 
-    subgraph SOCKET["core/socket.js"]
-        START["socket.start()"]
-        SUB["subscribe(topic, params, handler)"]
-        STATUS["onStatus(fn)"]
-        UNAUTH["onUnauthorized(fn)"]
-        KEY["keyOf(topic, params)"]
-        DISPATCH["dispatch(message)"]
+    subgraph SOCKET["core/connection/index.js — class Socket, singleton socket"]
+        START["socket.start() / stop()"]
+        SUB["socket.subscribe(topic, params, handler)"]
+        STATUS["socket.onStatus(fn) · connected()"]
+        UNAUTH["socket.onUnauthorized(fn)"]
+        KEY["_keyOf(topic, params)"]
+        DISPATCH["_dispatch(message)"]
         RECONNECT["backoff + resubscribe"]
     end
 
-    subgraph VIEWPORT["core/viewport.js"]
+    subgraph VIEWPORT["components/display/viewport.js"]
         ZOOM["zoomView()"]
         PAN["panView()"]
         EDGE["atRightEdge()"]
@@ -72,12 +82,16 @@ flowchart LR
     VCLASS --> MAKE
     VSHOW --> LIVE
     PCLASS --> VCLASS
-    SETME --> SESSION
-    REFRESH --> SESSION
+    SETME --> SME
+    REFRESH --> SME
+    ONSESSION --> SME
     LOAD --> GET
+    LOAD --> MS
     SUB --> KEY
     START --> DISPATCH
     START --> RECONNECT
-    H --> ESC
-    RENDER --> H
-    PATCH --> H
+    H --> APPEND
+    RENDER --> APPEND
+    PATCH --> SYNC
+    LIVE --> SUB
+    CHANGED --> SUB

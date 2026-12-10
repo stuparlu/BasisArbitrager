@@ -6,7 +6,7 @@
 .card--mini h2 { font-size:16px; margin:0 0 9px; text-transform:none; letter-spacing:0; color:var(--fg); }
 .card--mini:focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
 .card--mini:hover { border-color:var(--acc); }
-.opp-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(440px, 1fr)); gap:16px; margin-bottom:16px; }
+.opp-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(var(--opp-card-min), 1fr)); gap:16px; margin-bottom:16px; }
 .opp-mini { display:flex; flex-direction:column; gap:5px; min-width:0; }
 .opp-mini__row { display:flex; justify-content:space-between; align-items:baseline; gap:14px; min-width:0; font-size:15px; line-height:1.45; }
 .opp-mini__path { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--mut); }

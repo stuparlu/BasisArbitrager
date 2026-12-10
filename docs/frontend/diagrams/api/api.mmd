@@ -1,24 +1,60 @@
 flowchart LR
-    API["api/index.js<br/>request(path, opt)<br/>errorText(error, fallback)"]
+    IDX["api/index.js<br/>the single import point: assembles `api`<br/>and re-exports errorText"]
 
-    API --> AUTH["auth<br/>login · logout · me · changePassword"]
-    API --> STATE["state()"]
-    API --> EVENTS["events<br/>list(userId, unreadOnly)<br/>seen(userId)"]
-    API --> COL["collector.set(collecting)<br/>refresh()"]
-    API --> SET["settings<br/>list · patch · reset"]
-    API --> DASH["dashboard(userId)"]
-    API --> HIST["history(watchId, range)<br/>minutes or from/to"]
-    API --> INFO["info()"]
-    API --> DB["database<br/>info · cleanup · backupUrl · load"]
-    API --> REP["reports<br/>list · create · get · remove"]
-    API --> USERS["users<br/>list · add · patch · rename<br/>setPassword · remove"]
-    API --> EX["exchanges<br/>list · add · patch · remove"]
-    API --> TOK["tokens<br/>list · add · patch · remove"]
-    API --> ACC["accounts<br/>list · add · patch · remove<br/>setCredentials · removeCredential · test"]
-    API --> PAIRS["pairs<br/>list · add · remove · addMarket"]
-    API --> MARKETS["markets<br/>patch · remove · history · book"]
-    API --> TRI["triangular<br/>list · exchanges · history<br/>add · patch · remove"]
-    API --> WATCH["watchlist<br/>list · add · patch · remove"]
+    subgraph TRANSPORT["api/transport/index.js — class Transport + `transport`: the ONE thing that calls fetch"]
+        REQ["request(path, opt)<br/>cookie · error {detail, error:{key,params}} -> Error(status, key)"]
+        SEND["get(path, query) · post · patch · put · delete(path, query)<br/>upload(path, file) · url(path)"]
+        HOOK["onUnauthorized(fn)<br/>401 after login -> back to the login page"]
+    end
 
-    API --> ERRCONV["error answer shape<br/>{detail, error:{key, params}}"]
-    ERRCONV --> STR["strings.js S.errors<br/>fill(key, params)"]
+    subgraph OWN["a folder each, index.js named after its backend controller"]
+        AUTH["authentication/index.js<br/>login · logout · me · changePassword"]
+        COL["collector/index.js<br/>state() · refresh() · collector.set(collecting)"]
+        SYS["system/index.js<br/>info()"]
+        REP["reports/index.js<br/>list · create · get · remove"]
+    end
+
+    subgraph ARB["api/arbitrage/ — the Arbitrage page's data"]
+        DASH["dashboard.js<br/>dashboard(userId) · history(watchId, range)"]
+        EVENTS["events.js<br/>list(userId, unreadOnly) · seen(userId)"]
+        MARKETS["markets.js<br/>patch · remove · history · book"]
+        PAIRS["pairs.js<br/>list · add · remove · addMarket"]
+        TRI["triangular.js<br/>list · exchanges · history · add · patch · remove"]
+        WATCH["watchlist.js<br/>list · add · patch · remove"]
+    end
+
+    subgraph ADM["api/administration/ — the Admin page's data"]
+        ACC["accounts.js<br/>list · add · patch · remove<br/>setCredentials · removeCredential · test"]
+        DB["database.js<br/>info · cleanup · backupUrl · load"]
+        EX["exchanges.js<br/>list · add · patch · remove"]
+        SET["settings.js<br/>list · patch · reset"]
+        TOK["tokens.js<br/>list · add · patch · remove"]
+        USERS["users.js<br/>list · add · patch · rename · setPassword · remove"]
+    end
+
+    IDX --> TRANSPORT
+    IDX --> OWN
+    IDX --> ARB
+    IDX --> ADM
+    AUTH --> SEND
+    SYS --> SEND
+    COL --> SEND
+    REP --> SEND
+    DASH --> SEND
+    EVENTS --> SEND
+    MARKETS --> SEND
+    PAIRS --> SEND
+    TRI --> SEND
+    WATCH --> SEND
+    ACC --> SEND
+    DB --> SEND
+    EX --> SEND
+    SET --> SEND
+    TOK --> SEND
+    USERS --> SEND
+    SEND --> REQ
+    REQ --> STR["errorText: S.errors by key<br/>fill(key, params)"]
+    ROUTES["common/literals/routes/ApiRouteLiterals.js<br/>every path and query name"]
+    OWN --> ROUTES
+    ARB --> ROUTES
+    ADM --> ROUTES

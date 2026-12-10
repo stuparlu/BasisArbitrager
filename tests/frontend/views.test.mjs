@@ -24,8 +24,8 @@ g.fetch = async url => { calls.push(url); const j = x => ({ok: true, json: async
   return j([]); };
 const ok = (c, m) => { if (!c) { console.error('FAIL', m); process.exitCode = 1; } else console.log('ok  ', m); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const { socket } = await import('../../frontend/js/core/socket.js'); const { setMe } = await import('../../frontend/js/core/session.js');
-setMe({id: 1, username: 'admin', is_admin: true}); socket.start(); const ws = socks[0]; ws.push({op: 'ready'});
+const { socket } = await import('../../frontend/js/core/connection/index.js'); const { session } = await import('../../frontend/js/core/state/session.js');
+session.setMe({id: 1, username: 'admin', is_admin: true}); socket.start(); const ws = socks[0]; ws.push({op: 'ready'});
 const subs = () => ws.sent.filter(m => m.op === 'sub' || m.op === 'unsub').map(m => `${m.op}:${m.topic}`);
 
 // ---- dashboard
@@ -54,7 +54,7 @@ const subs = () => ws.sent.filter(m => m.op === 'sub' || m.op === 'unsub').map(m
 }
 // ---- collector status + general
 {
-  const { CollectorStatus } = await import('../../frontend/js/components/collector-status.js');
+  const { CollectorStatus } = await import('../../frontend/js/components/feedback/collector-status.js');
   const c = CollectorStatus(); c.start(); ws.push({op: 'state', collecting: false, interval_s: 10}); ok(c.el.textContent.includes('collector is off'), 'status dot shows off');
   ws.push({op: 'state', collecting: true, interval_s: 7}); ok(c.el.textContent.includes('collecting every 7s'), 'status dot follows the push'); c.stop();
 }

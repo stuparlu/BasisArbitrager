@@ -3,10 +3,10 @@ flowchart TB
     MAIN --> APP["app.js<br/>startApp(root)"]
 
     APP --> ME{"api.auth.me()<br/>GET /api/auth/me"}
-    ME -->|"null / 401"| LOGIN["pages/login.js showLogin()"]
-    ME -->|"must_change_password"| FORCE["pages/login.js forcePasswordChange()"]
-    ME -->|"ok"| SET["core/session.js setMe()<br/>refreshUsers()"]
-    SET --> SETTINGS["core/settings.js loadSettings()<br/>GET /api/settings"]
+    ME -->|"null / 401"| LOGIN["pages/authentication/login.js showLogin()"]
+    ME -->|"must_change_password"| FORCE["pages/authentication/login.js forcePasswordChange()"]
+    ME -->|"ok"| SET["core/state/session.js session.setMe()<br/>session.refreshUsers()"]
+    SET --> SETTINGS["core/state/settings.js settings.load()<br/>GET /api/settings"]
     SETTINGS --> INFO["api.info()<br/>image version"]
     INFO --> PAGES["pages/<br/>arbitrage: dashboard · opportunities (cross-exchange | triangular) · events · history (cross-exchange | triangular) · pairs · live<br/>reports · admin"]
     PAGES --> SHELL["Sidebar + banner + main"]
@@ -16,9 +16,9 @@ flowchart TB
     VIEWS --> CORE["core/<br/>dom · format · lifecycle · view · page<br/>session · settings · socket · viewport"]
     VIEWS --> API["api/index.js<br/>every /api URL"]
     VIEWS --> COMP["components/<br/>Button · Card · DataTable · Chart<br/>Dialog · fields · OpportunityCard"]
-    VIEWS --> STR["strings.js<br/>S + fill()"]
+    VIEWS --> STR["common/literals/index.js<br/>S + fill()"]
 
-    SHELL --> SOCKET["core/socket.js<br/>ONE WebSocket /api/ws"]
+    SHELL --> SOCKET["core/connection/index.js<br/>ONE WebSocket /api/ws"]
     SOCKET -->|"dashboard · state · book · changed"| VIEWS
     SOCKET -.->|"4401 session ended"| LOGIN
     SOCKET -.->|"4403 refused"| BANNER["live banner"]

@@ -98,6 +98,12 @@ from a function-only module, `BARouteConstants.External.BA<Venue>`, missing sibl
 3. Programme backlog: reports from events, lot step and minimum order size, auto-trading layer (separate plan), prediction
    model only after enough `quote_history` (an earlier directional test showed no edge after fees).
 
+**State at 9 Dec (re-checked in the tree, nothing of §4 started):** §4.1 today — `entity/BAWatchEntity.py` (`Watch`) is still used by
+`repository/BAWatchlistRepository.py` (`_watch`), `entity/BATriangularEntity.py` (`TriangleWatch`) still by `repository/BATriangularRepository.py`;
+`BAOpportunity` stores `self.row` and reads four fields, the two subclasses hold only `type = …`, `view()` raises `NotImplementedError` in
+the base and `BATriangularService._view()` shapes the JSON. Already satisfied: no repository imports `engine`. §4.2 — `service/` 21 files /
+116 functions / 4 classes, `repository/` 17 / 111 / 0, `controller/` 17 / 62 / 0 (`dto/` is already one class per file).
+
 ## 5. Rules that stay
 
 - Everything runs in containers; the real stack is touched only when he says so.

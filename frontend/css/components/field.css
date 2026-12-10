@@ -19,4 +19,4 @@ select.input:disabled, .input:disabled { opacity:.5; cursor:default; }
 .form-row { display:flex; gap:8px; align-items:end; margin-bottom:6px; }
 .form-row--spaced { margin-top:10px; }
 .chips { display:flex; flex-wrap:wrap; gap:4px; }
-input[type=datetime-local].input { height:29px; padding-top:0; padding-bottom:0; }       /* same 29px row as selects and buttons */
+input[type=datetime-local].input { height:var(--control-h); padding-top:0; padding-bottom:0; }       /* same row height as selects and buttons */
