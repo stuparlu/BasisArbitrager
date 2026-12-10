@@ -238,7 +238,6 @@ export class MessagesLiterals {
     },
     triangular: {
       msg: {
-        anyAsset: 'any',
         chooseWatch: 'Choose a watch',
         histInfo: '{samples} samples of {markets} watched market(s)',
         histInfoEmpty: '{samples} samples of {markets} watched market(s) — nothing stored yet (the collector must run with these markets on the Opportunities page)',

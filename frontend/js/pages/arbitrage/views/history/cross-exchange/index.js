@@ -6,7 +6,7 @@ import { LineChart, Legend } from '../../../../../components/display/chart.js';
 import { CheckboxField, SelectField, TextField } from '../../../../../components/inputs/fields/index.js';
 import { toast } from '../../../../../components/feedback/toast.js';
 import { h, render } from '../../../../../core/dom/build.js';
-import { fmt, fmtDateTime, fmtPx } from '../../../../../common/format/index.js';
+import { fmt, fmtDateTime, fmtPx, title, polish } from '../../../../../common/format/index.js';
 import { View } from '../../../../../core/view/view.js';
 import { session } from '../../../../../core/state/session.js';
 import { atRightEdge } from '../../../../../components/display/viewport.js';
@@ -36,7 +36,7 @@ export class CrossExchangeHistoryView extends View {
     const life = this.life;
     let watches = [], exchanges = [], seq = 0, lastRun = null, latestRun = null;   // lastRun: cycle already drawn; latestRun: newest announced
     let view = null, follow = true, bounds = {first_ts: null, last_ts: null}, timer = null;
-    const exName = id => exchanges.find(e => e.id === id)?.name ?? `#${id}`;
+    const exName = id => title(exchanges.find(e => e.id === id)?.name) ?? `#${id}`;
 
     const watch = new SelectField({label: S.labels.history.label.watch}).onChange(() => fetchWindow().catch(fail));
     const range = new SelectField({label: S.labels.history.label.range, options: OPTIONS, value: DEFAULT_MINUTES}).onChange(() => choose(range.value));
@@ -118,10 +118,10 @@ export class CrossExchangeHistoryView extends View {
       bounds = hist.bounds;
       const lim = limits(); price.setLimits(lim); gapChart.setLimits(lim);
       const pn = Object.keys(hist.prices), gn = Object.keys(hist.routes);
-      render(priceLegend, Legend(pn)); render(gapLegend, Legend(gn));
+      render(priceLegend, Legend(pn.map(polish))); render(gapLegend, Legend(gn.map(polish)));
       price.setView(shown(), false); gapChart.setView(shown(), false);
-      price.draw(hist.ts, pn.map(n => ({name: n, values: hist.prices[n]})), [], fmtPx);
-      gapChart.draw(hist.ts, gn.map(n => ({name: n, values: hist.routes[n]})), [{y: 0, color: ColourLiterals.token(ColourLiterals.TOKEN_MUTED)}, {y: hist.min_gap_bps, color: ColourLiterals.token(ColourLiterals.TOKEN_POSITIVE), dash: DimensionLiterals.CHART_REF_DASH}], 2);
+      price.draw(hist.ts, pn.map(n => ({name: polish(n), values: hist.prices[n]})), [], fmtPx);
+      gapChart.draw(hist.ts, gn.map(n => ({name: polish(n), values: hist.routes[n]})), [{y: 0, color: ColourLiterals.token(ColourLiterals.TOKEN_MUTED)}, {y: hist.min_gap_bps, color: ColourLiterals.token(ColourLiterals.TOKEN_POSITIVE), dash: DimensionLiterals.CHART_REF_DASH}], 2);
       syncFields();
       const s = hist.stats;
       info.textContent = s.points

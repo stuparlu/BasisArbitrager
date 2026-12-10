@@ -3,7 +3,7 @@ import { showTable } from '../../../../../components/display/data-table.js';
 import { openModal } from '../../../../../components/feedback/dialog.js';
 import { OpportunityCard } from '../opportunity-card.js';
 import { h, render } from '../../../../../core/dom/build.js';
-import { fmt, fmtPx } from '../../../../../common/format/index.js';
+import { fmt, fmtPx, title, route } from '../../../../../common/format/index.js';
 import { S, fill } from '../../../../../common/literals/index.js';
 import {IconLiterals} from '../../../../../common/literals/icons/IconLiterals.js';
 import {DimensionLiterals} from '../../../../../common/literals/dimensions/DimensionLiterals.js';
@@ -36,7 +36,7 @@ export class TriangularOpportunityCard extends OpportunityCard {
   update(w) {
     this.data = {w};
     this.setEnabled(w.enabled);
-    this.setHeader(`${w.exchange}${w.start_asset ? IconLiterals.SEPARATOR + w.start_asset : ''}`, w.enabled ? null : [' ', Badge(S.badges.triangular.status.paused)]);        // compact: title (and paused) only
+    this.setHeader([title(w.exchange), route(w.markets)].filter(Boolean).join(IconLiterals.SEPARATOR), w.enabled ? null : [' ', Badge(S.badges.triangular.status.paused)]);        // compact: title (and paused) only
     this.setSummary(null);
     const r = w.result;
     const hits = (r?.hits ?? []).slice(0, 5);
@@ -56,8 +56,10 @@ export class TriangularOpportunityCard extends OpportunityCard {
     if (!this.data) return;
     const {w} = this.data, r = w.result, hits = h('div');
     showTable(hits, detailOpts(r));
-    openModal({title: w.exchange, content: h('div', {},
-      h('p', {class: 'mut', text: (w.markets ?? []).map(m => m.label).join(IconLiterals.ARROW) + IconLiterals.SEPARATOR + fill(S.texts.opportunities.detail.threshold, {bps: fmt(w.min_net_bps, 2)})}),
+    const markets = w.markets ?? [], withAddresses = markets.filter(m => m.addresses);      // a DEX market is named by its tokens: show both
+    openModal({title: title(w.exchange), content: h('div', {},
+      h('p', {class: 'mut', text: markets.map(m => m.label).join(IconLiterals.ARROW) + IconLiterals.SEPARATOR + fill(S.texts.opportunities.detail.threshold, {bps: fmt(w.min_net_bps, 2)})}),
+      withAddresses.length ? h('div', {class: 'mut'}, withAddresses.map(m => h('div', {text: `${m.label}${IconLiterals.SEPARATOR}${m.addresses}`}))) : null,
       h('p', {class: r?.error ? 'neg' : 'mut', text: r?.error
         ? r.error
         : fill(S.messages.triangular.msg.cardSummary, {found: r?.hit_count ?? 0, priced: r?.checked ?? 0, stale: r?.stale ?? 0, best: r?.best ? fmt(r.best.net_bps, 2) : S.labels.core.format.none})}),

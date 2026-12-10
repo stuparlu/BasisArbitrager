@@ -13,8 +13,9 @@ import { h, render } from '../../../../core/dom/build.js';
 import { View } from '../../../../core/view/view.js';
 import {RouteLiterals} from '../../../../common/literals/routes/RouteLiterals.js';
 import {VocabularyLiterals} from '../../../../common/literals/vocabulary/VocabularyLiterals.js';
+import { title as titleCase, marketType } from '../../../../common/format/index.js';
 
-const TYPES = ['spot', 'perp', 'dex'].map(t => ({value: t, label: t}));
+const TYPES = ['spot', 'perp', 'dex'].map(t => ({value: t, label: marketType(t)}));
 const tokenLabel = t => `${t.symbol} (${t.address.slice(0, 4)}…${t.address.slice(-4)})`;
 
 const adminOnly = el => { el.classList.add('admin-only'); return el; };                       // hidden for normal users (the server refuses these writes anyway)
@@ -53,8 +54,8 @@ export class PairsView extends View {
     super({id: RouteLiterals.VIEWS.arbitrage.pairs, label: S.titles.nav.tabs.arbitrage.pairs});
   let pairs = [], exchanges = [], tokens = [], detailId = null, rows = [];
   const data = {exchanges: () => exchanges, tokens: () => tokens};
-  const exchangeOptions = () => exchanges.map(e => ({value: e.id, label: e.name}));
-  const exName = id => exchanges.find(e => e.id === id)?.name ?? `#${id}`;
+  const exchangeOptions = () => exchanges.map(e => ({value: e.id, label: titleCase(e.name)}));
+  const exName = id => titleCase(exchanges.find(e => e.id === id)?.name) ?? `#${id}`;
 
   // ---- add pair form
   const base = new TextField({label: S.labels.pairs.label.base, placeholder: 'BTC'}), quote = new TextField({label: S.labels.pairs.label.quote, placeholder: 'USDC', value: 'USDC'});
@@ -128,7 +129,7 @@ export class PairsView extends View {
       cur = p; title.textContent = fill(S.titles.pairs.title.marketsOf, {name: p.name});
       exchange.setOptions(exchangeOptions()); id.sync();
       showTable(tableHost, {rows: p.markets, empty: S.empty.pairs.empty.markets, columns: [
-        {label: S.titles.pairs.col.id, key: 'id'}, {label: S.labels.common.label.exchange, key: 'exchange', align: 'left'}, {label: S.labels.pairs.label.type, key: 'market_type'},
+        {label: S.titles.pairs.col.id, key: 'id'}, {label: S.labels.common.label.exchange, align: 'left', render: m => titleCase(m.exchange)}, {label: S.labels.pairs.label.type, render: m => marketType(m.market_type)},
         {label: S.labels.common.label.symbol, align: 'left', render: m => h('code', {text: m.symbol_label})},
         {label: S.titles.pairs.col.takerFee, render: m => locked(new NumberField({min: 0, step: 0.5, value: m.fee_taker_bps}).onChange(e => saveMarket(m, {fee_taker_bps: +e.target.value}, S.messages.pairs.msg.feeSaved))).el},
         {label: S.labels.common.label.enabled, render: m => locked(new CheckboxField({checked: m.enabled}).onChange(e => saveMarket(m, {enabled: e.target.checked}, e.target.checked ? S.messages.pairs.msg.marketEnabled : S.messages.pairs.msg.marketPaused))).el},

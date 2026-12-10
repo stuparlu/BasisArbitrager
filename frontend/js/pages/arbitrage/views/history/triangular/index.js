@@ -7,7 +7,7 @@ import { SelectField } from '../../../../../components/inputs/fields/index.js';
 import { Form } from '../../../../../components/inputs/form.js';
 import { toast } from '../../../../../components/feedback/toast.js';
 import { h, render } from '../../../../../core/dom/build.js';
-import { fmt, fmtDateTime } from '../../../../../common/format/index.js';
+import { fmt, fmtDateTime, title, route } from '../../../../../common/format/index.js';
 import { View } from '../../../../../core/view/view.js';
 import { session } from '../../../../../core/state/session.js';
 import {RouteLiterals} from '../../../../../common/literals/routes/RouteLiterals.js';
@@ -17,7 +17,7 @@ import {DimensionLiterals} from '../../../../../common/literals/dimensions/Dimen
 
 const TRI_WINDOWS = [{value: 60, label: S.labels.triangular.period.hour}, {value: 360, label: S.labels.triangular.period.hours6},
   {value: 1440, label: S.labels.triangular.period.hours24}, {value: 10080, label: S.labels.triangular.period.days7}];
-const triLabel = w => `${w.exchange}${w.start_asset ? IconLiterals.SEPARATOR + w.start_asset : ''}`;
+const triLabel = w => [title(w.exchange), route(w.markets)].filter(Boolean).join(IconLiterals.SEPARATOR);
 
 /** The Triangular subtab of History: the stored history of one triangular opportunity — the triangles and the windows they were
  *  available in, derived from the legs' quote history. Refreshed on every finished collector cycle (the `state` push). */

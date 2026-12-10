@@ -160,7 +160,7 @@ export class TitlesLiterals {
     triangular: {
       title: {watches: 'Watches', addWatch: 'Add a watch', history: 'History'},
       col: {
-        startAsset: 'Start asset',
+        route: 'Route',
         foundAtNetBps: 'Found at net ≥ bps',
         bestNetBps: 'Best net bps',
         path: 'Path',

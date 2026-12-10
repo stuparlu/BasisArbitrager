@@ -8,7 +8,7 @@ import { OrderBook } from '../../../../components/display/order-book.js';
 import { toast } from '../../../../components/feedback/toast.js';
 import { h, render } from '../../../../core/dom/build.js';
 import { patch } from '../../../../core/dom/patch.js';
-import { fmtPx, shortSymbol } from '../../../../common/format/index.js';
+import { fmtPx, shortSymbol, title } from '../../../../common/format/index.js';
 import { View } from '../../../../core/view/view.js';
 import { settings } from '../../../../core/state/settings.js';
 import { socket } from '../../../../core/connection/index.js';
@@ -54,7 +54,7 @@ export class LiveView extends View {
 
   function syncMarkets(keep) {
     const p = pairs.find(x => String(x.id) === pair.value), ms = p ? p.markets : [];
-    market.setOptions(ms.length ? ms.map(m => ({value: m.id, label: fill(S.messages.live.msg.marketOption, {exchange: m.exchange, type: m.market_type, symbol: shortSymbol(m.symbol_label)})})) : [{value: '', label: S.placeholders.live.placeholder.noMarkets}], {keep: false});
+    market.setOptions(ms.length ? ms.map(m => ({value: m.id, label: fill(S.messages.live.msg.marketOption, {exchange: title(m.exchange), type: m.market_type, symbol: shortSymbol(m.symbol_label)})})) : [{value: '', label: S.placeholders.live.placeholder.noMarkets}], {keep: false});
     if (keep && ms.some(m => String(m.id) === keep)) market.value = keep;
     watchBook();
   }

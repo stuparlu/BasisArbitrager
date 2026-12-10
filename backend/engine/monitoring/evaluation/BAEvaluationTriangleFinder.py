@@ -38,17 +38,21 @@ def find_triangles(edges, start=None, limit=BAEngineLiterals.SEARCH_LIMIT):
 def triangle_key(path): return BAPatternConstants.PIPE.join(str(e.market_id) for e in path)
 
 
-def row(r, now_ms, labels=None):
-    """A BAEvaluationPathResult -> the dict the API returns: path, per-leg market/side/price/size, gross/net bps, executable size and profit in the start asset."""
-    labels = labels or {}
+def row(r, now_ms, labels=None, names=None):
+    """A BAEvaluationPathResult -> the dict the API returns: path, per-leg market/side/price/size, gross/net bps, executable size and profit in the
+    start asset. `labels` = market id -> market label, `names` = asset key -> name to SHOW (a DEX asset key is `chain:address`, so the path would be
+    unreadable); a leg keeps its raw from_asset/to_asset keys whatever `names` says."""
+    labels, names = labels or {}, names or {}
+    show = lambda a: names.get(a, a)
     legs = [dict(market=labels.get(e.market_id, str(e.market_id)), side=e.side, from_asset=e.from_asset, to_asset=e.to_asset, price=(1 / e.rate if e.side == BAVocabularyConstants.BUY else e.rate), size=e.max_in) for e in r.legs]
     size = r.executable_start
-    return dict(path=BAPatternConstants.ARROW.join([r.legs[0].from_asset] + [e.to_asset for e in r.legs]), key=triangle_key(r.legs), legs=legs, start=r.start_asset,
+    return dict(path=BAPatternConstants.ARROW.join([show(r.legs[0].from_asset)] + [show(e.to_asset) for e in r.legs]), key=triangle_key(r.legs), legs=legs,
+                start=r.start_asset, start_label=show(r.start_asset),
                 gross_bps=round(r.gross_bps, 3), net_bps=round(r.net_bps, 3), size=None if size is None else round(size, 8), profit=None if size is None else round(size * r.net_bps / 1e4, 8),
                 age_s=None if r.oldest_ts is None else max(0, round((now_ms - r.oldest_ts) / 1000, 1)))
 
 
-def scan(tris, now_ms, min_net_bps, max_rows, labels=None):
+def scan(tris, now_ms, min_net_bps, max_rows, labels=None, names=None):
     """-> dict(triangles, checked, stale, best, hit_count, hit_keys, hits). `stale` = a leg's quote is older than its market's limit (not priced);
     `best` = the best priced triangle whatever its net (so 'nothing found' still shows how close it came); `hits` = net >= min_net_bps, best first, at most max_rows."""
     stale = checked = 0; best = None; hits = []
@@ -59,5 +63,5 @@ def scan(tris, now_ms, min_net_bps, max_rows, labels=None):
         if best is None or r.net_bps > best.net_bps: best = r
         if r.net_bps >= min_net_bps: hits.append(r)
     hits.sort(key=lambda r: -r.net_bps)
-    return dict(triangles=len(tris), checked=checked, stale=stale, best=row(best, now_ms, labels) if best else None, hit_count=len(hits),
-                hit_keys={triangle_key(r.legs) for r in hits}, hits=[row(r, now_ms, labels) for r in hits[:max_rows]])
+    return dict(triangles=len(tris), checked=checked, stale=stale, best=row(best, now_ms, labels, names) if best else None, hit_count=len(hits),
+                hit_keys={triangle_key(r.legs) for r in hits}, hits=[row(r, now_ms, labels, names) for r in hits[:max_rows]])

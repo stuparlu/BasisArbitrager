@@ -173,6 +173,32 @@ the built `0.22.2` tests image with the working tree mounted: backend 338 passed
 **33 passed / 12 skipped**, e2e **4 / 2** — and e2e now runs TWICE on the same clone (the fixture used to rotate the admin
 password to a random value, so a second run got 401; `CHANGED_PW` is a fixed, long-enough suffix and login falls back to it).
 
+### DEX legs show symbols (bug, 10 Dec)
+
+A Jupiter pair is registered under its token ADDRESSES (`So111…`/`EPjF…`), and the triangular card printed the board's asset key
+(`solana:Es9vMF…`) as its header and as the hit path — unreadable. Identity and display are now separate: `evaluation.market_assets`
+still keys everything (`chain:address`), while `evaluation.market_leg(m)` (market symbol, else token symbols) and
+`evaluation.market_names(m)` (`{asset key: symbol}`) supply what is shown. `BAEvaluationTriangleFinder.row(..., names=…)` builds
+`path` and `start_label` from the names and keeps the raw keys on the legs; the detector passes labels/names (also for the event
+labels and `size_asset`); `BATriangularService.view()` returns `start_label`, `markets[].label` (symbols) and `markets[].addresses`
+(`chain:base/quote`). The card header uses `start_label`, and the detail modal lists each market as `SOL/USDC · solana:So…/EPjF…`.
+Tests: token-vs-address naming, a scanned path with names (keys untouched), and the DEX triangle's `start_label`/`addresses`.
+
+### Names are capitalised by the FRONTEND; the triangular card shows the route (10 Dec)
+
+Two display rules, both from his correction of the DEX cards (and his rule that the SERVER never capitalises — it sends the names as stored):
+(1) a triangular card's header no longer repeats the start asset — it shows the **route**
+(`Jupiter · SOL/USDC → WBTC/SOL → WBTC/USDC`), and the watches table's start-asset column is that route column
+(`common/format.route(markets)`); (2) names are shown capitalised although the API returns them lower case — exchange names
+(`jupiter` → `Jupiter`), kinds (`cex`/`dex` → `CEX`/`DEX`), market types (`spot`/`perp` → `Spot`/`Perp`) and chains
+(`solana` → `Solana`). Everything lives in `common/format`: `title`, `kind`, `marketType`, `route`, and `polish(text)` for the
+labels the SERVER builds (`bybit spot`, `buy bybit spot → sell binance spot`, `bybit BTC/USDT → …`) — `polish` capitalises the
+lower-case words and leaves the route verbs and the market symbols alone. The label maps are `VocabularyLiterals.KIND_LABELS` /
+`TYPE_LABELS` / `LABEL_VERBS`. Applied to every card header, table cell, chart legend and select option that shows a name.
+The backend stores and returns the raw names (no `BATextCase`, no capitalised labels), so stored event/report labels stay as written
+and are only polished when drawn. Tests: layout fixtures keep lower-case labels (the assertion on the DEX form now expects the SHOWN
+`Jupiter (Solana)`), and nothing in the backend suite changed.
+
 ### Steps (one concern each; status at the working tree)
 
 **Done:** 20b (text modules under `literals/text/`), 21 (routes), 22 (icons), 23 (vocabulary), 24 (time), 25

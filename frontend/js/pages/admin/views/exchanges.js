@@ -13,6 +13,7 @@ import { View } from '../../../core/view/view.js';
 import { SettingsCard } from '../../../components/display/settings-card.js';
 import {RouteLiterals} from '../../../common/literals/routes/RouteLiterals.js';
 import {VocabularyLiterals} from '../../../common/literals/vocabulary/VocabularyLiterals.js';
+import { title, kind } from '../../../common/format/index.js';
 
 const parts = (text, els) => text.split(/\{(\w+)\}/).map((p, i) => i % 2 ? els[p] : p);      // text with {name} slots -> text and elements
 const KINDS = ['cex', 'dex'].map(k => ({value: k, label: k}));
@@ -47,7 +48,7 @@ export class ExchangesView extends View {
 
   function draw() {
     showTable(tableHost, {rows: exchanges, empty: S.empty.admin.exchanges.empty.exchanges, columns: [
-      {label: S.titles.admin.exchanges.col.id, key: 'id'}, {label: S.labels.common.label.name, key: 'name', align: 'left'}, {label: S.labels.common.label.kind, key: 'kind'}, {label: S.labels.common.label.chain, render: e => e.chain ?? S.labels.core.format.none},
+      {label: S.titles.admin.exchanges.col.id, key: 'id'}, {label: S.labels.common.label.name, align: 'left', render: e => title(e.name)}, {label: S.labels.common.label.kind, render: e => kind(e.kind)}, {label: S.labels.common.label.chain, render: e => e.chain ?? S.labels.core.format.none},
       {label: S.titles.admin.exchanges.col.apiBase, align: 'left', render: e => h('code', {text: e.api_base})},
       {label: S.titles.admin.exchanges.col.fetcher, render: e => Badge(e.fetcher ? S.badges.admin.exchanges.badge.ready : S.badges.admin.exchanges.badge.missing, e.fetcher ? 'ok' : 'bad')},
       {label: S.titles.admin.exchanges.col.canDo, align: 'left', render: e => e.capabilities?.length ? h('span', {class: 'chips'}, e.capabilities.map(c => Badge(c))) : S.labels.core.format.none},

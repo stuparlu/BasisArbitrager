@@ -3,7 +3,7 @@ import { showTable } from '../../../../../components/display/data-table.js';
 import { openModal } from '../../../../../components/feedback/dialog.js';
 import { OpportunityCard } from '../opportunity-card.js';
 import { h, render } from '../../../../../core/dom/build.js';
-import { fmt, fmtPx } from '../../../../../common/format/index.js';
+import { fmt, fmtPx, polish } from '../../../../../common/format/index.js';
 import { S, fill } from '../../../../../common/literals/index.js';
 import {DimensionLiterals} from '../../../../../common/literals/dimensions/DimensionLiterals.js';
 
@@ -18,7 +18,7 @@ const marketOpts = (w, now, dex) => ({class: 'table--nowrap table--fixed', minWi
   rows: w.markets, empty: S.empty.dashboard.empty.markets,
   rowClass: m => isStale(ageSeconds(m, now), m.max_age_s) ? 'stale' : '',
   columns: [
-    {label: S.titles.dashboard.col.market, key: 'label', align: 'left'}, {label: S.titles.dashboard.col.bid, width: DimensionLiterals.TABLE.crossMarkets.bid, render: m => fmtPx(m.bid)}, {label: S.titles.dashboard.col.ask, width: DimensionLiterals.TABLE.crossMarkets.ask, render: m => fmtPx(m.ask)},
+    {label: S.titles.dashboard.col.market, align: 'left', render: m => polish(m.label)}, {label: S.titles.dashboard.col.bid, width: DimensionLiterals.TABLE.crossMarkets.bid, render: m => fmtPx(m.bid)}, {label: S.titles.dashboard.col.ask, width: DimensionLiterals.TABLE.crossMarkets.ask, render: m => fmtPx(m.ask)},
     {label: S.titles.dashboard.col.bidSize, width: DimensionLiterals.TABLE.crossMarkets.bidSize, render: m => fmt(m.bid_depth, 4)}, {label: S.titles.dashboard.col.askSize, width: DimensionLiterals.TABLE.crossMarkets.askSize, render: m => fmt(m.ask_depth, 4)}, {label: S.titles.dashboard.col.feeBps, width: DimensionLiterals.TABLE.crossMarkets.feeBps, render: m => fmt(m.fee_taker_bps, 1)},
     ...(dex ? [
       {label: S.titles.dashboard.col.route, width: DimensionLiterals.TABLE.crossMarkets.route, align: 'left', render: m => m.market_type === 'dex' ? (m.route ?? S.labels.core.format.none) : ''},
@@ -30,13 +30,13 @@ const marketOpts = (w, now, dex) => ({class: 'table--nowrap table--fixed', minWi
 const routeOpts = w => ({class: 'table--nowrap table--fixed', minWidth: DimensionLiterals.TABLE.crossRoutes.minWidth,
   rows: w.routes.slice(0, 6), empty: S.empty.dashboard.empty.routes, rowClass: r => r.alert ? 'alert-row' : '',
   columns: [
-    {label: S.titles.dashboard.col.buy, render: r => fill(S.messages.dashboard.msg.buyRoute, {coin: r.buy}), align: 'left'}, {label: S.titles.dashboard.col.sell, render: r => fill(S.messages.dashboard.msg.sellRoute, {coin: r.sell}), align: 'left'},
+    {label: S.titles.dashboard.col.buy, render: r => fill(S.messages.dashboard.msg.buyRoute, {coin: polish(r.buy)}), align: 'left'}, {label: S.titles.dashboard.col.sell, render: r => fill(S.messages.dashboard.msg.sellRoute, {coin: polish(r.sell)}), align: 'left'},
     {label: S.titles.dashboard.col.grossBps, width: DimensionLiterals.TABLE.crossRoutes.grossBps, render: r => fmt(r.gross_bps, 1)},
     {label: S.titles.dashboard.col.netBps, width: DimensionLiterals.TABLE.crossRoutes.netBps, render: r => fmt(r.net_bps, 1), cellClass: r => r.net_bps >= 0 ? 'pos' : 'neg'},
     {label: S.titles.dashboard.col.coins, width: DimensionLiterals.TABLE.crossRoutes.coins, render: r => fmt(r.coins, 4)},
   ]});
 
-const routeLabel = r => `${fill(S.messages.dashboard.msg.buyRoute, {coin: r.buy})} → ${fill(S.messages.dashboard.msg.sellRoute, {coin: r.sell})}`;
+const routeLabel = r => `${fill(S.messages.dashboard.msg.buyRoute, {coin: polish(r.buy)})} → ${fill(S.messages.dashboard.msg.sellRoute, {coin: polish(r.sell)})}`;
 
 /** Cross-exchange opportunity: a compact card (title + route net bps) that opens every market and route in a detail modal. */
 export class CrossExchangeOpportunityCard extends OpportunityCard {

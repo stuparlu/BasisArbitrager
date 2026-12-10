@@ -6,7 +6,7 @@ import { showTable } from '../../../../components/display/data-table.js';
 import { CheckboxField } from '../../../../components/inputs/fields/index.js';
 import { toast } from '../../../../components/feedback/toast.js';
 import { h } from '../../../../core/dom/build.js';
-import { fmt, fmtDateTime } from '../../../../common/format/index.js';
+import { fmt, fmtDateTime, polish } from '../../../../common/format/index.js';
 import { session } from '../../../../core/state/session.js';
 import { View } from '../../../../core/view/view.js';
 import { S, fill } from '../../../../common/literals/index.js';
@@ -42,7 +42,7 @@ export class EventsView extends View {
       title.textContent = fill(S.titles.events.title.withUnread, {unread});
       showTable(tableHost, {class: 'table--nowrap table--fixed', minWidth: DimensionLiterals.TABLE.events.minWidth, rows, empty: S.empty.events.empty.none, columns: [
         {label: S.titles.events.col.started, width: DimensionLiterals.TABLE.events.started, render: r => fmtDateTime(r.started_at)},
-        {label: S.titles.events.col.opportunity, align: 'left', render: r => h('span', {}, Badge(typeText(r.type)), ' ', r.label)},
+        {label: S.titles.events.col.opportunity, align: 'left', render: r => h('span', {}, Badge(typeText(r.type)), ' ', polish(r.label))},
         {label: S.titles.events.col.netStart, width: DimensionLiterals.TABLE.events.netStart, render: r => fmt(r.net_bps_start, 2), cellClass: () => 'pos'},
         {label: S.titles.events.col.netMax, width: DimensionLiterals.TABLE.events.netMax, render: r => fmt(r.net_bps_max, 2), cellClass: () => 'pos'},
         {label: S.titles.events.col.size, width: DimensionLiterals.TABLE.events.size, render: r => r.size == null ? S.labels.core.format.none : fill(S.labels.common.unit.amount, {value: fmt(r.size, 4), asset: r.size_asset ?? ''})},

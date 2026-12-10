@@ -15,6 +15,7 @@ import { CrossExchangeOpportunityCard } from './card.js';
 import {RouteLiterals} from '../../../../../common/literals/routes/RouteLiterals.js';
 import {TimeLiterals} from '../../../../../common/literals/time/TimeLiterals.js';
 import {VocabularyLiterals} from '../../../../../common/literals/vocabulary/VocabularyLiterals.js';
+import { title } from '../../../../../common/format/index.js';
 
 /** The Cross-Exchange subtab of Opportunities: one watched pair on several exchanges, a compact card per opportunity (updated in
  *  place from the dashboard push) plus the add / pause / edit-exchanges / remove rows. */
@@ -24,7 +25,7 @@ export class CrossExchangeView extends View {
     const life = this.life;
     let watches = [], pairs = [], exchanges = [];
     const editing = new Map();                         // watch id -> CheckGroup while its exchanges are being edited
-    const exName = id => exchanges.find(e => e.id === id)?.name ?? `#${id}`;
+    const exName = id => title(exchanges.find(e => e.id === id)?.name) ?? `#${id}`;
     const exOptions = pair => (pair?.supported_exchanges || []).map(i => ({value: i, label: exName(i)}));
 
     const tableHost = h('div'), cardsHost = h('div', {class: 'opp-grid'});

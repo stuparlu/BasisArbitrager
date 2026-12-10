@@ -4,7 +4,7 @@ import pytest
 
 from backend.engine import collector, triangular
 from backend.engine import memory
-from backend.engine.monitoring.evaluation import market_edges
+from backend.engine.monitoring.evaluation import market_edges, market_leg, market_names
 from backend.engine.monitoring.evaluation.BAEvaluationTriangleFinder import find_triangles, scan
 from backend.engine.monitoring.orchestrator import scheduler
 from backend.repository import BAQuotesRepository as quotes, BATriangularRepository as repo
@@ -145,7 +145,7 @@ def dex_triangle():
     sol, usdc, wbtc = (tokens.add("solana", a, sym, dec) for a, sym, dec in (("SoL111", "SOL", 9), ("USDc222", "USDC", 6), ("WBtc333", "WBTC", 8)))
     def market(b, q): return dict(exchange_id=ex.id, market_type="dex", market_symbol=None, fee_taker_bps=0.0, base_token_id=b.id, quote_token_id=q.id)
     ids = [pairs.add(*names, [market(b, q)]).markets[0].id for names, b, q in ((("SOL", "USDC"), sol, usdc), (("WBTC", "SOL"), wbtc, sol), (("WBTC", "USDC"), wbtc, usdc))]
-    return dict(ex=ex, ids=ids, usdc=usdc)
+    return dict(ex=ex, ids=ids, sol=sol, usdc=usdc)
 
 
 def test_three_dex_markets_of_one_venue_make_a_triangle(client):
@@ -155,6 +155,7 @@ def test_three_dex_markets_of_one_venue_make_a_triangle(client):
     assert r["exchange"] == "jupiter" and r["market_ids"] == w["ids"]
     assert r["start_asset"] == f"solana:{w['usdc'].address}"                                   # the quote token of market 1, as the board keys it
     assert [m["label"] for m in r["markets"]] == ["SOL/USDC", "WBTC/SOL", "WBTC/USDC"]
+    assert r["start_label"] == "USDC" and r["markets"][0]["addresses"] == f"solana:{w['sol'].address}/{w['usdc'].address}"   # symbols first, addresses for the modal
 
 
 def test_a_dex_triangle_must_still_close_a_loop(client):
@@ -173,6 +174,26 @@ def test_the_add_form_lists_every_enabled_exchange(client):
     bybit, jup = H.exchange("bybit"), H.exchange("jupiter", "dex")
     exchanges.update(bybit.id, enabled=False)
     assert [e["name"] for e in client.get("/api/triangular/exchanges")[1]] == ["jupiter"] and jup.kind == "dex"
+
+
+def test_display_names_come_from_the_tokens_not_the_addresses():
+    """A DEX pair is registered under its token ADDRESSES: the card must say SOL/USDC, the keys stay `chain:address`."""
+    base, quote = "So11111111111111111111111111111111111111112", "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+    m = dict(chain="solana", base_symbol=base, quote_symbol=quote, base_address=base, quote_address=quote,
+             base_token_symbol="SOL", quote_token_symbol="USDC", market_symbol=None)
+    assert market_leg(m) == "SOL/USDC"                                                      # symbols, not addresses
+    assert market_names(m) == {f"solana:{base}": "SOL", f"solana:{quote}": "USDC"}
+    assert market_leg(dict(m, market_symbol="SOLUSDC")) == "SOLUSDC"                         # a market_symbol wins
+    cex = dict(base_symbol="BTC", quote_symbol="USDT")                                       # no tokens: the pair symbols
+    assert market_leg(cex) == "BTC/USDT" and market_names(cex) == {"BTC": "BTC", "USDT": "USDT"}
+
+
+def test_a_scanned_path_shows_names_and_keeps_the_asset_keys():
+    names = {"USDT": "Tether", "BTC": "Bitcoin", "ETH": "Ether"}
+    h = scan(find_triangles(edges(), "USDT"), 1000, 0, 10, {1: "BTC/USDT"}, names)["hits"][0]
+    assert h["path"] == "Tether → Bitcoin → Ether → Tether" and h["start_label"] == "Tether"
+    assert h["start"] == "USDT" and h["legs"][0]["from_asset"] == "USDT"                      # the identity is untouched
+    assert h["legs"][0]["market"] == "BTC/USDT"
 
 
 # ---- API rules

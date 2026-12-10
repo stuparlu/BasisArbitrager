@@ -13,6 +13,7 @@ import { View } from '../../../core/view/view.js';
 import { session } from '../../../core/state/session.js';
 import {RouteLiterals} from '../../../common/literals/routes/RouteLiterals.js';
 import {VocabularyLiterals} from '../../../common/literals/vocabulary/VocabularyLiterals.js';
+import { title } from '../../../common/format/index.js';
 
 const parts = (text, els) => text.split(/\{(\w+)\}/).map((p, i) => i % 2 ? els[p] : p);      // text with {name} slots -> text and elements
 /** One key/value line of the credentials form. The value box is a password field and is never prefilled. */
@@ -44,13 +45,13 @@ export class AccountsView extends View {
     scope.textContent = all ? S.messages.admin.accounts.msg.scopeAll : session.user ? fill(S.messages.admin.accounts.msg.scopeUser, {name: session.user.username}) : '';
     drawTable();
     user.setOptions(users.map(u => ({value: u.id, label: u.username})), {keep: false}); if (session.activeId != null) user.value = session.activeId;
-    exchange.setOptions(exchanges.map(e => ({value: e.id, label: e.name})));
+    exchange.setOptions(exchanges.map(e => ({value: e.id, label: title(e.name)})));
     drawCredForm();
   }
 
   function drawTable() {
     showTable(tableHost, {rows: accounts, empty: S.empty.admin.accounts.empty.accounts, columns: [
-      {label: S.titles.admin.accounts.col.id, key: 'id'}, {label: S.titles.admin.accounts.col.user, key: 'user', align: 'left'}, {label: S.labels.common.label.exchange, key: 'exchange', align: 'left'}, {label: S.titles.admin.accounts.col.label, key: 'label', align: 'left'},
+      {label: S.titles.admin.accounts.col.id, key: 'id'}, {label: S.titles.admin.accounts.col.user, key: 'user', align: 'left'}, {label: S.labels.common.label.exchange, align: 'left', render: a => title(a.exchange)}, {label: S.titles.admin.accounts.col.label, key: 'label', align: 'left'},
       {label: S.titles.admin.accounts.col.mode, render: a => Badge(a.is_demo ? S.badges.admin.accounts.badge.demo : S.badges.admin.accounts.badge.live)},
       {label: S.titles.admin.accounts.col.storedKeys, align: 'left', render: a => a.credential_keys.length
         ? Chips(a.credential_keys.map(k => Badge([k + ' ', Button({label: S.buttons.admin.accounts.btn.removeKey, variant: 'link', size: 'sm', title: S.messages.admin.accounts.tip.removeKey, onClick: () => removeKey(a, k)})], 'ok')))

@@ -11,6 +11,7 @@ import { h } from '../../../core/dom/build.js';
 import { View } from '../../../core/view/view.js';
 import {RouteLiterals} from '../../../common/literals/routes/RouteLiterals.js';
 import {VocabularyLiterals} from '../../../common/literals/vocabulary/VocabularyLiterals.js';
+import { title } from '../../../common/format/index.js';
 
 /** Tokens a DEX trades. A token is added by address: the DEX of that chain says whether it is real and gives symbol and decimals.
  *  Which tokens fit which pair is the user's business; the pair form only offers the tokens on the chain of the chosen exchange. */
@@ -30,13 +31,13 @@ export class TokensView extends View {
   const life = this.life;
   async function load() {
     [tokens, exchanges] = await Promise.all([api.tokens.list(), api.exchanges.list()]);
-    dex.setOptions(exchanges.filter(e => e.kind === 'dex' && e.chain && e.enabled).map(e => ({value: e.id, label: `${e.name} (${e.chain})`})));
+    dex.setOptions(exchanges.filter(e => e.kind === 'dex' && e.chain && e.enabled).map(e => ({value: e.id, label: `${title(e.name)} (${title(e.chain)})`})));
     draw();
   }
 
   function draw() {
     showTable(tableHost, {rows: tokens, empty: S.empty.admin.tokens.empty.tokens, columns: [
-      {label: S.titles.admin.tokens.col.id, key: 'id'}, {label: S.labels.common.label.chain, key: 'chain', align: 'left'}, {label: S.labels.common.label.symbol, key: 'symbol', align: 'left'},
+      {label: S.titles.admin.tokens.col.id, key: 'id'}, {label: S.labels.common.label.chain, align: 'left', render: t => title(t.chain)}, {label: S.labels.common.label.symbol, key: 'symbol', align: 'left'},
       {label: S.titles.admin.tokens.col.address, align: 'left', render: t => h('code', {text: t.address, title: t.address})},
       {label: S.titles.admin.tokens.col.decimals, key: 'decimals'}, {label: S.labels.common.label.markets, key: 'markets_count'},
       {label: S.labels.common.label.enabled, render: t => new CheckboxField({checked: t.enabled}).onChange(async ev => { await act(() => api.tokens.patch(t.id, {enabled: ev.target.checked})); load(); }).el},

@@ -10,7 +10,7 @@ import { act, toast } from '../../../components/feedback/toast.js';
 import { h, render } from '../../../core/dom/build.js';
 import { View } from '../../../core/view/view.js';
 import { settings } from '../../../core/state/settings.js';
-import { fmtBytes } from '../../../common/format/index.js';
+import { fmtBytes, title, kind } from '../../../common/format/index.js';
 import {RouteLiterals} from '../../../common/literals/routes/RouteLiterals.js';
 import {TimeLiterals} from '../../../common/literals/time/TimeLiterals.js';
 import {VocabularyLiterals} from '../../../common/literals/vocabulary/VocabularyLiterals.js';
@@ -48,7 +48,7 @@ export class GeneralView extends View {
     if (!q) { schedText.textContent = S.messages.admin.general.msg.noData; schedTable.replaceChildren(); return; }
     schedText.textContent = fill(S.messages.admin.general.msg.schedSummary, {markets: q.markets, rest: q.rest, queued: q.queued, deferred: q.deferred, oldest: q.oldest_age_s != null ? q.oldest_age_s + 's' : S.labels.core.format.none, never: q.never_fetched, overruns: s.overruns ?? 0});
     showTable(schedTable, {rows: Object.entries(q.venues).map(([name, v]) => ({id: name, name, ...v})), empty: S.empty.admin.general.empty.noRequests, columns: [
-      {label: S.labels.common.label.exchange, key: 'name', align: 'left'}, {label: S.titles.admin.general.col.requestsUsed, key: 'used'}, {label: S.titles.admin.general.col.budgetLeft, render: v => v.left ?? S.messages.admin.general.msg.unlimited}]});
+      {label: S.labels.common.label.exchange, align: 'left', render: e => title(e.name)}, {label: S.titles.admin.general.col.requestsUsed, key: 'used'}, {label: S.titles.admin.general.col.budgetLeft, render: v => v.left ?? S.messages.admin.general.msg.unlimited}]});
   }
 
   async function loadOverview() {
@@ -57,7 +57,7 @@ export class GeneralView extends View {
       {label: S.labels.common.label.users, value: users.length}, {label: S.labels.common.label.exchanges, value: exchanges.length}, {label: S.labels.common.label.accounts, value: accounts.length}, {label: S.labels.common.label.pairs, value: pairs.length},
       {label: S.labels.common.label.markets, value: pairs.reduce((n, p) => n + p.markets.length, 0)}]));
     showTable(adapters, {rows: exchanges, empty: S.empty.admin.general.empty.noExchanges, columns: [
-      {label: S.labels.common.label.exchange, key: 'name', align: 'left'}, {label: S.labels.common.label.kind, key: 'kind'},
+      {label: S.labels.common.label.exchange, align: 'left', render: e => title(e.name)}, {label: S.labels.common.label.kind, render: e => kind(e.kind)},
       {label: S.titles.admin.general.col.adapter, render: e => Badge(e.fetcher ? S.badges.admin.general.badge.ready : S.badges.admin.general.badge.missing, e.fetcher ? 'ok' : 'bad')},
       {label: S.labels.common.label.enabled, render: e => e.enabled ? S.messages.admin.general.msg.yes : S.messages.admin.general.msg.no}, {label: S.labels.common.label.markets, key: 'markets_count'}]});
 

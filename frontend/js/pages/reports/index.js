@@ -11,7 +11,7 @@ import { StatsRow } from '../../components/primitives/stats.js';
 import { act, toast } from '../../components/feedback/toast.js';
 import { h, render } from '../../core/dom/build.js';
 import { Page } from '../../core/view/page.js';
-import { fmt, fmtDateTime, fmtDur } from '../../common/format/index.js';
+import { fmt, fmtDateTime, fmtDur, polish } from '../../common/format/index.js';
 import { session } from '../../core/state/session.js';
 import { settings } from '../../core/state/settings.js';
 import {RouteLiterals} from '../../common/literals/routes/RouteLiterals.js';
@@ -94,7 +94,7 @@ export class ReportsPage extends Page {
   function pairDetail() {
     const p = open.pairs.find(x => x.id === openPair); if (!p) return null;
     const routes = DataTable({rows: p.routes, columns: [
-      {label: S.titles.reports.col.buy, key: 'buy_label', align: 'left'}, {label: S.titles.reports.col.sell, key: 'sell_label', align: 'left'}, {label: S.titles.reports.col.fees, render: r => fill(S.labels.common.unit.feePair, {buy: fmt(r.buy_fee_bps, 1), sell: fmt(r.sell_fee_bps, 1)})},
+      {label: S.titles.reports.col.buy, align: 'left', render: r => polish(r.buy_label)}, {label: S.titles.reports.col.sell, align: 'left', render: r => polish(r.sell_label)}, {label: S.titles.reports.col.fees, render: r => fill(S.labels.common.unit.feePair, {buy: fmt(r.buy_fee_bps, 1), sell: fmt(r.sell_fee_bps, 1)})},
       {label: S.labels.common.label.hits, key: 'hits'}, {label: S.titles.reports.col.largestNet, render: r => fill(S.labels.common.unit.bps, {value: fmt(r.max_net_bps)})}, {label: S.titles.reports.col.averageNet, render: r => fill(S.labels.common.unit.bps, {value: fmt(r.avg_net_bps)})},
       {label: S.labels.common.label.available, render: r => fmtDur(r.available_s)}, {label: S.titles.reports.col.longestStreak, render: r => fmtDur(r.longest_s)}]});
     const wins = DataTable({rows: p.window_list, columns: [

@@ -37,7 +37,7 @@ class BACrossExchangeOpportunityDetector(BAOpportunityDetector):
 
     @staticmethod
     def label(m):
-        """`BYBIT BTC/USDC` — how a market is named in a hit."""
+        """`Bybit BTC/USDC` — how a market is named in a hit (the venue name capitalised, the symbols as stored)."""
         return f"{m[BAFieldConstants.EXCHANGE]}{BAPatternConstants.SPACE}{m.get(BAFieldConstants.MARKET_SYMBOL) or (m.get(BAFieldConstants.BASE_SYMBOL, BAPatternConstants.EMPTY) + BAPatternConstants.SLASH + m.get(BAFieldConstants.QUOTE_SYMBOL, BAPatternConstants.EMPTY))}"
 
 

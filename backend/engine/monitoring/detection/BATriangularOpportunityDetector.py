@@ -7,7 +7,7 @@ from ....repository import BAQuotesRepository as quotes
 from ....repository import BASettingsRepository as settings
 from ....repository import BATriangularRepository as watches
 from ...memory import memory
-from ..evaluation import market_assets
+from ..evaluation import market_assets, market_leg, market_names
 from ..evaluation.BAEvaluationTriangleFinder import find_triangles, scan
 from .BAOpportunityDetector import BAOpportunityDetector
 from ....common.constants.BASettingKeyConstants import BASettingKeyConstants
@@ -39,10 +39,11 @@ class BATriangularOpportunityDetector(BAOpportunityDetector):
             with self._lock: self.results[w.id] = res
 
     def _scan(self, w, now_ms):
-        ms = markets_for(w); labels = {m[BAFieldConstants.ID]: (m[BAFieldConstants.MARKET_SYMBOL] or f"{m[BAFieldConstants.BASE_SYMBOL]}{BAPatternConstants.SLASH}{m[BAFieldConstants.QUOTE_SYMBOL]}") for m in ms}
+        ms = markets_for(w); labels = {m[BAFieldConstants.ID]: market_leg(m) for m in ms}       # shown: symbols (a DEX pair is named by addresses)
+        names = {k: v for m in ms for k, v in market_names(m).items()}                          # asset key -> symbol, so a path stays readable
         start = market_assets(ms[0])[1] if ms else None                          # the quote asset of market 1, as the board keys it
         edges = [e for m in ms for e in memory.board.get(m[BAFieldConstants.EXCHANGE], m[BAFieldConstants.ID])]
-        res = scan(find_triangles(edges, start, settings.value(BASettingKeyConstants.TRI_MAX_TRIANGLES)), now_ms, w.min_net_bps, settings.value(BASettingKeyConstants.TRI_MAX_ROWS), labels)
+        res = scan(find_triangles(edges, start, settings.value(BASettingKeyConstants.TRI_MAX_TRIANGLES)), now_ms, w.min_net_bps, settings.value(BASettingKeyConstants.TRI_MAX_ROWS), labels, names)
         res.update(ts=now_ms, error=None, markets=len(ms))
         self._track(w, res, now_ms)
         return res
@@ -68,7 +69,7 @@ class BATriangularOpportunityDetector(BAOpportunityDetector):
         """The hits of the scan this cycle already computed for `opportunity` (already filtered by its level)."""
         res = self.result(opportunity.id) or {}
         return [dict(label=h.get(BAFieldConstants.PATH) or str(h.get(BAFieldConstants.KEY)), net_bps=h[BAFieldConstants.NET_BPS], size=h.get(BAFieldConstants.SIZE),
-                     size_asset=h.get(BAFieldConstants.START), legs=h.get(BAFieldConstants.LEGS) or [], fees_bps=[]) for h in res.get(BAFieldConstants.HITS) or []]
+                     size_asset=h.get(BAFieldConstants.START_LABEL) or h.get(BAFieldConstants.START), legs=h.get(BAFieldConstants.LEGS) or [], fees_bps=[]) for h in res.get(BAFieldConstants.HITS) or []]
 
 
 triangular = BATriangularOpportunityDetector()

@@ -1,6 +1,7 @@
 import { S, fill } from '../literals/index.js';
 import {IconLiterals} from '../literals/icons/IconLiterals.js';
 import {FormatLiterals} from '../literals/format/FormatLiterals.js';
+import {VocabularyLiterals} from '../literals/vocabulary/VocabularyLiterals.js';
 
 export const fmt = (v, d = FormatLiterals.DECIMALS_MONEY) => v == null ? S.labels.core.format.none : Number(v).toLocaleString(undefined, FormatLiterals.digits(d));
 /** Price with 5 significant digits below 1 (2 decimals from 100, 4 from 1), so 0.00000001 never shows as 0.00. Exponent form below 1e-12. */
@@ -47,3 +48,26 @@ export const fmtDateTime = ts => ts == null ? S.labels.core.format.none : new Da
 /** Long token addresses become 'So1111…1112'. */
 export const shortSymbol = s => s.length > FormatLiterals.SYMBOL_SHORTEN_ABOVE
   ? s.slice(0, FormatLiterals.SYMBOL_HEAD) + IconLiterals.ELLIPSIS + s.slice(-FormatLiterals.SYMBOL_TAIL) : s;
+
+/** A name as it is shown: the database keeps `jupiter`, the card says `Jupiter`. Never applied to keys, ids or symbols. */
+export const title = v => typeof v === 'string' && v ? v[0].toUpperCase() + v.slice(1) : v;
+
+/** Exchange kind as shown: CEX / DEX (an unknown kind falls back to the capitalised value). */
+export const kind = v => v == null ? v : VocabularyLiterals.KIND_LABELS[v] ?? title(v);
+
+/** Market type as shown: Spot / Perp / DEX. */
+export const marketType = v => v == null ? v : VocabularyLiterals.TYPE_LABELS[v] ?? title(v);
+
+/** The three markets of a triangular opportunity as ONE route: `SOL/USDC → WBTC/SOL → WBTC/USDC`. */
+export const route = (markets = []) => markets.map(m => m.label).filter(Boolean).join(IconLiterals.ARROW);
+
+/** A label the SERVER built (`bybit spot`, `buy bybit spot → sell binance spot`, `bybit BTC/USDT → binance BTC/USDT`) as the UI shows it:
+ *  every lower-case word is a NAME or a type, so it is capitalised; the route verbs (buy/sell) and the market symbols (already upper case)
+ *  are left alone. The stored text stays exactly as the server wrote it — this is display only. */
+export const polish = text => String(text ?? '').replace(/[A-Za-z][\w.-]*/g, w => {
+  const lower = w.toLowerCase();
+  if (VocabularyLiterals.KIND_LABELS[lower]) return VocabularyLiterals.KIND_LABELS[lower];
+  if (VocabularyLiterals.TYPE_LABELS[lower]) return VocabularyLiterals.TYPE_LABELS[lower];
+  if (VocabularyLiterals.LABEL_VERBS.includes(lower)) return w;
+  return w === lower ? w[0].toUpperCase() + w.slice(1) : w;                 // `BTC` / `BTC/USDT` untouched
+});

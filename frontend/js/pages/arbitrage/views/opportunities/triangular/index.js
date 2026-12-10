@@ -14,8 +14,9 @@ import { TriangularOpportunityCard } from './card.js';
 import {RouteLiterals} from '../../../../../common/literals/routes/RouteLiterals.js';
 import {IconLiterals} from '../../../../../common/literals/icons/IconLiterals.js';
 import {VocabularyLiterals} from '../../../../../common/literals/vocabulary/VocabularyLiterals.js';
+import { title, route } from '../../../../../common/format/index.js';
 
-const label = w => `${w.exchange}${w.start_asset ? IconLiterals.SEPARATOR + w.start_asset : ''}`;
+const label = w => [title(w.exchange), route(w.markets)].filter(Boolean).join(IconLiterals.SEPARATOR);
 
 /** The Triangular subtab of Opportunities: three markets of ONE exchange, picked by the user (any market type). The collector and
  *  history serve those markets like every other market; one compact card per opportunity shows what the tracker found now.
@@ -44,7 +45,7 @@ export class TriangularView extends View {
 
   function drawWatches() {
     showTable(watchHost, {rows: watches, empty: S.empty.triangular.empty.watches, columns: [
-      {label: S.labels.common.label.exchange, key: 'exchange', align: 'left'}, {label: S.titles.triangular.col.startAsset, align: 'left', render: w => w.start_asset ?? S.messages.triangular.msg.anyAsset},
+      {label: S.labels.common.label.exchange, align: 'left', render: w => title(w.exchange)}, {label: S.titles.triangular.col.route, align: 'left', render: w => route(w.markets) || S.labels.core.format.none},
       {label: S.titles.triangular.col.foundAtNetBps, render: w => new NumberField({step: 0.5, value: w.min_net_bps}).onChange(e => patch(w, {min_net_bps: +e.target.value || 0})).el},
       {label: S.labels.common.label.watching, render: w => new CheckboxField({checked: w.enabled}).onChange(e => patch(w, {enabled: e.target.checked})).el},
       actionsColumn(w => [Button({label: S.buttons.common.btn.remove, variant: 'danger', size: 'sm', onClick: () => remove(w)})]),

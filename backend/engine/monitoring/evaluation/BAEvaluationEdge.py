@@ -30,6 +30,26 @@ def market_assets(m):
     return asset_key(m[BAFieldConstants.BASE_SYMBOL]), asset_key(m[BAFieldConstants.QUOTE_SYMBOL])
 
 
+_TOKEN_SYMBOLS = ((BAFieldConstants.BASE_ADDRESS, BAFieldConstants.BASE_TOKEN_SYMBOL), (BAFieldConstants.QUOTE_ADDRESS, BAFieldConstants.QUOTE_TOKEN_SYMBOL))
+
+
+def market_names(m):
+    """{asset key: name to SHOW} for one market: the token SYMBOL for a DEX leg (the key itself is `chain:address`, unreadable), the pair symbol
+    otherwise. Display only — every calculation keeps using `market_assets`."""
+    out = {}
+    for key, (addr_field, sym_field) in zip(market_assets(m), _TOKEN_SYMBOLS):
+        out[key] = m.get(sym_field) or (m.get(BAFieldConstants.BASE_SYMBOL) if addr_field == BAFieldConstants.BASE_ADDRESS else m.get(BAFieldConstants.QUOTE_SYMBOL)) or key
+    return out
+
+
+def market_leg(m):
+    """One market as it is shown: `market_symbol` when it has one, else `BASE/QUOTE` from the TOKEN symbols (a DEX pair is named by its
+    addresses, so the pair symbols are not readable), falling back to the pair symbols."""
+    base = m.get(BAFieldConstants.BASE_TOKEN_SYMBOL) or m[BAFieldConstants.BASE_SYMBOL]
+    quote = m.get(BAFieldConstants.QUOTE_TOKEN_SYMBOL) or m[BAFieldConstants.QUOTE_SYMBOL]
+    return m.get(BAFieldConstants.MARKET_SYMBOL) or f"{base}{BAPatternConstants.SLASH}{quote}"
+
+
 class BAEvaluationEdge(NamedTuple):
     """Immutable (a NamedTuple: cheap to build, reports and history build millions of them)."""
     venue: str                       # exchange name

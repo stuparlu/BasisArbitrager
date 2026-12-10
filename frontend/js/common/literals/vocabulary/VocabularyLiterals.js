@@ -23,6 +23,11 @@ export class VocabularyLiterals {
     liveTicksMax: 'ui.live_ticks_max',
   });
 
+  /** Exchange kinds and market types: what the database stores -> what the UI shows. Both are acronyms or proper names, never lower case. */
+  static KIND_LABELS = Object.freeze({cex: 'CEX', dex: 'DEX'});
+  static TYPE_LABELS = Object.freeze({spot: 'Spot', perp: 'Perp', dex: 'DEX'});
+  static LABEL_VERBS = Object.freeze(['buy', 'sell']);          // a route label's verbs stay lower case
+
   /** Websocket close codes the client acts on. */
   static CLOSE_SESSION_ENDED = 4401;
   static CLOSE_REFUSED = 4403;
