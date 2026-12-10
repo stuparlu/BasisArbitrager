@@ -16,7 +16,9 @@ One plan per layer: this file (frontend), `docs/backend/plan.md`, `docs/database
    `setEnabled`, `update()`/`tick()` in place, optional fold); `CrossExchangeOpportunityCard` and
    `TriangularOpportunityCard` are subclasses that load their own data. Cards are compact (title + net bps) and open a
    detail modal with the full markets/routes or hits; a card is 440 px grid minimum, the modal 80 vw wide; negative net
-   bps is red, positive green.
+   bps is red, positive green. A triangular card lists **both directions of its loop** (`result.directions`: every priced
+   direction, best first, each flagged `hit`), not just the found ones — a loop can only earn one way round, so a card fed
+   by `hits` alone could never show the reverse.
 4. **Triangular = three markets of ONE exchange, any market type** (spot, perp, dex): the add form lists every enabled
    exchange and every enabled market of the chosen venue, and validates a closed loop. Legs are chosen by the user — there
    is no "suggest legs" action.

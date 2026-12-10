@@ -16,7 +16,7 @@ import {VocabularyLiterals} from '../../../common/literals/vocabulary/Vocabulary
 import { title, kind } from '../../../common/format/index.js';
 
 const parts = (text, els) => text.split(/\{(\w+)\}/).map((p, i) => i % 2 ? els[p] : p);      // text with {name} slots -> text and elements
-const KINDS = ['cex', 'dex'].map(k => ({value: k, label: k}));
+const KINDS = Object.values(VocabularyLiterals.KIND_VALUES).map(v => ({value: v, label: kind(v)}));   // shown as CEX / DEX, sent as cex / dex
 
 /** Exchanges the app knows. Adding one only creates the row; it needs an adapter in backend/engine/exchanges/ before pairs can use it. */
 export class ExchangesView extends View {
@@ -24,12 +24,12 @@ export class ExchangesView extends View {
     super({id: RouteLiterals.VIEWS.admin.exchanges, label: S.titles.nav.tabs.admin.exchanges});
   let exchanges = [];
   const opened = new Set();                 // titles of the cards the user unfolded: kept across the redraws a push causes
-  const fold = title => ({open: opened.has(title), onToggle: o => o ? opened.add(title) : opened.delete(title)});
+  const fold = label => ({open: opened.has(label), onToggle: o => o ? opened.add(label) : opened.delete(label)});
   const tableHost = h('div'), limitsHost = h('div');
-  const name = new TextField({label: S.labels.common.label.name, placeholder: S.placeholders.admin.exchanges.placeholder.name}), kind = new SelectField({label: S.labels.common.label.kind, options: KINDS});
+  const name = new TextField({label: S.labels.common.label.name, placeholder: S.placeholders.admin.exchanges.placeholder.name}), kindField = new SelectField({label: S.labels.common.label.kind, options: KINDS});
   const chain = new TextField({label: S.labels.admin.exchanges.label.chain, placeholder: S.placeholders.admin.exchanges.placeholder.chain});
   const base = new TextField({label: S.labels.admin.exchanges.label.apiBase, placeholder: S.placeholders.admin.exchanges.placeholder.apiBase, width: 'wide'});
-  const form = Form({onSubmit: add}, name.el, kind.el, chain.el, base.el, Button({label: S.buttons.admin.exchanges.btn.addExchange, submit: true}));
+  const form = Form({onSubmit: add}, name.el, kindField.el, chain.el, base.el, Button({label: S.buttons.admin.exchanges.btn.addExchange, submit: true}));
   const el = h('section', {}, h('h1', {text: S.titles.nav.tabs.admin.exchanges}), Card({title: S.labels.common.label.exchanges}, tableHost),
     Card({title: S.titles.admin.exchanges.title.addExchange, collapsible: fold(S.titles.admin.exchanges.title.addExchange)}, form, h('p', {class: 'mut'}, parts(S.notes.admin.exchanges.note.addExchange, {path: h('code', {text: 'backend/engine/exchanges/'})}))),
     limitsHost);
@@ -71,7 +71,7 @@ export class ExchangesView extends View {
     if (await act(() => api.exchanges.remove(e.id), fill(S.messages.admin.exchanges.msg.deleted, {name: e.name}))) load();
   }
   async function add() {
-    if (await act(() => api.exchanges.add({name: name.value, kind: kind.value, api_base: base.value, chain: kind.value === 'dex' ? chain.value : null}), S.messages.admin.exchanges.msg.added)) { name.clear(); chain.clear(); base.clear(); load(); }
+    if (await act(() => api.exchanges.add({name: name.value, kind: kindField.value, api_base: base.value, chain: kindField.value === VocabularyLiterals.KIND_VALUES.dex ? chain.value : null}), S.messages.admin.exchanges.msg.added)) { name.clear(); chain.clear(); base.clear(); load(); }
   }
 
     this.el = el;

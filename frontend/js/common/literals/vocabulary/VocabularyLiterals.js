@@ -26,6 +26,8 @@ export class VocabularyLiterals {
   /** Exchange kinds and market types: what the database stores -> what the UI shows. Both are acronyms or proper names, never lower case. */
   static KIND_LABELS = Object.freeze({cex: 'CEX', dex: 'DEX'});
   static TYPE_LABELS = Object.freeze({spot: 'Spot', perp: 'Perp', dex: 'DEX'});
+  /** The values the API stores and accepts for an exchange kind (the keys of KIND_LABELS): compare and send with these, never with a word typed at the call site. */
+  static KIND_VALUES = Object.freeze({cex: 'cex', dex: 'dex'});
   static LABEL_VERBS = Object.freeze(['buy', 'sell']);          // a route label's verbs stay lower case
 
   /** Websocket close codes the client acts on. */

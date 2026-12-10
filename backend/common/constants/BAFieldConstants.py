@@ -103,6 +103,7 @@ class BAFieldConstants:
     HEADERS = 'headers'
     HITS = 'hits'
     HIT_KEYS = 'hit_keys'
+    HIT = 'hit'
     HTTPS_API_BYBIT_COM = 'https://api.bybit.com'
     HTTPS_API_DEMO_BYBIT_COM = 'https://api-demo.bybit.com'
     ID = 'id'

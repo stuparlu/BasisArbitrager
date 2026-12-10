@@ -3,6 +3,7 @@ A triangle is three markets that close a loop A->B->C->A on that venue, each mar
 its spread); it is reported once per direction, from its smallest asset key. Pure: no I/O.
 A triangle is priced by `evaluate(compound=True)`: every leg pays the fee of its market and the figure is a gap at the quoted instant, not a profit."""
 from .BAEvaluationPricing import evaluate
+from ....common.constants.BAFieldConstants import BAFieldConstants
 from ....common.constants.BAPatternConstants import BAPatternConstants
 from ....common.constants.BAVocabularyConstants import BAVocabularyConstants
 from ....common.literals.BAEngineLiterals import BAEngineLiterals
@@ -53,15 +54,18 @@ def row(r, now_ms, labels=None, names=None):
 
 
 def scan(tris, now_ms, min_net_bps, max_rows, labels=None, names=None):
-    """-> dict(triangles, checked, stale, best, hit_count, hit_keys, hits). `stale` = a leg's quote is older than its market's limit (not priced);
-    `best` = the best priced triangle whatever its net (so 'nothing found' still shows how close it came); `hits` = net >= min_net_bps, best first, at most max_rows."""
-    stale = checked = 0; best = None; hits = []
+    """-> dict(triangles, checked, stale, best, hit_count, hit_keys, hits, directions). `stale` = a leg's quote is older than its market's limit
+    (not priced); `best` = the best priced triangle whatever its net (so 'nothing found' still shows how close it came); `hits` = net >= min_net_bps,
+    best first, at most max_rows; `directions` = EVERY priced direction the same way, each flagged `hit`, because one loop earns at most one way round
+    (the two directions' products multiply to less than one) and the reverse must still be shown, not dropped."""
+    stale = checked = 0; rows = []
     for t in tris:
         r = evaluate(t, now_ms, compound=True)
         if r.problems: stale += 1; continue
-        checked += 1
-        if best is None or r.net_bps > best.net_bps: best = r
-        if r.net_bps >= min_net_bps: hits.append(r)
-    hits.sort(key=lambda r: -r.net_bps)
-    return dict(triangles=len(tris), checked=checked, stale=stale, best=row(best, now_ms, labels, names) if best else None, hit_count=len(hits),
-                hit_keys={triangle_key(r.legs) for r in hits}, hits=[row(r, now_ms, labels, names) for r in hits[:max_rows]])
+        checked += 1; rows.append(r)
+    rows.sort(key=lambda r: -r.net_bps)
+    hits = [r for r in rows if r.net_bps >= min_net_bps]
+    return dict(triangles=len(tris), checked=checked, stale=stale, best=row(rows[0], now_ms, labels, names) if rows else None,
+                hit_count=len(hits), hit_keys={triangle_key(r.legs) for r in hits},
+                hits=[row(r, now_ms, labels, names) for r in hits[:max_rows]],
+                directions=[row(r, now_ms, labels, names) | {BAFieldConstants.HIT: r.net_bps >= min_net_bps} for r in rows[:max_rows]])

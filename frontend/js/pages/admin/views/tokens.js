@@ -31,7 +31,7 @@ export class TokensView extends View {
   const life = this.life;
   async function load() {
     [tokens, exchanges] = await Promise.all([api.tokens.list(), api.exchanges.list()]);
-    dex.setOptions(exchanges.filter(e => e.kind === 'dex' && e.chain && e.enabled).map(e => ({value: e.id, label: `${title(e.name)} (${title(e.chain)})`})));
+    dex.setOptions(exchanges.filter(e => e.kind === VocabularyLiterals.KIND_VALUES.dex && e.chain && e.enabled).map(e => ({value: e.id, label: `${title(e.name)} (${title(e.chain)})`})));
     draw();
   }
 

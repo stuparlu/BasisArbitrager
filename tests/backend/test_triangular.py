@@ -68,6 +68,15 @@ def test_scan_prices_the_triangle_and_the_executable_size():
     assert scan(find_triangles(edges(), "USDT"), 1000 + 31_000, 0, 10)["stale"] == 2                               # quotes 31 s old, limit 30 s
 
 
+def test_scan_lists_both_directions_not_only_the_profitable_one():
+    r = scan(find_triangles(edges(), "USDT"), 1000, 500.0, 10)
+    assert [d["path"] for d in r["directions"]] == ["USDT → BTC → ETH → USDT", "USDT → ETH → BTC → USDT"]       # best first, both ways round
+    assert [d["hit"] for d in r["directions"]] == [True, False] and len(r["hits"]) == 1                          # only one direction can earn
+    assert r["directions"][1]["net_bps"] < 0 and r["directions"][0]["net_bps"] == pytest.approx(NET, abs=1e-3)
+    r = scan(find_triangles(edges(), "USDT"), 1000, 2000.0, 10)                                                  # nothing above the level: the reverse is still listed
+    assert r["hit_count"] == 0 and [d["hit"] for d in r["directions"]] == [False, False] and len(r["directions"]) == 2
+
+
 # ---- tracker on the real board
 @pytest.mark.skip(reason="STALE: a triangle is built from market_ids, not start_asset (plan step 9)")
 def test_tracker_reads_the_boards_edges_and_reports_rising_edges_once(client, tri):
