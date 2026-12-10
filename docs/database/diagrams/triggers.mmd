@@ -17,6 +17,7 @@ flowchart TB
         CO_PAIR["trg_co_unique_pair<br/>one cross opportunity per user and pair"]
         COE_MARKET["trg_coe_market<br/>exchange must have a market for the pair"]
         TO_MARKETS["trg_to_markets (0014)<br/>three different markets of one exchange<br/>any market type<br/>one closed 3-asset loop (token address for a dex leg, symbol otherwise)"]
+        TO_UNIQUE["trg_to_unique_triangle (0015)<br/>one triangular opportunity per user and set of three markets<br/>(a rotated pick is the same triangle)"]
     end
     CO["cross_opportunities"]
     TRI["triangular_opportunities"]
@@ -26,6 +27,7 @@ flowchart TB
     CO --> CO_PAIR
     COE --> COE_MARKET
     TRI --> TO_MARKETS
+    TRI --> TO_UNIQUE
 
     subgraph GONE["cascade by trigger"]
         COE_LAST["AFTER DELETE trg_coe_last<br/>no exchange left -> delete cross child"]

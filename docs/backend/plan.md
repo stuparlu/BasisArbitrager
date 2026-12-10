@@ -60,7 +60,7 @@ Wording: "circular" and "triangular" are the same thing; UI and code say **Trian
 - `service/` — 20 modules: opportunity/watch services, `BATriangularService`, `BABooksService` (demand only: registers what
   the UI wants and returns the store's ladders with `pending`/`age_s`), `BADashboardService`, `BALiveService`, plus
   exchanges/tokens/pairs/accounts/users/settings/database/auth/reports/history/costs/validation/collector.
-- Migrations `0001`–`0014`; applied on start-up by `BADatabaseMigration`.
+- Migrations `0001`–`0015`; applied on start-up by `BADatabaseMigration`.
 
 ## 3. Done (history, one line per step)
 

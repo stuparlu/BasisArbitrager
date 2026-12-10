@@ -1,10 +1,12 @@
-# Database plan — opportunities, triangular, event log (state at 0.22.2)
+# Database plan — opportunities, triangular, event log (state at 0.22.5)
 
 One plan per layer: this file (database), `docs/backend/plan.md`, `docs/frontend/plan.md`; the matching diagrams are
 `docs/database/diagrams/database.mmd` (tables), `triggers.mmd`, `types.mmd`, `migrations.mmd`.
 
-**Status:** the schema work of steps 8–10 is built, applied and covered by the backend suite (14 migrations, `0001`–`0014`,
-applied on start-up by `BADatabaseMigration`). Nothing in this layer is open; new needs come as a new numbered migration.
+**Status:** the schema work of steps 8–10 is built, applied and covered by the backend suite (15 migrations, `0001`–`0015`,
+applied on start-up by `BADatabaseMigration`). `0015` closed the two gaps the opportunity read model left: triangular
+uniqueness and the missing keys on the child tables' foreign-key columns. Nothing in this layer is open; new needs come as a
+new numbered migration.
 
 ## 1. Decisions that bind this layer
 
@@ -21,12 +23,20 @@ applied on start-up by `BADatabaseMigration`). Nothing in this layer is open; ne
    returns is two separate events.
 6. **No `opportunity_markets` table:** each type answers `markets()` from its own tables (cross: `pair_markets` joined with
    `cross_opportunity_exchanges`; triangular: its three market columns).
+7. **A triangle is unique per user and set of three markets** (`trg_to_unique_triangle`, `0015`). The SET is the identity,
+   because the tracker walks both ways from the start asset, so a rotated pick (`market_2` stored as `market_1`) is the same
+   triangle. Cross mirrors it with `trg_co_unique_pair`; both raise `unique_violation`, which the API answers as a 400.
+8. **The event log keeps the quote retention:** `collector.history_days` prunes `opportunity_events` whose `ended_at` is older
+   than the window (an open event, `ended_at NULL`, is never touched), in the same cycle and on the same interval
+   (`collector.prune_every_s`) as `quote_history` — the event log gets no setting of its own.
 
 ## 2. Conventions
 
 Ids are `BIGINT` identity, times are unix milliseconds in `BIGINT`, flags are `INTEGER` 0/1, bps and prices are
-`DOUBLE PRECISION`. An applied migration is never edited; every change is a new file in `data/migrations/postgres/` and is
-checked on a scratch PostgreSQL first.
+`DOUBLE PRECISION`. Every foreign-key column carries an index unless it already leads a unique key or the primary key
+(`0015` added the four the opportunity children were missing: `cross_opportunities.pair_id`, `triangular_opportunities.
+market_1_id/2_id/3_id` — the `ON DELETE CASCADE` targets, scanned on every market delete). An applied migration is never
+edited; every change is a new file in `data/migrations/postgres/` and is checked on a scratch PostgreSQL first.
 
 ## 3. Tables this plan touches
 
@@ -78,7 +88,10 @@ pair has a market on the exchange), `latest_quotes` (PK `pair_market_id`, DEX `r
 - A cross opportunity compares only exchanges that have a market for its pair.
 - A triangular opportunity: the three markets belong to its `exchange_id`, are three different markets, and form one closed
   loop of three assets (each asset exactly twice) — checked on token address / symbol, never on market type (`0014`).
-- One cross opportunity per user and pair (reads the owner from `opportunities`).
+- One cross opportunity per user and pair (reads the owner from `opportunities`); one triangular opportunity per user and
+  set of three markets (`trg_to_unique_triangle`, `0015`, reads the owner the same way).
+- `pair_markets_identity` was `NOT VALID` from `0007` on (it kept a pre-0007 dex market alive); `0015` validates it when
+  every row satisfies it and otherwise leaves it `NOT VALID` with a notice naming how many rows block it.
 
 ## 5. Migrations (history, one line each)
 
@@ -94,6 +107,7 @@ pair has a market on the exchange), `latest_quotes` (PK `pair_market_id`, DEX `r
 | 0012_drop_exchange_stream | drops `exchanges.stream_enabled` and the `feed.*` settings; the backup loader now intersects a file's columns with `information_schema.columns`, so older backups still load |
 | 0013_drop_book_cache_settings | deletes `book.ttl_orderbook_s` and `book.cache_entries` (books ride the monitoring cycle) |
 | 0014_triangle_any_market_type | replaces `trg_to_markets`: same-exchange check kept, spot rule dropped, loop checked on `chain:address` for a dex leg / symbol otherwise |
+| 0015_triangle_unique_and_indexes | `trg_to_unique_triangle` (one triangle per user and set of markets), indexes on `cross_opportunities.pair_id` and `triangular_opportunities.market_1/2/3_id`, `pair_markets_identity` validated when no pre-0007 row blocks it |
 
 ## 6. Settled points
 
