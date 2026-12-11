@@ -1,7 +1,7 @@
 """The one logger of the backend: every record goes through this class, nothing else opens a log file.
 
 Where: `<backend>/logs` — derived from this file's own location, so the container path is `/app/backend/logs`, exactly where
-the stack mounts the volume. One file per level per day (`basisINFO_2026_12_11.log`) plus `server.log`, which holds every
+the stack mounts the volume. One file per level per day (`basis_info_2026_12_11.log`) plus `server.log`, which holds every
 level in one running file. The code writes ONLY to those files; the container's output follows `server.log` (the image's
 entrypoint tails it), so `docker logs` shows exactly these records — one sink, one format.
 
@@ -149,7 +149,8 @@ class BALogger:
 
     @staticmethod
     def _level_prefix(severity):
-        return BAPatternConstants.LOG_FILE_PREFIX + severity.name + BAPatternConstants.UNDERSCORE
+        """`basis_info_` — the file name is lower case, like every stored name (the enum's own spelling is upper case)."""
+        return BAPatternConstants.LOG_FILE_PREFIX + BAPatternConstants.UNDERSCORE + severity.name.lower() + BAPatternConstants.UNDERSCORE
 
     @classmethod
     def _file_day(cls, name):

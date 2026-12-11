@@ -61,7 +61,7 @@ Wording: "circular" and "triangular" are the same thing; UI and code say **Trian
   `/api/history` — `ts`/`prices`/`routes`/`best`/`stats`/`bounds`/`window` — plus the triangles/windows tables), `BABooksService` (demand only: registers what
   the UI wants and returns the store's ladders with `pending`/`age_s`), `BADashboardService`, `BALiveService`, plus
   exchanges/tokens/pairs/accounts/users/settings/database/auth/reports/history/costs/validation/collector.
-- `common/logger/` — `BALogger` (the ONLY writer: `basis<LEVEL>_YYYY_MM_DD.log` per level and day plus `server.log` for every
+- `common/logger/` — `BALogger` (the ONLY writer: `basis_<level>_YYYY_MM_DD.log` per level and day plus `server.log` for every
   level, one lock and one sink per process, pruning of both by `log.retain_days`), `BALogLevel` (NONE 0 … DEBUG 4, a record
   passes when `configured >= record`), `BALogHandler` (takes over uvicorn's loggers and drops their stdout handlers). Nothing
   outside `common/logger/` imports `logging` (enforced by a test); `docker logs` follows `server.log` through the image's

@@ -1,7 +1,7 @@
 %% common/logger/ — the ONE writer of log files. Levels are an ordered enum by DETAIL (NONE 0 .. DEBUG 4) and a record is
 %% written when `configured >= record` (BALogLevel.allows), so `debug` writes everything and `none` nothing, with no special
 %% case. Settings, read once per record: log.enabled · log.level · log.retain_days (fallbacks in BALogLiterals when the
-%% settings table cannot be read). Files: basis<LEVEL>_YYYY_MM_DD.log per level and day, plus server.log for every level,
+%% settings table cannot be read). Files: basis_<level>_YYYY_MM_DD.log per level and day (lower case), plus server.log for every level,
 %% under <backend>/logs — /app/backend/logs in the image, where the stack mounts docker/logs.
 classDiagram
     class BALogLevel {

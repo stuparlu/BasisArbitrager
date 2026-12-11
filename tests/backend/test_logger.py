@@ -74,14 +74,14 @@ def test_every_level_gets_its_file_and_server_log_holds_them_all():
     log.info("i"); log.warning("w"); log.error("e")
     today = date.today().strftime("%Y_%m_%d")
     assert sorted(p.name for p in sink().iterdir()) == sorted(
-        [f"basisINFO_{today}.log", f"basisWARNING_{today}.log", f"basisERROR_{today}.log", "server.log"])
+        [f"basis_info_{today}.log", f"basis_warning_{today}.log", f"basis_error_{today}.log", "server.log"])
     assert [message_of(line) for line in server()] == ["i", "w", "e"]
 
 
 def test_the_day_is_part_of_the_file_name():
-    assert BALogger._level_file(BALogLevel.INFO, date(2026, 12, 11)).name == "basisINFO_2026_12_11.log"
-    assert BALogger._file_day("basisINFO_2026_12_11.log") == date(2026, 12, 11)
-    assert BALogger._file_day("server.log") is None and BALogger._file_day("basisNOPE_2026_12_11.log") is None
+    assert BALogger._level_file(BALogLevel.INFO, date(2026, 12, 11)).name == "basis_info_2026_12_11.log"
+    assert BALogger._file_day("basis_info_2026_12_11.log") == date(2026, 12, 11)
+    assert BALogger._file_day("server.log") is None and BALogger._file_day("basis_nope_2026_12_11.log") is None
 
 
 def test_records_from_several_threads_all_land_once():
@@ -128,7 +128,7 @@ def test_an_unknown_stored_level_reads_as_info(monkeypatch):
 def test_day_files_older_than_the_retention_are_deleted():
     settings_repo.set_many({K.LOG_RETAIN_DAYS: 7})
     sink().mkdir(parents=True)
-    old = sink() / f"basisINFO_{(date.today() - timedelta(days=30)).strftime('%Y_%m_%d')}.log"; old.write_text("old\n")
+    old = sink() / f"basis_info_{(date.today() - timedelta(days=30)).strftime('%Y_%m_%d')}.log"; old.write_text("old\n")
     foreign = sink() / "notes.log"; foreign.write_text("not ours\n")
     BALogger("BAProbe").info("fresh")
     assert not old.exists() and foreign.exists()
@@ -149,7 +149,7 @@ def test_server_log_keeps_only_the_records_inside_the_retention():
 
 def test_a_changed_retention_prunes_on_the_next_record():
     sink().mkdir(parents=True)
-    old = sink() / f"basisINFO_{(date.today() - timedelta(days=20)).strftime('%Y_%m_%d')}.log"; old.write_text("old\n")
+    old = sink() / f"basis_info_{(date.today() - timedelta(days=20)).strftime('%Y_%m_%d')}.log"; old.write_text("old\n")
     settings_repo.set_many({K.LOG_RETAIN_DAYS: 30})
     BALogger("BAProbe").info("first")
     assert old.exists()

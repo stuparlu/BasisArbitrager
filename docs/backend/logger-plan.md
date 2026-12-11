@@ -10,7 +10,7 @@ One plan for this feature; the layer plan links here (`docs/backend/plan.md` §4
    NONE lowest = nothing written). `NONE` then needs no special case: every record is above 0.
 3. `BALogger` has an `enabled` property. Switch, level and retention live in the `settings` table (registry lines only —
    settings need no migration, `entity/BASettingEntity.py` builds them from `SETTINGS`).
-4. Writes: one file per level per day, `basis<LEVEL>_YYYY_MM_DD.log` (e.g. `basisINFO_2026_12_11.log`), plus `server.log`
+4. Writes: one file per level per day, `basis_<level>_YYYY_MM_DD.log` (e.g. `basis_info_2026_12_11.log`, lower case), plus `server.log`
    (every level, one running file), into `<backend>/logs`.
 5. The directory is **derived, never configured**: no env var, no setting. The app sits at the same path inside the container,
    so the logger resolves `logs/` from its own module location — `/app/backend/logs` in the image, exactly where the volume
@@ -77,7 +77,7 @@ class-level state.
 
 1. `if not (self.enabled and self._level.allows(level)): return` — `allows` is the one comparison, threshold on the left
    (`configured >= record`): `debug` passes everything, `error` only errors, `none` (0) nothing, no `NONE` special case.
-2. Compose the record, append it to `basis<LEVEL>_<day>.log` **and** `server.log` (handles cached per path, `a`, utf-8,
+2. Compose the record, append it to `basis_<level>_<day>.log` **and** `server.log` (handles cached per path, `a`, utf-8,
    flushed per record).
 3. On the first record of a new day (and once at start-up): close handles, prune, reopen.
 
