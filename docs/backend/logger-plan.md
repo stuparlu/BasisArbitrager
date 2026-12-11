@@ -172,9 +172,16 @@ volumes:
    level, both prunes, a changed retention, an unwritable directory, the singleton); `conftest.py`'s `quiet_logger` fixture
    points `BALogger.directory` at the test's `tmp_path` and resets the sink; `test_settings.py` now accepts the `choice` type
    and checks that a choice's default is one of its values.
-4. **HELD — repoint the four existing `getLogger` call sites** and drop `LOGGER_UVICORN`/`LOGGER_MIGRATE`, plus the scan test
-   from §4.6. Until you say go, those four keep using `logging`, so two sinks coexist; that is why this step must land before
-   the logger can be called finished.
+4. **Repoint the four existing `getLogger` call sites** — DONE 11 Dec: `BABootstrapRepository`, `BADatabaseMigration` (its
+   `basicConfig` is gone; the CLI keeps its `print`s for `status`/`applied:`), `BAWebSocketsNotifier`, `BAWebSocketsNotifierClient`
+   (it never logged: the import is gone) all write through `BALogger`, `LOGGER_UVICORN`/`LOGGER_MIGRATE` are deleted, `logging`
+   is imported ONLY by `common/logger/BALogHandler.py`, and `tests/backend/test_errors.py` fails if it reappears anywhere else.
+4b. **No second output path** — DONE 11 Dec: the code never writes to stdout. `backend/docker/entrypoint.sh` starts
+   `tail -F -n 0 /app/backend/logs/server.log` on the container's stdout and then `exec`s uvicorn, so `docker logs` shows
+   exactly the file's records, and `BALogHandler` REMOVES uvicorn's own stdout handlers (verified on the clone: 7 lines, all in
+   our format, 0 old-format lines). Extended calls: failed/succeeded login (name + address), collector thread started/stopped,
+   websocket client connected/disconnected and sessions dropped, plus a start/stop record of the application.
+   `test_auth.py` now checks the generated first password in `server.log` instead of `caplog`.
 5. **Frontend** — DONE 11 Dec: the `choice` branch in `settings-card.js` (a `SelectField` whose options are the row's
    `choices`, labelled through `title()`; the Allowed column lists the values instead of a range) + jsdom coverage still
    pending with the suite. The `title` import is aliased `titleCase` because `SettingsCard({title, …})` binds that name.

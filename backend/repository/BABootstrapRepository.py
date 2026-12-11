@@ -1,6 +1,6 @@
 """First-start seed: the single user 'admin' and its login. Nothing else is seeded (no exchanges, pairs, watchlist); the init/ folder
 (not in version control) or the UI fills the rest. Idempotent; never overwrites an existing password."""
-import logging, os
+import os
 
 from ..common.constants.BALogConstants import BALogConstants
 
@@ -10,8 +10,9 @@ from .BARepositoryUtil import now
 from ..common.constants.BAEnvironmentConstants import BAEnvironmentConstants
 from ..common.constants.BAPatternConstants import BAPatternConstants
 from ..common.constants.BASqlConstants import BASqlConstants
+from ..common.logger import BALogger
 
-log = logging.getLogger(BAEnvironmentConstants.LOGGER_UVICORN)
+log = BALogger(__name__.rsplit(BAPatternConstants.DOT, 1)[-1])          # the caller column: this module (= the class) name
 
 
 def seed_defaults():

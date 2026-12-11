@@ -7,20 +7,20 @@ thread (collector thread, request threads) and do nothing when nobody is connect
 
 Delivery: every client holds ONE slot per subscription key (the newest message replaces an unsent older one), so a slow browser never builds a queue:
 it receives the latest state, not every tick."""
-import asyncio, logging
+import asyncio
 from starlette.concurrency import run_in_threadpool
 
 from ...repository import BASettingsRepository as settings
 from ...common.constants.BALogConstants import BALogConstants
 from ...common.constants.BAWebSocketConstants import BAWebSocketConstants
 from ...common.constants.BASettingKeyConstants import BASettingKeyConstants
-from ...common.constants.BAEnvironmentConstants import BAEnvironmentConstants
 from ...common.constants.BAFieldConstants import BAFieldConstants
 from ...common.constants.BAPatternConstants import BAPatternConstants
 from ...common.constants.BAVocabularyConstants import BAVocabularyConstants
 from ...common.literals.BAEngineLiterals import BAEngineLiterals
+from ...common.logger import BALogger
 
-log = logging.getLogger(BAEnvironmentConstants.LOGGER_UVICORN)
+log = BALogger(__name__.rsplit(BAPatternConstants.DOT, 1)[-1])          # the caller column: this module (= the class) name
 
 
 class BAWebSocketsNotifier:
@@ -37,11 +37,13 @@ class BAWebSocketsNotifier:
     def register(self, client):
         if self.loop is None or self.loop.is_closed(): self.loop = asyncio.get_running_loop()
         self.clients.add(client)
+        log.debug(BALogConstants.log.hub.connected, len(self.clients))
 
     def unregister(self, client):
         self.clients.discard(client)
         for key in list(client.subs): self._drop_sub(client, key)
         if not self.clients: self.loop = None
+        log.debug(BALogConstants.log.hub.disconnected, len(self.clients))
 
     async def subscribe(self, client, topic, params, key):
         """Add (or repeat) a subscription and answer with the full current state of the topic."""
@@ -75,6 +77,7 @@ class BAWebSocketsNotifier:
         self._call(self._announce, what)
 
     def drop_user(self, user_id, keep_session=None):
+        log.info(BALogConstants.log.hub.dropped, user_id)
         self._call(self._drop, lambda c: c.user.id == user_id and c.session_id != keep_session, 4401, BAWebSocketConstants.ws.close.sessionEnded)
 
     def drop_session(self, session_id):
@@ -110,7 +113,7 @@ class BAWebSocketsNotifier:
                         if key in c.subs: c.put(key, msg)
                 if not self._again: return
                 await asyncio.sleep(BAEngineLiterals.HUB_BURST_DIVISOR_S / max(1, settings.value(BASettingKeyConstants.WS_PUSH_HZ)))          # a burst of changes costs at most ws.push_hz passes a second
-        except Exception: log.exception(BALogConstants.log.hub.refreshFailed)
+        except Exception as e: log.error(BALogConstants.log.hub.refreshFailed, error=e)
         finally: self._refreshing = False
 
 

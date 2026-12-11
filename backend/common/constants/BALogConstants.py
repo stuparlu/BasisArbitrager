@@ -15,12 +15,14 @@ class BALogConstants:
             "appliedList": "applied: %s",
             "nothingToDo": "nothing to do",
         },
-        "hub": {"refreshFailed": "hub refresh failed"},
         "logger": {
             "dirUnavailable": "BasisArbitrager: cannot write the log files in %s: %s (records go to stderr instead)",
             "started": "BasisArbitrager %s starting: log level %s, files in %s",
+            "stopping": "BasisArbitrager %s stopping",
         },
         "collector": {
+            "started": "collector thread started",
+            "stopped": "collector thread stopped",
             "cycle": "cycle: %s markets watched, %s queued, %s deferred",
             "cycleFailed": "the collector cycle failed",
             "triangularFailed": "the triangular detector failed",
@@ -29,7 +31,17 @@ class BALogConstants:
             "fetchFailed": "quote fetch failed at %s for market %s: %s",
             "storeFailed": "storing %s quotes failed: %s",
         },
-        "authentication": {"throttled": "login throttled for '%s' from %s"},
+        "authentication": {
+            "throttled": "login throttled for '%s' from %s",
+            "failed": "login failed for '%s' from %s",
+            "succeeded": "login for '%s' from %s",
+        },
+        "hub": {
+            "refreshFailed": "hub refresh failed",
+            "connected": "client connected (%s open)",
+            "disconnected": "client disconnected (%s open)",
+            "dropped": "sessions of user %s end",
+        },
         "settings": {"changed": "settings changed: %s"},
         "database": {
             "backupStarted": "backup started",

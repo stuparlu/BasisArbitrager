@@ -23,18 +23,20 @@ class BAApplication(FastAPI):
 
     def __init__(self):
         super().__init__(title=BAVocabularyConstants.APP_NAME, lifespan=self.lifespan)
+        self.version = os.environ.get(BAEnvironmentConstants.VERSION, BAFieldConstants.DEV)
+        BALogHandler.install()                         # uvicorn's own records use this logger from its first line, in its format
         BAAppErrors.register(self)
         for router in ROUTERS: self.include_router(router)
 
     @asynccontextmanager
     async def lifespan(self, app):
         database.init(); bootstrap.seed_defaults()      # create missing tables, default user + exchanges
-        BALogHandler.install()                         # uvicorn's own records reach the same files; its stdout keeps its copy
-        logger.info(BALogConstants.log.logger.started, os.environ.get(BAEnvironmentConstants.VERSION, BAFieldConstants.DEV),
-                    logger.level.name.lower(), logger.location())
+        logger.info(BALogConstants.log.logger.started, self.version, logger.level.name.lower(), logger.location())
         collector.start()                              # thread starts idle: quotes are fetched only after the collector is switched on
         try: yield
-        finally: collector.stop()
+        finally:
+            collector.stop()
+            logger.info(BALogConstants.log.logger.stopping, self.version)
 
 
 application = BAApplication()

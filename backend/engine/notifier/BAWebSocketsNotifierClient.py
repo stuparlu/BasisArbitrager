@@ -7,15 +7,12 @@ thread (collector thread, request threads) and do nothing when nobody is connect
 
 Delivery: every client holds ONE slot per subscription key (the newest message replaces an unsent older one), so a slow browser never builds a queue:
 it receives the latest state, not every tick."""
-import asyncio, logging
+import asyncio
 
-from ...common.constants.BAEnvironmentConstants import BAEnvironmentConstants
 from ...common.constants.BAFieldConstants import BAFieldConstants
 from ...common.constants.BAPatternConstants import BAPatternConstants
 from ...common.constants.BAVocabularyConstants import BAVocabularyConstants
 from ...common.literals.BAEngineLiterals import BAEngineLiterals
-
-log = logging.getLogger(BAEnvironmentConstants.LOGGER_UVICORN)
 
 
 class BAWebSocketsNotifierClient:

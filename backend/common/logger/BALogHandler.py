@@ -23,11 +23,14 @@ class BALogHandler(logging.Handler):
 
     @classmethod
     def install(cls):
-        """Attach the bridge to uvicorn's loggers, once per process. The level threshold stays BALogger's business: a record
-        below `log.level` is dropped there, not here, and uvicorn's own stdout handlers are left alone."""
+        """Take over uvicorn's loggers, once per process: its own stdout handlers are REMOVED (there is one output path — the
+        records go to the files and to the process output in this logger's format). The level threshold stays BALogger's
+        business: a record below `log.level` is dropped there, not here."""
         for name in cls.TARGETS:
             target = logging.getLogger(name)
-            if any(isinstance(handler, cls) for handler in target.handlers): continue
-            bridge = cls()
-            bridge.setLevel(logging.DEBUG)
-            target.addHandler(bridge)
+            for existing in list(target.handlers):
+                if not isinstance(existing, cls): target.removeHandler(existing)
+            if not any(isinstance(handler, cls) for handler in target.handlers):
+                bridge = cls()
+                bridge.setLevel(logging.DEBUG)
+                target.addHandler(bridge)

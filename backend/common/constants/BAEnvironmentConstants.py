@@ -13,8 +13,6 @@ class BAEnvironmentConstants:
     DEFAULT_DB_PORT = '5432'
     DEFAULT_DB_SOCKET_DIR = '/run/basisarbitrager-db'
     LOG_DIR_NAME = 'logs'
-    LOGGER_MIGRATE = 'basisarbitrager.migrate'
-    LOGGER_UVICORN = 'uvicorn.error'
     LOGGER_UVICORN_ACCESS = 'uvicorn.access'
     LOGGER_UVICORN_ROOT = 'uvicorn'
     MAIN_MODULE = '__main__'

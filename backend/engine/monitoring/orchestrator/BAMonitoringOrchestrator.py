@@ -41,10 +41,13 @@ class BAMonitoringOrchestrator:
         self._stop.clear()
         self._thread = threading.Thread(target=self._loop, name=BAFieldConstants.COLLECTOR, daemon=True)
         self._thread.start()
+        log.info(BALogConstants.log.collector.started)
 
     def stop(self):
         self._stop.set()
-        if self._thread: self._thread.join(timeout=BAEngineLiterals.PROCESS_JOIN_S)
+        if self._thread:
+            self._thread.join(timeout=BAEngineLiterals.PROCESS_JOIN_S)
+            log.info(BALogConstants.log.collector.stopped)
 
     # ---- state
     def snapshot(self, with_errors=True):

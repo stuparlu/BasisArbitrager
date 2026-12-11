@@ -75,8 +75,11 @@ def login(login_name, password, ip=BAPatternConstants.EMPTY, user_agent=BAPatter
     if _DUMMY is None: _DUMMY = BAPasswordHasher.hash_password(BAEnvironmentConstants.SEED_PASSWORD)
     ok = BAPasswordHasher.verify_password(password[:BASecurityLiterals.MAX_PASSWORD_CHARS], (row or {}).get(BAFieldConstants.PASSWORD_HASH) or _DUMMY)
     if not (row and row[BAFieldConstants.PASSWORD_HASH] and ok and row[BAFieldConstants.IS_ACTIVE]):
-        repo.record_attempt(ident, ip, False); raise Unauthorized(BAErrorsConstants.errors.auth.invalidCredentials)
+        repo.record_attempt(ident, ip, False)
+        log.warning(BALogConstants.log.authentication.failed, ident, ip or BAPatternConstants.DASH)      # name and address, never the password
+        raise Unauthorized(BAErrorsConstants.errors.auth.invalidCredentials)
     repo.clear_failures(ident); repo.record_attempt(ident, ip, True)
+    log.debug(BALogConstants.log.authentication.succeeded, ident, ip or BAPatternConstants.DASH)
     token = BAPasswordHasher.new_token(); now = _ms()
     repo.create_session(row[BAFieldConstants.ID], BAPasswordHasher.token_hash(token), now + int(settings.value(BASettingKeyConstants.AUTH_SESSION_MAX_DAYS) * 86400_000), user_agent, ip)
     repo.touch_login(row[BAFieldConstants.ID])

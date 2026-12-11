@@ -270,12 +270,14 @@ def test_last_admin_is_protected(client):
 
 
 # ---- bootstrap, backup, reset
-def test_bootstrap_generates_a_password_once_when_no_env(monkeypatch, caplog):
+def test_bootstrap_generates_a_password_once_when_no_env(monkeypatch):
     from backend.repository import BABootstrapRepository as bootstrap
+    from backend.common.logger import BALogger
     monkeypatch.delenv("ADMIN_PASSWORD")
     with db.tx() as c: c.execute("UPDATE user_auth SET password_hash=NULL")
-    with caplog.at_level("WARNING", logger="uvicorn.error"): pw = bootstrap.seed_defaults()
-    assert pw and pw in caplog.text and auth_service.login("admin", pw)[1].must_change_password
+    pw = bootstrap.seed_defaults()
+    logged = (BALogger.location() / "server.log").read_text()       # the one-time password is written ONCE, to the log file
+    assert pw and pw in logged and auth_service.login("admin", pw)[1].must_change_password
     assert bootstrap.seed_defaults() is None                                                         # a password exists: nothing is regenerated or logged
 
 

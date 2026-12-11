@@ -2,7 +2,7 @@
 transaction, and recorded in the schema_migrations table (version, checksum, applied_at). Applied files must not be edited
 (a changed checksum only logs a warning); schema changes go into a new numbered file.
 CLI (project root): python -m backend.database.BADatabaseMigration [status|up]"""
-import hashlib, logging, re, sys
+import hashlib, re, sys
 
 from ..common.constants.BAErrorsConstants import BAErrorsConstants
 from ..common.constants.BALogConstants import BALogConstants
@@ -10,8 +10,9 @@ from ..common.constants.BAEnvironmentConstants import BAEnvironmentConstants
 from ..common.constants.BAFieldConstants import BAFieldConstants
 from ..common.constants.BAPatternConstants import BAPatternConstants
 from ..common.constants.BAVocabularyConstants import BAVocabularyConstants
+from ..common.logger import BALogger
 
-log = logging.getLogger(BAEnvironmentConstants.LOGGER_MIGRATE)
+log = BALogger(__name__.rsplit(BAPatternConstants.DOT, 1)[-1])          # the caller column: this module (= the class) name
 _NAME = re.compile(BAPatternConstants.MIGRATION_NAME_PATTERN)
 
 
@@ -52,7 +53,6 @@ def run(driver):
 
 if __name__ == BAEnvironmentConstants.MAIN_MODULE:
     from . import database
-    logging.basicConfig(level=logging.INFO, format=BAPatternConstants.LOGGING_FORMAT)
     command = sys.argv[1] if len(sys.argv) > 1 else BAFieldConstants.STATUS
     if command == BAFieldConstants.STATUS:
         for version, state in status(database): print(f"{state:8}{BAPatternConstants.SPACE}{version}")

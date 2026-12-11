@@ -121,6 +121,18 @@ def test_no_string_literal_lives_outside_the_constants():
     assert not bad, bad
 
 
+def test_logging_is_only_reached_through_the_logger():
+    """His order: one class logs, and there is one output path. No module outside common/logger/ may import Python's `logging`
+    (uvicorn's own records arrive through BALogHandler, which is inside that package)."""
+    bad = []
+    for f in (ROOT / "backend").rglob("*.py"):
+        if "common/logger" in str(f) or "__pycache__" in str(f): continue
+        for node in ast.walk(ast.parse(f.read_text())):
+            if isinstance(node, ast.Import) and any(alias.name.split(".")[0] == "logging" for alias in node.names): bad.append(str(f.relative_to(ROOT)))
+            if isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[0] == "logging": bad.append(str(f.relative_to(ROOT)))
+    assert not bad, bad
+
+
 def test_every_error_key_has_a_frontend_text_with_the_same_placeholders():
     js = "import('./frontend/js/common/literals/index.js').then(m => console.log(JSON.stringify(m.S.errors)))"
     out = subprocess.run(["node", "--input-type=module", "-e", js.replace("./frontend", str(ROOT / "frontend"))], capture_output=True, text=True, check=True).stdout

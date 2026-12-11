@@ -2,7 +2,8 @@
 
 Where: `<backend>/logs` — derived from this file's own location, so the container path is `/app/backend/logs`, exactly where
 the stack mounts the volume. One file per level per day (`basisINFO_2026_12_11.log`) plus `server.log`, which holds every
-level in one running file.
+level in one running file. The code writes ONLY to those files; the container's output follows `server.log` (the image's
+entrypoint tails it), so `docker logs` shows exactly these records — one sink, one format.
 
 Line: timestamp with milliseconds and offset · level · caller · thread · message, and a traceback indented under its record.
 The caller is given at construction (`BALogger(BAMonitoringScheduler)` or `BALogger(__name__)` for module-level code), never

@@ -63,9 +63,9 @@ Wording: "circular" and "triangular" are the same thing; UI and code say **Trian
   exchanges/tokens/pairs/accounts/users/settings/database/auth/reports/history/costs/validation/collector.
 - `common/logger/` — `BALogger` (the ONLY writer: `basis<LEVEL>_YYYY_MM_DD.log` per level and day plus `server.log` for every
   level, one lock and one sink per process, pruning of both by `log.retain_days`), `BALogLevel` (NONE 0 … DEBUG 4, a record
-  passes when `configured >= record`), `BALogHandler` (uvicorn's own records into the same files). Settings group `Logging`.
-  Four `getLogger` sites still write through `logging` (bootstrap, migration CLI, notifier and its client) — step 4 of
-  `docs/backend/logger-plan.md`.
+  passes when `configured >= record`), `BALogHandler` (takes over uvicorn's loggers and drops their stdout handlers). Nothing
+  outside `common/logger/` imports `logging` (enforced by a test); `docker logs` follows `server.log` through the image's
+  entrypoint, so the code writes only to the files. Settings group `Logging`.
 - Migrations `0001`–`0015`; applied on start-up by `BADatabaseMigration`.
 
 ## 3. Done (history, one line per step)
