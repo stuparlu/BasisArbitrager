@@ -40,6 +40,17 @@ def clean_db(_migrated):
     yield
 
 
+@pytest.fixture(autouse=True)
+def quiet_logger(tmp_path):
+    """The one logger writes into a temporary folder of this test: the repository never collects log files, and the sink (open
+    files, day, retention) starts clean, because it is class state shared by every instance."""
+    from backend.common.logger import BALogger
+    BALogger._close(); BALogger.directory = tmp_path / "logs"
+    BALogger._day = BALogger._retain = None; BALogger._reported = True
+    yield
+    BALogger._close(); BALogger.directory = None
+
+
 class D:
     """Equal to an error body whose plain `detail` text is `text`, whatever key and parameters it carries (errors answer {detail, error: {key, params}})."""
     def __init__(self, text): self.text = text

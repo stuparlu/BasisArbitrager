@@ -3,13 +3,17 @@ import { S, fill } from '../../common/literals/index.js';
 import { Button } from '../primitives/button.js';
 import { Card } from '../primitives/card.js';
 import { DataTable } from '../display/data-table.js';
-import { CheckboxField, NumberField } from '../inputs/fields/index.js';
+import { CheckboxField, NumberField, SelectField } from '../inputs/fields/index.js';
 import { act, toast } from '../feedback/toast.js';
 import { h } from '../../core/dom/build.js';
 import { settings } from '../../core/state/settings.js';
+import { title as titleCase } from '../../common/format/index.js';
+import { IconLiterals } from '../../common/literals/icons/IconLiterals.js';
 
 const fmt = v => typeof v === 'boolean' ? (v ? S.messages.components.settingsCard.msg.on : S.messages.components.settingsCard.msg.off) : String(v);
-const range = s => s.type === 'bool' ? S.messages.components.settingsCard.msg.noRange : fill(S.messages.components.settingsCard.msg.range, {min: s.min, max: s.max});
+const range = s => s.type === 'bool' ? S.messages.components.settingsCard.msg.noRange
+  : s.type === 'choice' ? s.choices.map(titleCase).join(IconLiterals.SEPARATOR)      // a choice has values, not a range
+  : fill(S.messages.components.settingsCard.msg.range, {min: s.min, max: s.max});
 
 /** A card editing a group of settings rows (table `settings`): value, default, allowed range, per-row Reset, one Save that sends only changed values.
  *  Used by Admin > Settings (one collapsible card per group) and Admin > Exchanges (`bare`: the two sections of one exchange's card). `reload()` is called after a save or reset. */
@@ -17,10 +21,12 @@ export function SettingsCard({title, rows, reload, saveLabel = fill(S.buttons.co
   const fields = new Map();            // key -> {field, setting}
   const makeField = s => {
     const f = s.type === 'bool' ? new CheckboxField({checked: s.value, label: S.messages.components.settingsCard.msg.on})
+      : s.type === 'choice' ? new SelectField({options: s.choices.map(v => ({value: v, label: titleCase(v)})), value: s.value})
       : new NumberField({width: 'num', min: s.min, max: s.max, step: s.type === 'int' ? 1 : 'any', value: s.value});
     fields.set(s.key, {field: f, setting: s}); return f;
   };
-  const current = ({field, setting}) => setting.type === 'bool' ? field.value : field.number;
+  const numeric = s => s.type === 'int' || s.type === 'float';            // the only kinds whose field yields a number
+  const current = ({field, setting}) => numeric(setting) ? field.number : field.value;
 
   async function save() {
     const values = {};

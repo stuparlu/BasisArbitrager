@@ -16,7 +16,8 @@ def test_registry_is_consistent():
     keys = [s.key for s in SETTINGS]
     assert len(keys) == len(set(keys)) and len(keys) >= 30
     for s in SETTINGS:
-        assert s.type in ("int", "float", "bool") and s.group and s.label and s.help or s.type == "bool"
+        assert s.type in ("int", "float", "bool", "choice") and s.group and s.label and s.help or s.type == "bool"
+        if s.type == "choice": assert s.choices and s.default in s.choices, s.key     # a choice only accepts its own values
         assert s.parse(s.dump(s.default)) == s.default, s.key                 # what is stored reads back as the default
         if s.type in ("int", "float"): assert s.min <= s.default <= s.max, s.key
 

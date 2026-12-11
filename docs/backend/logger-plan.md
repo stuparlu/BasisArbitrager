@@ -166,13 +166,18 @@ volumes:
    the four thresholds (`debug` → all, `error` → errors only, `none`/`enabled=false` → nothing), a traceback indented under its
    record, old day files and old `server.log` records (with their traceback line) pruned, a fresh half kept, 8 threads × 200
    records landing exactly once in both files, and an unusable directory giving one notice plus records on stderr.
-3. **Tests** — `tests/backend/test_logger.py` (level filter incl. `none`, file names per level and day, line format, both
-   prunes, settings override, DB-down fallback); `conftest.py` assigns `BALogger.directory` to a temp dir and resets the sink
-   between tests.
+3. **Tests** — WRITTEN 11 Dec, NOT RUN (the suite waits for the last step): `tests/backend/test_logger.py` (level order and
+   the five thresholds, line format incl. a message containing the separator, traceback indentation, one file per level and
+   day, `_file_day`, 4 threads × 50 records, the three settings, off/`none`, the database-down fallback, an unknown stored
+   level, both prunes, a changed retention, an unwritable directory, the singleton); `conftest.py`'s `quiet_logger` fixture
+   points `BALogger.directory` at the test's `tmp_path` and resets the sink; `test_settings.py` now accepts the `choice` type
+   and checks that a choice's default is one of its values.
 4. **HELD — repoint the four existing `getLogger` call sites** and drop `LOGGER_UVICORN`/`LOGGER_MIGRATE`, plus the scan test
    from §4.6. Until you say go, those four keep using `logging`, so two sinks coexist; that is why this step must land before
    the logger can be called finished.
-5. **Frontend** — the `choice` branch in `settings-card.js` + jsdom coverage.
+5. **Frontend** — DONE 11 Dec: the `choice` branch in `settings-card.js` (a `SelectField` whose options are the row's
+   `choices`, labelled through `title()`; the Allowed column lists the values instead of a range) + jsdom coverage still
+   pending with the suite. The `title` import is aliased `titleCase` because `SettingsCard({title, …})` binds that name.
 6. **`BALogHandler` + lifespan** — one start-up record (version, level, directory), then uvicorn's access/startup records land
    in `server.log` in our format. (Touches `BAApplication`, so also on your go.)
 7. **Docker** (your order needed to build/run) — image directory, `TZ`, both compose mounts, `.gitignore` rules.
