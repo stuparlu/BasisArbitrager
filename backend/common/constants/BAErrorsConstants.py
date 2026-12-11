@@ -168,6 +168,7 @@ class BAErrorsConstants:
         },
         "setting": {
             "notBool": "{key} must be true or false",
+            "notChoice": "{key} must be one of: {choices}",
             "notNumber": "{key} must be {kind}",
             "outOfRange": "{key} must be between {min} and {max}",
         },

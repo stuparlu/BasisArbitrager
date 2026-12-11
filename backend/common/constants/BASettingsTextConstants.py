@@ -40,6 +40,7 @@ class BASettingsTextConstants:
             "triangular": "Triangular",
             "database": "Database",
             "http": "HTTP",
+            "log": "Logging",
         },
         "label": {
             "collector": {
@@ -85,6 +86,7 @@ class BASettingsTextConstants:
                 "retry_backoff_s": "Retry backoff step",
             },
             "sched": {"rps": "Requests per second", "concurrent": "Concurrent requests"},
+            "log": {"enabled": "Logging", "level": "Level", "retain_days": "Keep log files"},
         },
         "help": {
             "collector": {
@@ -146,6 +148,11 @@ class BASettingsTextConstants:
             "sched": {
                 "rps": "Budget of {label} REST calls per second, spent each collector cycle (a batch call counts as one); rows that do not fit wait for the next cycle, oldest quote first.",
                 "concurrent": "Most {label} calls in flight at the same time, however many runners there are.",
+            },
+            "log": {
+                "enabled": "Writes the log files into the backend's logs folder. The level 'none' silences logging as well.",
+                "level": "Lowest level written: none = nothing, error, warning, info, debug (the most detailed).",
+                "retain_days": "Day files, and the records of server.log, older than this are deleted.",
             },
         },
     })

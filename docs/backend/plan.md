@@ -103,6 +103,9 @@ from a function-only module, `BARouteConstants.External.BA<Venue>`, missing sibl
    consumers, verified by the suite before the next one.
 3. Programme backlog: reports from events, lot step and minimum order size, auto-trading layer (separate plan), prediction
    model only after enough `quote_history` (an earlier directional test showed no edge after fees).
+4. **`BALogger`** — one class that does all logging, levels as an ordered enum, per-level/per-day files + `server.log` with
+   timestamps, retention from `log.retain_days`, settings in the DB. Plan (design, format, steps, open questions):
+   `docs/backend/logger-plan.md`.
 
 **State at 9 Dec (kept for the record; §4.1 is done now):** §4.1 today — `entity/BAWatchEntity.py` (`Watch`) is still used by
 `repository/BAWatchlistRepository.py` (`_watch`), `entity/BATriangularEntity.py` (`TriangleWatch`) still by `repository/BATriangularRepository.py`;

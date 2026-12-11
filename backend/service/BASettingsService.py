@@ -9,7 +9,7 @@ from ..common.dependencies.errors import BABadRequestError, BANotFoundError
 
 def list_settings():
     over = repo.overridden()
-    return [dict(key=s.key, group=s.group, label=s.label, help=s.help, type=s.type, unit=s.unit, min=s.min, max=s.max, default=s.public(s.default),
+    return [dict(key=s.key, group=s.group, label=s.label, help=s.help, type=s.type, unit=s.unit, min=s.min, max=s.max, choices=list(s.choices), default=s.public(s.default),
                  value=s.public(over.get(s.key, s.default)), is_default=s.key not in over) for s in SETTINGS]
 
 

@@ -10,6 +10,7 @@ from ..common.constants.BASettingKeyConstants import BASettingKeyConstants
 from ..common.constants.BAFieldConstants import BAFieldConstants
 from ..common.constants.BAPatternConstants import BAPatternConstants
 from ..common.constants.BAVocabularyConstants import BAVocabularyConstants
+from ..common.logger.BALogLevel import BALogLevel
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,7 @@ class Setting:
     max: float | None = None
     unit: str = BAPatternConstants.EMPTY
     help: str = BAPatternConstants.EMPTY
+    choices: tuple = ()      # type 'choice' only: the allowed values, lower-case (the UI capitalises them)
 
     def parse(self, raw):
         """Text/number from the API or the database -> typed value, or ValueError naming the key."""
@@ -32,6 +34,10 @@ class Setting:
             if str(raw).strip().lower() in (BAPatternConstants.ONE, BAVocabularyConstants.TRUE_WORD, BAVocabularyConstants.YES_WORD, BAVocabularyConstants.ON_WORD): return True
             if str(raw).strip().lower() in (BAPatternConstants.ZERO, BAVocabularyConstants.FALSE_WORD, BAVocabularyConstants.NO_WORD, BAVocabularyConstants.OFF_WORD): return False
             raise BABadRequestError(BAErrorsConstants.errors.setting.notBool, key=k)
+        if self.type == BAVocabularyConstants.TYPE_CHOICE:
+            text = str(raw).strip().lower()
+            if text not in self.choices: raise BABadRequestError(BAErrorsConstants.errors.setting.notChoice, key=k, choices=BAPatternConstants.COMMA_SPACE.join(self.choices))
+            return text
         try:
             if isinstance(raw, bool): raise ValueError
             f = float(raw)
@@ -49,6 +55,7 @@ class Setting:
     def dump(self, v):
         """Typed value -> the text stored in the database."""
         if self.type == BAVocabularyConstants.TYPE_BOOL: return BAPatternConstants.ONE if v else BAPatternConstants.ZERO
+        if self.type == BAVocabularyConstants.TYPE_CHOICE: return v
         return repr(v)
 
     def public(self, v):
@@ -115,5 +122,8 @@ SETTINGS = [
     _s(BASettingKeyConstants.HTTP_MAX_ATTEMPTS, G.http, L.http.max_attempts, BAVocabularyConstants.TYPE_INT, 4, 1, 10, U.none, H.http.max_attempts),
     _s(BASettingKeyConstants.HTTP_BACKOFF_S, G.http, L.http.backoff_s, BAVocabularyConstants.TYPE_FLOAT, 2.0, 0, 30, U.second, H.http.backoff_s),
     _s(BASettingKeyConstants.WS_PUSH_HZ, G.liveUpdates, L.ws.push_hz, BAVocabularyConstants.TYPE_INT, 4, 1, 20, U.perSecond, H.ws.push_hz),
+    _s(BASettingKeyConstants.LOG_ENABLED, G.log, L.log.enabled, BAVocabularyConstants.TYPE_BOOL, True, help=H.log.enabled),
+    _s(BASettingKeyConstants.LOG_LEVEL, G.log, L.log.level, BAVocabularyConstants.TYPE_CHOICE, BALogLevel.INFO.name.lower(), choices=BALogLevel.choices(), help=H.log.level),
+    _s(BASettingKeyConstants.LOG_RETAIN_DAYS, G.log, L.log.retain_days, BAVocabularyConstants.TYPE_INT, 7, 1, 365, U.days, H.log.retain_days),
 ] + _sched(BAVocabularyConstants.BYBIT, BAFieldConstants.BYBIT, 20, 4) + _sched(BAVocabularyConstants.BINANCE, BAFieldConstants.BINANCE, 20, 4) + _sched(BAVocabularyConstants.JUPITER, BAFieldConstants.JUPITER, 1.5, 2) + _dex(BAVocabularyConstants.JUPITER, BAFieldConstants.JUPITER, 500.0, 100.0, 3, 1.0)
 BY_KEY = {s.key: s for s in SETTINGS}

@@ -16,6 +16,9 @@ class BALogConstants:
             "nothingToDo": "nothing to do",
         },
         "hub": {"refreshFailed": "hub refresh failed"},
+        "logger": {
+            "dirUnavailable": "BasisArbitrager: cannot write the log files in %s: %s (records go to stderr instead)",
+        },
         "bootstrap": {
             "passwordFromEnv": "BasisArbitrager: password of administrator '%s' set from ADMIN_PASSWORD; it must be changed at the first login",
             "firstStart": "BasisArbitrager: first start. Administrator '%s' has the one-time password: %s (change it at the first login; it is not shown again)",

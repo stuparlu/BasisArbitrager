@@ -47,6 +47,7 @@ class BAVocabularyConstants:
     TRUE_WORD = 'true'
     TX_VERSION = 'V0'
     TYPE_BOOL = 'bool'
+    TYPE_CHOICE = 'choice'
     TYPE_FLOAT = 'float'
     TYPE_INT = 'int'
     TYPE_JSONB = 'jsonb'
