@@ -61,6 +61,11 @@ Wording: "circular" and "triangular" are the same thing; UI and code say **Trian
   `/api/history` — `ts`/`prices`/`routes`/`best`/`stats`/`bounds`/`window` — plus the triangles/windows tables), `BABooksService` (demand only: registers what
   the UI wants and returns the store's ladders with `pending`/`age_s`), `BADashboardService`, `BALiveService`, plus
   exchanges/tokens/pairs/accounts/users/settings/database/auth/reports/history/costs/validation/collector.
+- `common/logger/` — `BALogger` (the ONLY writer: `basis<LEVEL>_YYYY_MM_DD.log` per level and day plus `server.log` for every
+  level, one lock and one sink per process, pruning of both by `log.retain_days`), `BALogLevel` (NONE 0 … DEBUG 4, a record
+  passes when `configured >= record`), `BALogHandler` (uvicorn's own records into the same files). Settings group `Logging`.
+  Four `getLogger` sites still write through `logging` (bootstrap, migration CLI, notifier and its client) — step 4 of
+  `docs/backend/logger-plan.md`.
 - Migrations `0001`–`0015`; applied on start-up by `BADatabaseMigration`.
 
 ## 3. Done (history, one line per step)
@@ -80,6 +85,7 @@ Wording: "circular" and "triangular" are the same thing; UI and code say **Trian
 | 17 | `BARestEngine` became the only `requests` importer | 0.22.1 |
 | 18 | test stack as a clone of the stack: `docker/test/` (project `basisarbitrager-test`, network `basis-arbitrager-test-net`, alias `testwebsock`, empty DB, `TEST_ADMIN_PASSWORD`); both compose files pin `${VERSION}`, so the clone runs exactly the stack's images and only `basisarbitrager-tests` differs | 0.22.1 |
 | 19 | market type gates nothing: `market_assets`, triangular any market type, add form lists every enabled exchange, migration `0014` (trigger without the spot rule) | 0.22.2 |
+| 20 | `BALogger`: ordered levels, per-level/day files + `server.log` with timestamps, retention from `log.retain_days`, the `choice` setting type and its dropdown, the uvicorn bridge, the `docker/logs` volume, tests (plan: `docs/backend/logger-plan.md`) | 0.22.13 |
 
 Deviations worth remembering: `websockets` stays (uvicorn's `/api/ws` and the e2e client need it); `run()` returns
 `markets/queued/deferred`; `snapshot()` has no `feeds` key; the suite port exposed four pre-existing bug classes (class read

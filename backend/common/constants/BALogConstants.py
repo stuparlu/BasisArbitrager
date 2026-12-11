@@ -18,6 +18,25 @@ class BALogConstants:
         "hub": {"refreshFailed": "hub refresh failed"},
         "logger": {
             "dirUnavailable": "BasisArbitrager: cannot write the log files in %s: %s (records go to stderr instead)",
+            "started": "BasisArbitrager %s starting: log level %s, files in %s",
+        },
+        "collector": {
+            "cycle": "cycle: %s markets watched, %s queued, %s deferred",
+            "cycleFailed": "the collector cycle failed",
+            "triangularFailed": "the triangular detector failed",
+            "eventsFailed": "the event recorder failed",
+            "resyncFailed": "reloading the watched markets failed",
+            "fetchFailed": "quote fetch failed at %s for market %s: %s",
+            "storeFailed": "storing %s quotes failed: %s",
+        },
+        "authentication": {"throttled": "login throttled for '%s' from %s"},
+        "settings": {"changed": "settings changed: %s"},
+        "database": {
+            "backupStarted": "backup started",
+            "backupDone": "backup done: %s rows counted",
+            "loadStarted": "backup load started",
+            "loaded": "backup loaded: %s rows",
+            "cleaned": "database reset to the first-start state",
         },
         "bootstrap": {
             "passwordFromEnv": "BasisArbitrager: password of administrator '%s' set from ADMIN_PASSWORD; it must be changed at the first login",

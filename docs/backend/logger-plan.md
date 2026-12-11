@@ -178,9 +178,18 @@ volumes:
 5. **Frontend** — DONE 11 Dec: the `choice` branch in `settings-card.js` (a `SelectField` whose options are the row's
    `choices`, labelled through `title()`; the Allowed column lists the values instead of a range) + jsdom coverage still
    pending with the suite. The `title` import is aliased `titleCase` because `SettingsCard({title, …})` binds that name.
-6. **`BALogHandler` + lifespan** — one start-up record (version, level, directory), then uvicorn's access/startup records land
-   in `server.log` in our format. (Touches `BAApplication`, so also on your go.)
-7. **Docker** (your order needed to build/run) — image directory, `TZ`, both compose mounts, `.gitignore` rules.
+6. **`BALogHandler` + lifespan** — DONE 11 Dec: the bridge is attached to `uvicorn` **and** `uvicorn.access` (uvicorn's access
+   logger sets `propagate=False`, so a handler on `uvicorn` alone never sees those lines — that is exactly the timestamp that
+   was missing), one handler per target, `install()` idempotent, uvicorn's stdout handlers untouched. `BAApplication.lifespan`
+   installs it after the seed and writes one start-up record (version, level, folder). `BALogger.write(severity, message)` and
+   `location()` were added for the bridge; `_trace` now accepts an `exc_info` tuple as well as an exception. Proved on the
+   host with uvicorn's own logger shape: access line, startup line, warning and an `exception()` with its indented traceback,
+   all in `server.log` and in their level files, no duplicate after a second `install()`.
+7. **Docker** — DONE 11 Dec, images NOT built (yours to run): the backend Dockerfile creates and chowns `/app/backend/logs`
+   (a scratch container can write without the mount); both compose files give the backend `TZ: Europe/Belgrade` and mount the
+   log folder — `logs:/app/backend/logs` with a `logs` bind volume at `${DOCKER_DIR:-${PWD}}/logs` for the stack,
+   `./logs:/app/backend/logs` (→ `docker/test/logs`) for the clone; `docker/.gitignore` now ignores `logs/*` and `test/logs/*`
+   with their `.gitkeep`. `docker compose config` in both folders resolves the sources to `docker/logs` and `docker/test/logs`.
 8. **HELD — fill the silent spots** (§4.5), collector errors first.
 9. **Docs** — `docs/backend/diagrams/common/logger.mmd` + a node in `backend.mmd`, this file's step table, the skill.
 

@@ -15,7 +15,11 @@ from ..common.dependencies.errors import BABadRequestError
 from ..common.constants.BASettingKeyConstants import BASettingKeyConstants
 from ..common.constants.BAEnvironmentConstants import BAEnvironmentConstants
 from ..common.constants.BAFieldConstants import BAFieldConstants
+from ..common.constants.BALogConstants import BALogConstants
 from ..common.constants.BAPatternConstants import BAPatternConstants
+from ..common.logger import BALogger
+
+log = BALogger(__name__.rsplit(BAPatternConstants.DOT, 1)[-1])          # the caller column: this module (= the class) name
 
 # hash of a throw-away password: an unknown user costs the same time as a wrong password (no user enumeration by timing)
 _DUMMY = None
@@ -56,7 +60,9 @@ def _throttle(identifier, ip):
         if not val: continue
         ts = repo.failures(col, val, now - window)
         if len(ts) >= n: worst = max(worst, ts[len(ts) - n] + window - now)          # the failure that, once it ages out, frees one attempt
-    if worst > 0: raise Throttled(max(1, -(-worst // 1000)))
+    if worst > 0:
+        log.warning(BALogConstants.log.authentication.throttled, identifier, ip or BAPatternConstants.DASH)   # name and address only, never the password
+        raise Throttled(max(1, -(-worst // 1000)))
 
 
 def login(login_name, password, ip=BAPatternConstants.EMPTY, user_agent=BAPatternConstants.EMPTY):

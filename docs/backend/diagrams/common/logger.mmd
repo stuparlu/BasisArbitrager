@@ -1,0 +1,46 @@
+%% common/logger/ — the ONE writer of log files. Levels are an ordered enum by DETAIL (NONE 0 .. DEBUG 4) and a record is
+%% written when `configured >= record` (BALogLevel.allows), so `debug` writes everything and `none` nothing, with no special
+%% case. Settings, read once per record: log.enabled · log.level · log.retain_days (fallbacks in BALogLiterals when the
+%% settings table cannot be read). Files: basis<LEVEL>_YYYY_MM_DD.log per level and day, plus server.log for every level,
+%% under <backend>/logs — /app/backend/logs in the image, where the stack mounts docker/logs.
+classDiagram
+    class BALogLevel {
+        <<IntEnum>>
+        NONE = 0
+        ERROR = 1
+        WARNING = 2
+        INFO = 3
+        DEBUG = 4
+        +choices() tuple
+        +allows(record) bool
+    }
+    class BALogger {
+        +Path directory
+        +debug(message, *args, error)
+        +info(message, *args, error)
+        +warning(message, *args, error)
+        +error(message, *args, error)
+        +write(severity, message, error)
+        +bool enabled
+        +BALogLevel level
+        +int retain_days
+        +Path location()
+        -_record() line: stamp | level | caller | thread | message
+        -_write() under one lock, both files, flushed
+        -_rotate() close, prune, reopen on a new day or retention
+        -_prune_files() day files older than retain_days
+        -_prune_server() server.log records older than the cutoff
+    }
+    class BALogHandler {
+        <<logging.Handler>>
+        +install() on uvicorn and uvicorn.access
+        +emit(record) forwards to BALogger
+    }
+    class BASettingEntity {
+        log.enabled · log.level (choice) · log.retain_days
+    }
+
+    BALogHandler --> BALogger : uvicorn's own records
+    BALogger --> BALogLevel : threshold and record level
+    BALogger ..> BASettingEntity : read per record, defaults without a database
+    note for BALogger "one instance per caller name, one shared sink per process (lock, open files, day, retention)"

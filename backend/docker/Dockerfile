@@ -33,6 +33,7 @@ RUN apt-get update \
  && mkdir -p /run/basisarbitrager /run/basisarbitrager-db && chown basisarbitrager:basisarbitrager /run/basisarbitrager /run/basisarbitrager-db
 COPY --from=dependencies /opt/venv /opt/venv
 COPY --from=build /build/app /app
+RUN mkdir -p /app/backend/logs && chown basisarbitrager:basisarbitrager /app/backend/logs      # the stack mounts the log volume here; the folder lets a scratch container write too
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \

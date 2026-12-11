@@ -41,7 +41,8 @@ class BALogger:
     directory = None              # tests point this at a temporary folder; otherwise resolved from this file
 
     def __init__(self, owner):
-        self.owner = getattr(owner, '__name__', str(owner))
+        try: self.owner = owner.__name__              # a class or a function: the caller column is its name
+        except AttributeError: self.owner = str(owner)  # anything else (a module's last path segment, a label)
 
     # ---- the four levels -------------------------------------------------------------------------------------------
     def debug(self, message, *args, error=None): self._record(BALogLevel.DEBUG, message, args, error)
@@ -51,6 +52,10 @@ class BALogger:
     def warning(self, message, *args, error=None): self._record(BALogLevel.WARNING, message, args, error)
 
     def error(self, message, *args, error=None): self._record(BALogLevel.ERROR, message, args, error)
+
+    def write(self, severity, message, error=None):
+        """One record at a level chosen at runtime (the `logging` bridge); the four methods above are the fixed-level form."""
+        self._record(severity, message, (), error)
 
     # ---- settings ---------------------------------------------------------------------------------------------------
     @property
@@ -103,8 +108,10 @@ class BALogger:
 
     @staticmethod
     def _trace(error):
-        """The traceback of `error`, one indented line each: the pruner drops such a line with the record above it."""
-        body = ''.join(traceback.format_exception(type(error), error, error.__traceback__)).rstrip()
+        """The traceback of `error`, one indented line each: the pruner drops such a line with the record above it. Accepts a
+        `sys.exc_info()` tuple as well as an exception."""
+        kind, value, tb = error if isinstance(error, tuple) else (type(error), error, error.__traceback__)
+        body = BAPatternConstants.EMPTY.join(traceback.format_exception(kind, value, tb)).rstrip()
         indent = BAPatternConstants.SPACE * BALogLiterals.TRACEBACK_INDENT
         return BAPatternConstants.NEWLINE.join(indent + line for line in body.splitlines())
 
@@ -124,6 +131,11 @@ class BALogger:
     def _directory(cls):
         if cls.directory is None: cls.directory = Path(__file__).resolve().parents[2] / BAEnvironmentConstants.LOG_DIR_NAME
         return cls.directory
+
+    @classmethod
+    def location(cls):
+        """The folder the files are written to (the `directory` override resolved, else derived from this file)."""
+        return cls._directory()
 
     @classmethod
     def _level_file(cls, severity, today):

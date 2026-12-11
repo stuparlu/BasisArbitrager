@@ -37,6 +37,8 @@ flowchart TB
         DB["database/BAPostgresUnixDriver.py<br/>BAPostgresUnixDriver · tx() · BADatabaseGate<br/>BAPostgresAdapter · BAPostgresCursor · BAPostgresRow"]
         ENT["entity/<br/>dataclass-like rows"]
         UTIL["common/<br/>text · security · literals<br/>dependencies/errors = BACodedError + BAAppErrors"]
+        LOG["common/logger/BALogger.py<br/>the ONE log writer · BALogLevel NONE..DEBUG<br/>basis&lt;LEVEL&gt;_YYYY_MM_DD.log + server.log<br/>BALogHandler bridges uvicorn"]
+        LIFE --> LOG
     end
 
     subgraph ENG["engine — processes and adapters"]

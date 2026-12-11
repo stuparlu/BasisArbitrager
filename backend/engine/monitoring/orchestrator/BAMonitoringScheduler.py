@@ -18,9 +18,13 @@ from ...memory import memory
 from .BAMonitoringRestRateLimiter import BAMonitoringRestRateLimiter
 from ...opportunity.BAOpportunityLoader import load
 from ....common.constants.BASettingKeyConstants import BASettingKeyConstants
+from ....common.constants.BALogConstants import BALogConstants
 from ....common.constants.BAFieldConstants import BAFieldConstants
 from ....common.constants.BAVocabularyConstants import BAVocabularyConstants
 from ....common.constants.BAPatternConstants import BAPatternConstants
+from ....common.logger import BALogger
+
+log = BALogger(__name__.rsplit(BAPatternConstants.DOT, 1)[-1])          # the caller column: this module (= the class) name
 
 
 class BAMonitoringScheduler:
@@ -41,7 +45,7 @@ class BAMonitoringScheduler:
     def resync(self):
         """After a write through the API (or a switch): reload the watched markets. Safe from any thread."""
         try: self.refresh()
-        except Exception: pass                                   # database not reachable: the next cycle tries again
+        except Exception as e: log.warning(BALogConstants.log.collector.resyncFailed, error=e)   # next cycle tries again
 
     def status(self):
         return dict(**memory.status(int(time.time() * 1000), settings.value(BASettingKeyConstants.COLLECTOR_INTERVAL_S) * 1000), **self.last, venues=self.limiter.status())
@@ -58,6 +62,7 @@ class BAMonitoringScheduler:
             with ThreadPoolExecutor(max_workers=workers) as pool: list(pool.map(lambda t: self._run_task(t, ts), tasks))
         queued = sum(len(t[1]) for t in tasks)
         self.last = dict(due=len(watched), queued=queued, deferred=deferred)
+        log.debug(BALogConstants.log.collector.cycle, len(watched), queued, deferred)
         return dict(markets=len(watched), queued=queued, deferred=deferred)
 
     def _plan(self, due, interval):
@@ -130,12 +135,15 @@ class BAMonitoringScheduler:
         """One transaction for everything this runner fetched; failures go to the memory store."""
         good = []
         for m, q, err in results:
-            if err: memory.fail(m[BAFieldConstants.ID], err)
+            if err:
+                memory.fail(m[BAFieldConstants.ID], err)
+                log.warning(BALogConstants.log.collector.fetchFailed, m[BAFieldConstants.EXCHANGE], m.get(BAFieldConstants.MARKET_SYMBOL) or m[BAFieldConstants.ID], err)
             else: good.append((m, q))
         if not good: return
         try: lost = set(quotes.save_many([(m[BAFieldConstants.ID], q) for m, q in good], ts))
         except Exception as e:
             for m, _ in good: memory.fail(m[BAFieldConstants.ID], self._msg(e))
+            log.error(BALogConstants.log.collector.storeFailed, len(good), self._msg(e), error=e)
             return
         for m, q in good:
             if m[BAFieldConstants.ID] in lost: memory.fail(m[BAFieldConstants.ID], BAErrorsConstants.errors.books.marketGone)

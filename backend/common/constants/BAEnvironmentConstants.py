@@ -15,6 +15,8 @@ class BAEnvironmentConstants:
     LOG_DIR_NAME = 'logs'
     LOGGER_MIGRATE = 'basisarbitrager.migrate'
     LOGGER_UVICORN = 'uvicorn.error'
+    LOGGER_UVICORN_ACCESS = 'uvicorn.access'
+    LOGGER_UVICORN_ROOT = 'uvicorn'
     MAIN_MODULE = '__main__'
     MIGRATIONS_DIR = 'BASISARBITRAGER_MIGRATIONS'
     MIGRATION_FILE_GLOB = '*.sql'

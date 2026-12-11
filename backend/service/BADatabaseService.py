@@ -17,7 +17,11 @@ from ..common.constants.BADatabaseConstants import BADatabaseConstants
 from ..common.constants.BAEnvironmentConstants import BAEnvironmentConstants
 from ..common.constants.BAFieldConstants import BAFieldConstants
 from ..common.constants.BAHttpConstants import BAHttpConstants
+from ..common.constants.BALogConstants import BALogConstants
 from ..common.constants.BAPatternConstants import BAPatternConstants
+from ..common.logger import BALogger
+
+log = BALogger(__name__.rsplit(BAPatternConstants.DOT, 1)[-1])          # the caller column: this module (= the class) name
 
 FORMAT = 1
 APP = BAFieldConstants.BASISARBITRAGER                                    # written into line 1 of every backup
@@ -31,6 +35,7 @@ def info(): return repo.stats() | {BAFieldConstants.CONNECTIONS: database.connec
 def cleanup():
     """Reset to the first-start state (see repository.database.reset): no exchanges, pairs, watchlists, accounts, settings, reports or prices; only user 'admin'."""
     r = repo.reset(); settings.invalidate()
+    log.warning(BALogConstants.log.database.cleaned)                 # destructive: say so in the log, with the counts the card showed
     return r
 
 
@@ -41,12 +46,14 @@ def backup_stream():
     """Generator of gzip bytes. Streams table by table, so memory stays small however much history there is."""
     z = zlib.compressobj(6, zlib.DEFLATED, 31)
     line = lambda o: z.compress((json.dumps(o, separators=(BAPatternConstants.COMMA, BAPatternConstants.COLON)) + BAPatternConstants.NEWLINE).encode())
+    log.info(BALogConstants.log.database.backupStarted)
     yield line(dict(app=APP, format=FORMAT, engine=engine, migrations=repo.migrations(), created_at=int(time.time() * 1000)))
     counts = {}
     for t, cols, rows in repo.dump_batches():
         counts[t] = counts.get(t, 0) + len(rows)
         yield line(dict(t=t, c=cols, r=rows))
     yield line(dict(end=True, rows=counts))
+    log.info(BALogConstants.log.database.backupDone, sum(counts.values()))
     yield z.flush()
 
 
@@ -92,6 +99,8 @@ def _items(fileobj, counts):
 def load(fileobj):
     """Replace the whole database with the backup. All or nothing."""
     counts = {}
+    log.info(BALogConstants.log.database.loadStarted)
     repo.replace_all(_items(fileobj, counts))
     settings.invalidate()
+    log.info(BALogConstants.log.database.loaded, sum(counts.values()))
     return dict(loaded=counts)

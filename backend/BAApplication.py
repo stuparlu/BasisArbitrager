@@ -2,12 +2,17 @@
 Nothing else wires the backend. Start-up creates the missing tables and seeds the default user, then starts the collector thread
 (idle until collecting is switched on); shutdown stops it. Uvicorn serves `backend.BAApplication:application`."""
 from contextlib import asynccontextmanager
+import os
 
 from fastapi import FastAPI
 
 from . import database
+from .common.constants.BAEnvironmentConstants import BAEnvironmentConstants
+from .common.constants.BAFieldConstants import BAFieldConstants
+from .common.constants.BALogConstants import BALogConstants
 from .common.constants.BAVocabularyConstants import BAVocabularyConstants
 from .common.dependencies.errors import BAAppErrors
+from .common.logger import BALogHandler, logger
 from .controller import ROUTERS
 from .engine import collector
 from .repository import BABootstrapRepository as bootstrap
@@ -24,6 +29,9 @@ class BAApplication(FastAPI):
     @asynccontextmanager
     async def lifespan(self, app):
         database.init(); bootstrap.seed_defaults()      # create missing tables, default user + exchanges
+        BALogHandler.install()                         # uvicorn's own records reach the same files; its stdout keeps its copy
+        logger.info(BALogConstants.log.logger.started, os.environ.get(BAEnvironmentConstants.VERSION, BAFieldConstants.DEV),
+                    logger.level.name.lower(), logger.location())
         collector.start()                              # thread starts idle: quotes are fetched only after the collector is switched on
         try: yield
         finally: collector.stop()

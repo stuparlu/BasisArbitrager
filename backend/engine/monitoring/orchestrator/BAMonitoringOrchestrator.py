@@ -14,9 +14,13 @@ from .BAMonitoringScheduler import scheduler
 from ...memory import memory
 from ..detection.BATriangularOpportunityDetector import triangular
 from ....common.constants.BASettingKeyConstants import BASettingKeyConstants
+from ....common.constants.BALogConstants import BALogConstants
 from ....common.constants.BAFieldConstants import BAFieldConstants
 from ....common.constants.BAPatternConstants import BAPatternConstants
 from ....common.literals.BAEngineLiterals import BAEngineLiterals
+from ....common.logger import BALogger
+
+log = BALogger(__name__.rsplit(BAPatternConstants.DOT, 1)[-1])          # the caller column: this module (= the class) name
 
 
 class BAMonitoringOrchestrator:
@@ -59,9 +63,13 @@ class BAMonitoringOrchestrator:
         out = scheduler.run(t0)
         now = int(time.time() * 1000)
         try: triangular.run(now)        # triangles among the watched markets, from the board the scheduler just filled
-        except Exception as e: out = dict(out, triangular_error=f"{type(e).__name__}{BAPatternConstants.COLON_SPACE}{e}")
+        except Exception as e:
+            out = dict(out, triangular_error=f"{type(e).__name__}{BAPatternConstants.COLON_SPACE}{e}")
+            log.error(BALogConstants.log.collector.triangularFailed, error=e)
         try: BAOpportunityEventRecorder.detect(memory.opportunities(), now)      # rising edges of both opportunity types
-        except Exception as e: out = dict(out, events_error=f"{type(e).__name__}{BAPatternConstants.COLON_SPACE}{e}")
+        except Exception as e:
+            out = dict(out, events_error=f"{type(e).__name__}{BAPatternConstants.COLON_SPACE}{e}")
+            log.error(BALogConstants.log.collector.eventsFailed, error=e)
         if t0 - self._last_prune > settings.value(BASettingKeyConstants.COLLECTOR_PRUNE_EVERY_S):
             days = settings.value(BASettingKeyConstants.COLLECTOR_HISTORY_DAYS)
             quotes.prune_history(days); events.prune(days); self._last_prune = t0      # the event log keeps the quote retention
@@ -91,6 +99,7 @@ class BAMonitoringOrchestrator:
                 try: self.run_cycle()
                 except Exception as e:
                     with self._lock: self.errors[0] = f"{type(e).__name__}{BAPatternConstants.COLON_SPACE}{e}"
+                    log.error(BALogConstants.log.collector.cycleFailed, error=e)
             try: interval = int(settings.value(BASettingKeyConstants.COLLECTOR_INTERVAL_S))
             except Exception: interval = BAEngineLiterals.CYCLE_DEFAULT_INTERVAL_S
             if self._pace(began, interval) and self._enabled():

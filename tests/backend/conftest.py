@@ -3,7 +3,7 @@ so it refuses to start unless BASISARBITRAGER_TEST_DB=scratch is set (compose se
   docker compose up tests            (inside the tests image the entry point is tests/docker/run-tests.sh)
 No test touches the network: exchange adapters are replaced by fakes, and HTTP is mocked where the real adapters are tested.
 The database module reads its environment at import, so it is set here before anything from `backend` is imported."""
-import asyncio, json, os, sys
+import asyncio, json, os, shutil, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]          # app/ (in the tests image: /app): holds backend/, data/migrations/, frontend/, tests/
@@ -21,6 +21,7 @@ from backend.engine import exchange as adapters
 from backend.engine.exchange.common import BADexExchange as DexExchange
 from backend.engine.exchange.common import BAExchange as Exchange
 from backend.repository import BADatabaseRepository as dbrepo, BASettingsRepository as settings_repo
+from backend.common.logger import BALogger
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -32,23 +33,27 @@ def _migrated():
 
 
 @pytest.fixture(autouse=True)
-def clean_db(_migrated):
-    """Every test starts from the first-start state: only user 'admin', no settings."""
-    dbrepo.reset(); settings_repo.invalidate()
-    from backend.engine import collector, memory
-    memory.clear(); collector.reset()                                           # the engine's singletons: nothing from the previous test
-    yield
-
-
-@pytest.fixture(autouse=True)
 def quiet_logger(tmp_path):
     """The one logger writes into a temporary folder of this test: the repository never collects log files, and the sink (open
-    files, day, retention) starts clean, because it is class state shared by every instance."""
+    files, day, retention) starts clean, because it is class state shared by every instance. Requested by `clean_db` below, so
+    the redirect happens BEFORE the first reset: a reset seeds the administrator and that notice goes through the logger too."""
     from backend.common.logger import BALogger
     BALogger._close(); BALogger.directory = tmp_path / "logs"
     BALogger._day = BALogger._retain = None; BALogger._reported = True
     yield
     BALogger._close(); BALogger.directory = None
+
+
+@pytest.fixture(autouse=True)
+def clean_db(_migrated, quiet_logger):
+    """Every test starts from the first-start state: only user 'admin', no settings. The reset seeds the administrator and that
+    notice goes through the logger, so the log folder of this test is emptied afterwards: a test sees only its own records."""
+    dbrepo.reset(); settings_repo.invalidate()
+    from backend.engine import collector, memory
+    memory.clear(); collector.reset()                                           # the engine's singletons: nothing from the previous test
+    BALogger._close(); shutil.rmtree(BALogger.directory, ignore_errors=True)
+    BALogger._day = BALogger._retain = None                                     # the setup's own record may have opened today's files already
+    yield
 
 
 class D:
