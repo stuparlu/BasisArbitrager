@@ -121,6 +121,7 @@ One plan per layer: this file (frontend), `docs/backend/plan.md`, `docs/database
    layout suite covers alignment and no sideways scrolling — the modal itself wants a real look in the browser).
 3. **The literal programme (§5)** — texts are done; routes, icons, vocabulary, numbers, colours and CSS values are not.
    Its steps run one at a time, in the order below.
+4. **Small-screen sizing of the two opportunity cards** (bug reported 13 Dec) — plan in §7, one step at a time.
 
 ## 5. Literal programme — target structure and what is not categorized yet (measured at step 20)
 
@@ -242,3 +243,83 @@ if `format.js` passes an inline Intl options object.
 - One home per value: CSS owns the layout numbers a stylesheet lays out, JS reads them with `getComputedStyle`; a value
   no stylesheet sees lives in a JS literals module.
 - Language: English only; the structure allows another language later.
+
+## 7. Small-screen sizing of the opportunity cards — fix plan (reported 13 Dec)
+
+**Report:** at a ~400 px window the Cross-Exchange and Triangular opportunity cards are cut off on the right and the page
+scrolls sideways; the cards ABOVE them (Watched pairs, Add an opportunity, the tables) are sized correctly.
+
+**Measured, not guessed** (`tests/layout` fixtures, real Chromium of the tests image, working tree mounted, dashboard frame
+pushed on the stubbed socket):
+
+| viewport | `main` inner | `.opp-grid` box | card width | page `scrollWidth` |
+| --- | --- | --- | --- | --- |
+| 360 | 336 | 336 | **440** | **452** (scrolls 92 px) |
+| 400 | 376 | 376 | **440** | **452** (scrolls 52 px) |
+| 480 | 456 | 456 | 456 | 480 (fits) |
+| 560 / 900 | 536 / 876 | same | same | fits |
+
+The plain cards (`Watched pairs`, `Add an opportunity`) are exactly the container width at every one of those sizes
+(336/376/456) — so the difference is the grid, not the cards. A sweep of every view at 360/380/400/480 px shows the
+opportunities page is the ONLY one that scrolls sideways; `arbitrage/dashboard`, `history`, `pairs`, `live`, `reports` and all
+`admin/*` fit at 360.
+
+**Root cause (one line, verified):** `css/components/card.css:9`
+
+```css
+.opp-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(var(--opp-card-min), 1fr)); ... }
+```
+
+`minmax(440px, 1fr)` is a FLOOR of 440 px on the track, so below 440 px of content width the grid's column — and every card
+in it — is 440 px wide while the grid box stays at the container width: the item overflows the page by `440 - innerW`
+(452 px page against a 400 px window). `.live-grid` already does it right (`minmax(min(var(--live-panel-min),100%),1fr)`);
+`.opp-grid` is the only grid in `css/` still written without the `min()` (grep: `card.css:9`).
+
+**Why the suite stayed green:** `tests/layout/test_layout.py` asserts `page scrolls sideways` but only at 1680 and 1100 px,
+where 440 px never overflows; and its `VIEWS` list still names the old hashes `arbitrage/watchlist` / `arbitrage/triangular`,
+both of which alias to the same Cross-Exchange subtab — so the Triangular subtab was never opened by the layout run at all.
+
+**The fix, in steps (one concern each, none until he names it):**
+
+1. **The track floor** — `.opp-grid` becomes
+   `repeat(auto-fill, minmax(min(var(--opp-card-min), 100%), 1fr))`. One rule, no breakpoint, `--opp-card-min: 440px` keeps
+   its meaning as the two-column threshold. Expected after it: card = 336/376/456/876 at 360/400/480/900, two columns from
+   inner ≈ 896 px up, `scrollWidth == clientWidth` at every width.
+2. **The contents at 400, measured** — the same probe walks the mini-card rows (`opp-mini__path` ellipsis + `opp-mini__net`
+   nowrap), the card header and the open detail modal (its `Markets` / hits tables live in `.table-wrap`): no element inside
+   `main` may end past its content box except inside a `.table-wrap` / `.scroll-x`, and the two-column check at 1680 must not
+   change. Report numbers plus a screenshot, not an impression.
+3. **The guard** — `tests/layout/test_layout.py`: add widths 360 and 400 to the existing parameter set (the sideways check
+   already exists there; the sweep above says every other view passes at those widths today) and replace the two alias
+   entries in `VIEWS` with `arbitrage/opportunities` and `arbitrage/opportunities/triangular`, so the Triangular subtab is
+   covered. A new guard `tests/layout/test_opp_grid.py`: at 360/400/480/900/1680 every `.opp-grid` card's right edge equals
+   the grid's right edge (±1 px) and the column count is 1 below 896 px inner and 2 above — the test fails today and passes
+   after step 1.
+4. **Docs** — this section gets the measured before/after table, and `references/frontend.md` 'Small screens' gains one line
+   naming `.opp-grid` as the pattern a NEW grid copies (`min()` inside every `minmax`).
+5. **Ship** — frontend fix, so rebuild the FRONTEND image too (the tests image only carries the new test files); `compose up -d
+   --force-recreate --no-deps frontend`, hard reload, then the 400 px window again. VERSION bump + full suite only when he
+   orders the build.
+
+**Not part of this fix:** the watched-pairs / add cards and every other page (they size correctly — measured); `--opp-card-min`
+value (440 px stays); the modal's own width (`min(…, 100vw - 24px)` already).
+
+### Built (13 Dec, in the 0.22.15 images)
+
+| viewport | `main` inner | `.opp-grid` track | card | page `scrollWidth` |
+| --- | --- | --- | --- | --- |
+| 360 | 336 | 336 | 336 | 360 — fits |
+| 400 | 376 | 376 | 376 | 400 — fits |
+| 480 | 456 | 456 | 456 | 480 — fits |
+| 1680 | 1632 | 3 × 533 | 533 | 1680 — fits |
+
+Cost of the fix: one CSS line (`css/components/card.css:9`). Mini rows keep their ellipsis (`buy Binance Spot → sell Byb…`
+beside the coloured bps), the detail-modal tables still scroll inside their own wrappers.
+
+Guards: `tests/layout/test_opp_grid.py` **10 passed** on the working tree and **4 failed** (360/400, both subtabs, exactly
+`452 > 360|400`) against the image's committed copy — the A/B proof. `tests/layout` **71 passed / 12 skipped** from the rebuilt
+`basisarbitrager-tests:0.22.15` (33 before: 4 widths per view now, and the real `arbitrage/opportunities` routes instead of the
+two aliases), jsdom **ALL OK**. `basisarbitrager-frontend:0.22.15` rebuilt and its `/srv/frontend/css/components/card.css` greps
+the `min()`; his stack still runs `0.22.14`, so `cd docker && docker compose up -d` serves it. Not committed, no VERSION bump.
+
+
