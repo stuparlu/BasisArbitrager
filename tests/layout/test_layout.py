@@ -5,9 +5,12 @@
 A violation names the page, the table, the column and the distance in pixels."""
 import pytest
 
-VIEWS = ["arbitrage/dashboard", "arbitrage/watchlist", "arbitrage/triangular", "arbitrage/history", "arbitrage/pairs", "arbitrage/live", "reports",
+VIEWS = ["arbitrage/dashboard", "arbitrage/opportunities", "arbitrage/opportunities/triangular", "arbitrage/history", "arbitrage/pairs", "arbitrage/live", "reports",
          "admin/general", "admin/users", "admin/exchanges", "admin/tokens", "admin/accounts", "admin/settings", "admin/login"]
 TOL = 3          # px
+# 1680 and 1100 = the desktop widths he works at; 400 and 360 = the phone-ish widths where a grid track or a fixed
+# min-width stops fitting (the opportunity cards' 440 px floor was reported there on 13 Dec).
+WIDTHS = [1680, 1100, 400, 360]
 
 CHECK = """(tol) => {
   const out = [];
@@ -42,7 +45,7 @@ CHECK = """(tol) => {
 }"""
 
 
-@pytest.mark.parametrize("width", [1680, 1100])
+@pytest.mark.parametrize("width", WIDTHS)
 @pytest.mark.parametrize("view", VIEWS)
 def test_tables_are_aligned_and_pages_do_not_scroll_sideways(open_page, view, width):
     page, errors = open_page(width)
