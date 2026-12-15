@@ -141,7 +141,7 @@ export class TitlesLiterals {
       col: {id: 'ID', watchers: 'Watchers', takerFee: 'Taker fee bps'},
     },
     reports: {
-      title: {newReport: 'New report', saved: 'Saved reports', routes: 'Routes', whenAvailable: 'When it was available', triangles: 'Triangles'},
+      title: {newReport: 'New report', saved: 'Saved reports', routes: 'Routes', whenAvailable: 'When it was available', crossExchange: 'Cross-Exchange', triangular: 'Triangular'},
       col: {
         created: 'Created',
         netAbove: 'Net above',

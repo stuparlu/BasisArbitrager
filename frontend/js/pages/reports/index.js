@@ -100,8 +100,9 @@ export class ReportsPage extends Page {
       StatsRow([{label: S.labels.reports.stat.pairsWithArbitrage, value: fill(S.messages.reports.msg.pairsOf, {total, checked: open.pairs_checked}), tone: total ? 'pos' : null},
         {label: S.labels.reports.stat.trianglesWithArbitrage, value: fill(S.messages.reports.msg.pairsOf, {total: triTotal, checked: open.triangles_checked}), tone: triTotal ? 'pos' : null},
         {label: S.labels.reports.stat.samples, value: open.samples}]),
-      h('div', {class: 'toolbar'}, sortField.el), table, pairDetail(),
-      h('h3', {text: S.titles.reports.title.triangles}), triTable, triangleDetail(),
+      h('div', {class: 'toolbar'}, sortField.el),
+      h('h3', {text: S.titles.reports.title.crossExchange}), table, pairDetail(),
+      h('h3', {text: S.titles.reports.title.triangular}), triTable, triangleDetail(),
       Note(S.notes.reports.note.detail)));
   }
 
