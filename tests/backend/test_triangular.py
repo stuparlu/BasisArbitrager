@@ -285,6 +285,26 @@ def test_dashboard_push_carries_the_users_triangles(client, tri):
     d = dashboard.dashboard(1)["triangles"]; assert d["watches"][0]["id"] == w["id"] and d["watches"][0]["result"]["hit_count"] == 1
 
 
+def test_triangular_history_uses_all_in_cost_including_dex_gas(client):
+    from backend.service import BASettingsService as settings_service
+    w = dex_triangle()
+    s, created = client.post("/api/triangular", dict(user_id=1, exchange_id=w["ex"].id, market_ids=w["ids"], min_net_bps=-10000))
+    assert s == 200, created
+    tid, now = created["id"], H.now_ms()
+    rows = []
+    for i in range(3):
+        ts = now - (3 - i) * 10_000
+        for mid, (bid, ask) in zip(w["ids"], ((100.0, 100.5), (0.0099, 0.0101), (1.0, 1.02))): rows.append((mid, ts, bid, ask))
+    H.history_many(rows)
+    settings_service.update({"dex.jupiter.gas_usd": 0.0, "dex.jupiter.quote_usd": 500.0})
+    s, d0 = client.get(f"/api/triangular/{tid}/history?minutes=60"); assert s == 200 and len(d0["triangles"]) == 2
+    settings_service.update({"dex.jupiter.gas_usd": 1.0})                                        # 1 / 500 = 20 bps per swap
+    s, d1 = client.get(f"/api/triangular/{tid}/history?minutes=60"); assert s == 200
+    for path, series in d0["routes"].items():
+        expected = [None if v is None else ((1 + v / 1e4) * (1 - 20 / 1e4) ** 3 - 1) * 1e4 for v in series]
+        assert d1["routes"][path] == [None if e is None else pytest.approx(e, abs=0.02) for e in expected]
+
+
 def test_settings_defaults(client):
     from backend.repository import BASettingsRepository as settings
     assert settings.value("tri.max_rows") == 20 and settings.value("tri.max_triangles") == 50000

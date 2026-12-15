@@ -42,7 +42,7 @@ export class EmptyLiterals {
       empty: {pairs: 'no pairs yet', markets: 'no markets'},
     },
     reports: {
-      empty: {reports: 'no reports yet', detail: 'No arbitrage above the threshold in this period.'},
+      empty: {reports: 'no reports yet', detail: "No arbitrage above the opportunities' levels in this period.", triangles: "No triangular arbitrage above the opportunity's level in this period."},
     },
     triangular: {
       empty: {

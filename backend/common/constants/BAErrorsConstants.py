@@ -162,8 +162,7 @@ class BAErrorsConstants:
             "periodOrder": "the period must end after it starts",
             "periodRange": "the period must be between 1 minute and {days} days: price history is kept {days} days (change it in Admin > Settings)",
             "userNotFound": "user {user_id} not found",
-            "minNetBpsRange": "min_net_bps must be between -1000 and 100000",
-            "noQuotes": "no stored quotes in that period for this user's watchlist (history is kept {days} days, and only for pairs on a watchlist while the collector runs)",
+            "noQuotes": "no stored quotes in that period for this user's opportunities (history is kept {days} days, and only for watched markets while the collector runs)",
             "reportNotFound": "report {rid} not found",
         },
         "setting": {

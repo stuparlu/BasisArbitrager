@@ -37,7 +37,20 @@ MARKET_ROWS = [dict(id=1, label="binance spot", exchange="binance", market_type=
 DASHBOARD = dict(op="dashboard", user_id=1, now=NOW, state=STATE, watches=[dict(WATCH[0], markets=MARKET_ROWS, routes=[dict(buy="binance spot", sell="bybit spot", gross_bps=29.7, net_bps=9.7, coins=0.5, alert=True)], best=None)], cycles=[dict(path="WBTC → USDC (jupiter) → WBTC (raydium)", start="WBTC", legs=2, gross_bps=31.2, net_bps=11.2, size=0.5, age_s=3), dict(path="SOL → USDC (raydium) → WETH (jupiter) → SOL (raydium)", start="SOL", legs=3, gross_bps=-4.0, net_bps=-34.0, size=None, age_s=None)])
 TOKENS = [dict(id=1, chain="solana", address="3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh", symbol="WBTC", decimals=8, enabled=True, created_at=NOW, markets_count=0),
           dict(id=2, chain="solana", address="Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", symbol="USDT", decimals=6, enabled=True, created_at=NOW, markets_count=1)]
-REPORTS = [dict(id=1, user_id=1, name="week", created_at=NOW, minutes=10080, min_net_bps=0.0, pairs=1)]
+REPORTS = [dict(id=1, user_id=1, name="week", created_at=NOW, period_from=NOW - 10080 * 60000, period_to=NOW, pairs_checked=1, pairs_found=1, triangles_checked=2, triangles_found=1, samples=55)]
+REPORT_DETAIL = dict(REPORTS[0],
+    pairs=[dict(id=1, pair_id=1, pair="BTC/USDT", min_net_bps=12.5, samples=55, hits=12, max_net_bps=80.0, avg_net_bps=34.17,
+                first_seen=NOW - 360000, last_seen=NOW - 100000, available_s=120.0, longest_s=50.0, windows=5, best_route="buy bybit spot → sell binance spot",
+                routes=[dict(buy_label="bybit spot", sell_label="binance spot", buy_fee_bps=10.0, sell_fee_bps=10.0, hits=12, max_net_bps=80.0, avg_net_bps=34.17,
+                             first_seen=NOW - 360000, last_seen=NOW - 100000, available_s=120.0, longest_s=50.0)],
+                window_list=[dict(start_ts=NOW - 300000, end_ts=NOW - 250000, duration_s=50.0, max_net_bps=30.0, best_route="buy bybit spot → sell binance spot")])],
+    triangles=[dict(id=1, opportunity_id=1, exchange="bybit", legs=["BTCUSDT", "ETHBTC", "ETHUSDT"], min_net_bps=50.0, samples=8, hits=4,
+                    max_net_bps=967.03, avg_net_bps=967.03, first_seen=NOW - 60000, last_seen=NOW, available_s=40.0, longest_s=30.0, windows=2,
+                    best_route="USDT → BTC → ETH → USDT",
+                    routes=[dict(path="USDT → BTC → ETH → USDT", legs=[dict(label="BTCUSDT", side="buy", fee_bps=10.0), dict(label="ETHBTC", side="buy", fee_bps=10.0), dict(label="ETHUSDT", side="sell", fee_bps=10.0)],
+                                 hits=4, max_net_bps=967.03, avg_net_bps=967.03, first_seen=NOW - 60000, last_seen=NOW, available_s=40.0, longest_s=30.0)],
+                    window_list=[dict(start_ts=NOW - 60000, end_ts=NOW - 30000, duration_s=30.0, max_net_bps=967.03, best_route="USDT → BTC → ETH → USDT"),
+                                 dict(start_ts=NOW - 10000, end_ts=NOW, duration_s=10.0, max_net_bps=967.03, best_route="USDT → BTC → ETH → USDT")])])
 
 TRI_MARKETS = [dict(id=11, label="BTCUSDT", market_symbol="BTCUSDT", pair="BTC/USDT", market_type="spot", exchange="bybit", addresses="",
                     bid=99999.5, ask=100000.5, price=100000.0, bid_depth=1.0, ask_depth=1.2, fee_taker_bps=10.0, gas_bps=0.0, max_age_s=30, fetched_at=NOW - 2000),
@@ -65,7 +78,7 @@ TRI_HISTORY = dict(watch=TRI_WATCHES[0], markets=3, samples=2,
                    routes={"USDT → BTC → ETH → USDT": [11.0, 12.35], "USDT → ETH → BTC → USDT": [-77.0, -78.5]}, best=[11.0, 12.35], min_gap_bps=5.0,
                    stats=dict(points=2, raw_points=2, from_ts=NOW - 60000, to_ts=NOW, max_net=12.35, min_net=11.0, pct_above=100.0),
                    bounds=dict(first_ts=NOW - 60000, last_ts=NOW), window=dict(from_ts=NOW - 3600000, to_ts=NOW))
-ROUTES = {"auth/me": ME, "users": USERS, "exchanges": EXCHANGES, "tokens": TOKENS, "pairs": PAIRS, "watchlist": WATCH, "accounts": ACCOUNTS, "reports": REPORTS,
+ROUTES = {"auth/me": ME, "users": USERS, "exchanges": EXCHANGES, "tokens": TOKENS, "pairs": PAIRS, "watchlist": WATCH, "accounts": ACCOUNTS, "reports": REPORTS, "reports/1": REPORT_DETAIL,
           "state": STATE, "info": dict(version="test"), "settings": _settings(),
           "database": dict(engine="postgres", size_bytes=1048576, rows={"quote_history": 10, "users": 2}, connections=dict(limit=20, used=1)),
           "dashboard": DASHBOARD, "triangular": TRI_WATCHES, "triangular/exchanges": [dict(id=1, name="bybit"), dict(id=2, name="binance")]}

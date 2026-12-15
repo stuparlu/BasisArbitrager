@@ -251,3 +251,23 @@ def test_event_prune_keeps_open_and_recent_events():
     event("old", old, old); event("fresh", now, now); event("open", old, None)
     assert events.prune(7) == 1
     assert [r[0] for r in run("SELECT label FROM opportunity_events ORDER BY label")] == ["fresh", "open"]
+
+
+def test_report_triangle_rows_follow_the_report_and_outlive_the_opportunity():
+    H.world(); run("INSERT INTO opportunities(user_id, type, min_net_bps, created_at) VALUES(1,'cross',0,1)")
+    oid = one("SELECT max(id) FROM opportunities")
+    run("INSERT INTO reports(user_id, name, period_from, period_to, created_at) VALUES(1,'r',1,2,3)")
+    rid = one("SELECT id FROM reports")
+    run("INSERT INTO report_triangles(report_id, opportunity_id, exchange, leg_1, leg_2, leg_3, min_net_bps, samples, hits, max_net_bps, avg_net_bps, first_seen, last_seen, available_s, longest_s, windows, best_route) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        rid, oid, "bybit", "a", "b", "c", 0.0, 1, 1, 1.0, 1.0, 1, 1, 1.0, 1.0, 1, "p")
+    tid = one("SELECT id FROM report_triangles")
+    run("INSERT INTO report_triangle_routes(report_triangle_id, path, leg_1_label, leg_1_side, leg_1_fee_bps, leg_2_label, leg_2_side, leg_2_fee_bps, leg_3_label, leg_3_side, leg_3_fee_bps, hits, max_net_bps, avg_net_bps, first_seen, last_seen, available_s, longest_s) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        tid, "p", "a", "buy", 0.0, "b", "buy", 0.0, "c", "sell", 0.0, 1, 1.0, 1.0, 1, 1, 1.0, 1.0)
+    run("INSERT INTO report_triangle_windows(report_triangle_id, start_ts, end_ts, duration_s, max_net_bps, best_route) VALUES(?,?,?,?,?,?)", tid, 1, 2, 1.0, 1.0, "p")
+    with pytest.raises(Bad): run("INSERT INTO report_triangle_windows(report_triangle_id, start_ts, end_ts, duration_s, max_net_bps, best_route) VALUES(?,?,?,?,?,?)", tid, 5, 4, 0, 0, "p")
+    with pytest.raises(Bad): run("UPDATE report_triangle_routes SET leg_1_side='x' WHERE report_triangle_id=?", tid)
+    run("UPDATE report_triangle_routes SET leg_1_side='buy' WHERE report_triangle_id=?", tid)
+    run("DELETE FROM opportunities WHERE id=?", oid)
+    assert one("SELECT opportunity_id FROM report_triangles") is None and one("SELECT COUNT(*) FROM report_triangle_routes") == 1
+    run("DELETE FROM reports WHERE id=?", rid)
+    assert [one(f"SELECT COUNT(*) FROM {t}") for t in ("report_triangles", "report_triangle_routes", "report_triangle_windows")] == [0, 0, 0]

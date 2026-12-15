@@ -1,12 +1,13 @@
 # Database plan — opportunities, triangular, event log (state at 0.22.5)
 
-One plan per layer: this file (database), `docs/backend/plan.md`, `docs/frontend/plan.md`; the matching diagrams are
+One plan per layer: this file (database), `docs/backend/plan.md`, `docs/frontend/plan.md`; the matching diagram is
 `docs/database/diagrams/database.mmd` (tables), `triggers.mmd`, `types.mmd`, `migrations.mmd`.
 
-**Status:** the schema work of steps 8–10 is built, applied and covered by the backend suite (15 migrations, `0001`–`0015`,
+**Status:** the schema work of steps 8–10 is built, applied and covered by the backend suite (16 migrations, `0001`–`0016`,
 applied on start-up by `BADatabaseMigration`). `0015` closed the two gaps the opportunity read model left: triangular
-uniqueness and the missing keys on the child tables' foreign-key columns. Nothing in this layer is open; new needs come as a
-new numbered migration.
+uniqueness and the missing keys on the child tables' foreign-key columns. `0016` adds the triangular report tables and moves
+the report threshold from `reports` to each stored result row (`min_net_bps` on `report_pairs` and `report_triangles`).
+Nothing in this layer is open; new needs come as a new numbered migration.
 
 ## 1. Decisions that bind this layer
 
@@ -76,11 +77,24 @@ edited; every change is a new file in `data/migrations/postgres/` and is checked
 | legs · fees_bps | TEXT | NOT NULL | JSON text, read back only, never queried |
 | seen | INTEGER | NOT NULL | 0 counts in the unread badge |
 
+**reports** (0004, changed by 0016) — one saved snapshot per run: `id`, `user_id` (FK users cascade), `name`, `period_from`,
+`period_to`, `pairs_checked`, `triangles_checked` (0016), `samples`, `created_at`. No threshold column since 0016: each
+result row freezes the level it was scanned at. `report_pairs` gained `min_net_bps` (0016, backfilled from the old
+`reports.min_net_bps`).
+
+**report_triangles** (0016) — one row per triangular opportunity with at least one direction above its level: `id`, `report_id`
+(FK reports cascade), `opportunity_id` (nullable FK opportunities SET NULL), `exchange`, `leg_1..leg_3` (market labels,
+picked order), `min_net_bps`, `samples`, `hits`, `max_net_bps`, `avg_net_bps`, `first_seen`, `last_seen`, `available_s`,
+`longest_s`, `windows`, `best_route` (direction path). **report_triangle_routes** — one row per loop direction with hits:
+`report_triangle_id` (FK cascade), `path`, `leg_1..3_label/side/fee_bps`, `hits`, `max/avg_net_bps`, `first_seen`,
+`last_seen`, `available_s`, `longest_s`, `UNIQUE(report_triangle_id, path)`. **report_triangle_windows** — one row per
+availability window: `report_triangle_id`, `start_ts`, `end_ts`, `duration_s`, `max_net_bps`, `best_route`.
+
 Unchanged and reused: `pairs`, `exchanges` (`stream_enabled` dropped by `0012`), `pair_markets` (the market: `pair_id` +
 `exchange_id` + `market_type` + optional token ids, unique on the three), `exchange_pair_mapping` (kept by trigger while a
 pair has a market on the exchange), `latest_quotes` (PK `pair_market_id`, DEX `route`/`impact_bps`), `quote_history`
 (PK `pair_market_id, ts`), plus `users`, `user_auth`, `sessions`, `login_attempts`, `accounts`, `exchange_credentials`,
-`tokens`, `settings`, `reports`, `report_pairs`, `report_routes`, `report_windows`, `schema_migrations`.
+`tokens`, `settings`, `report_routes`, `report_windows`, `schema_migrations`.
 
 ## 4. Triggers
 
@@ -108,6 +122,7 @@ pair has a market on the exchange), `latest_quotes` (PK `pair_market_id`, DEX `r
 | 0013_drop_book_cache_settings | deletes `book.ttl_orderbook_s` and `book.cache_entries` (books ride the monitoring cycle) |
 | 0014_triangle_any_market_type | replaces `trg_to_markets`: same-exchange check kept, spot rule dropped, loop checked on `chain:address` for a dex leg / symbol otherwise |
 | 0015_triangle_unique_and_indexes | `trg_to_unique_triangle` (one triangle per user and set of markets), indexes on `cross_opportunities.pair_id` and `triangular_opportunities.market_1/2/3_id`, `pair_markets_identity` validated when no pre-0007 row blocks it |
+| 0016_report_triangles | `report_triangles`, `report_triangle_routes`, `report_triangle_windows`; `report_pairs.min_net_bps` (backfilled), `reports.min_net_bps` dropped, `reports.triangles_checked` added |
 
 ## 6. Settled points
 

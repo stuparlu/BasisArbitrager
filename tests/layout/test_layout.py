@@ -5,7 +5,7 @@
 A violation names the page, the table, the column and the distance in pixels."""
 import pytest
 
-VIEWS = ["arbitrage/dashboard", "arbitrage/opportunities", "arbitrage/opportunities/triangular", "arbitrage/history", "arbitrage/pairs", "arbitrage/live", "reports",
+VIEWS = ["arbitrage/dashboard", "arbitrage/opportunities", "arbitrage/opportunities/triangular", "arbitrage/history", "arbitrage/pairs", "arbitrage/live", "reports", "reports/1",
          "admin/general", "admin/users", "admin/exchanges", "admin/tokens", "admin/accounts", "admin/settings", "admin/login"]
 TOL = 3          # px
 # 1680 and 1100 = the desktop widths he works at; 400 and 360 = the phone-ish widths where a grid track or a fixed

@@ -8,4 +8,3 @@ class BAReportsNewDto(BaseModel):
     minutes: int | None = None            # last N minutes ...
     from_ts: int | None = None            # ... or an explicit period in unix ms
     to_ts: int | None = None
-    min_net_bps: float = 0

@@ -71,9 +71,9 @@ export class NotesLiterals {
     },
     reports: {
       note: {
-        newReport: 'Scans the stored price history of every pair on your watchlist. Pick a period, or type a number of days (decimals allowed, it overrides the dropdown); history is kept for the number of days set in Admin > Settings. A route counts when its net gap, after both taker fees, is above the threshold. Time is counted in collector cycles.',
+        newReport: 'Scans the stored price history of every opportunity of the active user: cross-exchange pairs and triangular loops. Pick a period, or type a number of days (decimals allowed, it overrides the dropdown); history is kept for the number of days set in Admin > Settings. Each opportunity counts when its net gap, after all fees, passes the level configured on that opportunity. Time is counted in collector cycles.',
         pickUser: 'Pick a user first.',
-        detail: 'Time available = hits x the collector cycle seen in that period. A streak ends when a route drops below the threshold or samples are more than 2.5 cycles apart. Fees are the ones at the time the report was made.',
+        detail: "Time available = hits x the collector cycle seen in that period. A streak ends when a route drops below the opportunity's level or samples are more than 2.5 cycles apart. Fees and the level are the ones at the time the report was made.",
       },
     },
     triangular: {

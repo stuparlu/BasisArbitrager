@@ -86,6 +86,7 @@ Wording: "circular" and "triangular" are the same thing; UI and code say **Trian
 | 18 | test stack as a clone of the stack: `docker/test/` (project `basisarbitrager-test`, network `basis-arbitrager-test-net`, alias `testwebsock`, empty DB, `TEST_ADMIN_PASSWORD`); both compose files pin `${VERSION}`, so the clone runs exactly the stack's images and only `basisarbitrager-tests` differs | 0.22.1 |
 | 19 | market type gates nothing: `market_assets`, triangular any market type, add form lists every enabled exchange, migration `0014` (trigger without the spot rule) | 0.22.2 |
 | 20 | `BALogger`: ordered levels, per-level/day files + `server.log` with timestamps, retention from `log.retain_days`, the `choice` setting type and its dropdown, the uvicorn bridge, the `docker/logs` volume, tests (plan: `docs/backend/logger-plan.md`) | 0.22.13 |
+| 21 | reports include triangular arbitrage: shared `analyse_triangle` (all-in leg costs) reused by `/api/triangular/{id}/history`, each opportunity scanned at its own configured level, migration `0016`, report JSON keeps its own headers (`triangles`, `triangles_checked`, `triangles_found`), backup/load/reset include the three new tables | working tree |
 
 Deviations worth remembering: `websockets` stays (uvicorn's `/api/ws` and the e2e client need it); `run()` returns
 `markets/queued/deferred`; `snapshot()` has no `feeds` key; the suite port exposed four pre-existing bug classes (class read

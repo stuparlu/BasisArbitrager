@@ -304,10 +304,10 @@ def test_a_dex_can_have_its_own_quote_age_limit(client):
 
 
 def test_history_and_reports_use_the_same_all_in_cost(client):
-    from backend.service import BAReportsService as reports, BASettingsService as settings_service
-    w = dex_world(); now = H.now_ms(); wl = client.get("/api/watchlist")[1][0]["id"]
+    from backend.service import BAReportsService as reports, BASettingsService as settings_service, BAWatchlistService as watchlist
+    w = dex_world(); now = H.now_ms(); wl = client.get("/api/watchlist")[1][0]["id"]; watchlist.patch_watch(wl, min_gap_bps=180)
     H.history_many([(w["mb"], now - 60_000 + i * 1000, 99.9, 100.0) for i in range(5)] + [(w["mj"], now - 60_000 + i * 1000, 102.0, 102.5) for i in range(5)])
     key = "buy bybit spot → sell jupiter dex"
-    assert client.get(f"/api/history?watch_id={wl}")[1]["routes"][key][0] == 190.0 and len(reports.create(1, "no gas", minutes=30, min_net_bps=180)["pairs"]) == 1
+    assert client.get(f"/api/history?watch_id={wl}")[1]["routes"][key][0] == 190.0 and len(reports.create(1, "no gas", minutes=30)["pairs"]) == 1
     settings_service.update({"dex.jupiter.gas_usd": 1.0})
-    assert client.get(f"/api/history?watch_id={wl}")[1]["routes"][key][0] == 170.0 and len(reports.create(1, "gas", minutes=30, min_net_bps=180)["pairs"]) == 0
+    assert client.get(f"/api/history?watch_id={wl}")[1]["routes"][key][0] == 170.0 and len(reports.create(1, "gas", minutes=30)["pairs"]) == 0

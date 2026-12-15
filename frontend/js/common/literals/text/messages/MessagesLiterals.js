@@ -227,12 +227,11 @@ export class MessagesLiterals {
         reportSaved: 'Report saved',
         reportDeleted: 'Report deleted',
         pairsOf: '{total} of {checked}',
-        bpsNet: '{value} bps net',
         windowsShown: 'showing the {shown} longest of {total} windows',
         windowsCount: '{n} window(s)',
       },
       confirm: {
-        deleteReport: 'Delete report "{name}"?\n\nThis also deletes its {count} pair summaries with their routes and availability windows. This cannot be undone.',
+        deleteReport: 'Delete report "{name}"?\n\nThis also deletes its {pairs} pair summaries and {triangles} triangle summaries with their routes and availability windows. This cannot be undone.',
         deleteReportTitle: 'Delete report',
       },
     },

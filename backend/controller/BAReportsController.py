@@ -14,7 +14,7 @@ def list_reports(user_id: int | None = None, me=Depends(user)): return service.l
 
 
 @router.post(BARouteConstants.Reports.CREATE)
-def create_report(b: BAReportsNewDto, me=Depends(user)): return service.create(allowed(access.scope, me, b.user_id), b.name, b.minutes, b.from_ts, b.to_ts, b.min_net_bps)
+def create_report(b: BAReportsNewDto, me=Depends(user)): return service.create(allowed(access.scope, me, b.user_id), b.name, b.minutes, b.from_ts, b.to_ts)
 
 
 @router.get(BARouteConstants.Reports.DETAIL)

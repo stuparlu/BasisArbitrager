@@ -1,7 +1,8 @@
-"""Arbitrage reports: scan the stored quote history of a user's watchlist for a period and save what was found.
-A sample counts as a hit when a buy->sell route's net gap (gross minus both taker fees, the CURRENT fees, frozen into the report) is above
-min_net_bps. Time is counted in collector cycles: one hit = one cycle = the median spacing of the pair's samples in the period, so
-availability is only as exact as the collector interval; a gap of more than 2.5 cycles between samples (collector off) ends a streak."""
+"""Arbitrage reports: scan the stored quote history of the user's opportunities (cross-exchange pairs AND triangular
+loops) for a period and save what was found. A sample counts as a hit when a route's net gap (gross minus all fees, the
+CURRENT fees, frozen into the report) passes the opportunity's own configured level. Time is counted in collector
+cycles: one hit = one cycle = the median spacing of the opportunity's samples in the period, so availability is only as
+exact as the collector interval; a gap of more than 2.5 cycles between samples (collector off) ends a streak."""
 import statistics, time
 from datetime import datetime
 
@@ -10,6 +11,8 @@ from ..repository import BAReportsRepository as repo
 from ..repository import BASettingsRepository as settings
 from ..repository import BAUsersRepository as users
 from ..engine.opportunity.BAOpportunityLoader import load
+from ..engine.monitoring.evaluation import evaluate, market_assets, market_edges, market_leg, market_names
+from ..engine.monitoring.evaluation.BAEvaluationTriangleFinder import find_triangles, triangle_key
 from . import BACostsService as costs
 from . import BAValidationService as v
 from .BADashboardService import route_net
@@ -45,8 +48,10 @@ class _Run:
         if self.cur: self.windows.append(self.cur); self.cur = None
 
 
-def _analyse(w, markets, rows, thr, fallback_s, max_windows):
-    """One watchlist row -> the pair's report entry, or None when it has no samples / no hits. Also returns the sample count."""
+def _analyse(w, markets, rows, fallback_s, max_windows):
+    """One cross-exchange opportunity -> the pair's report entry, or None when it has no samples / no hits. Also returns
+    the sample count. The threshold is the opportunity's configured level (`w.min_net_bps`), frozen into the entry."""
+    thr = w.min_net_bps
     by_ts = {}
     for r in rows: by_ts.setdefault(r[BAFieldConstants.TS], {})[r[BAFieldConstants.PAIR_MARKET_ID]] = r
     tss = sorted(by_ts)
@@ -74,9 +79,88 @@ def _analyse(w, markets, rows, thr, fallback_s, max_windows):
     route_rows = [dict(buy_label=label[a], sell_label=label[b], buy_fee_bps=fee[a], sell_fee_bps=fee[b], hits=r.hits, max_net_bps=round(r.max, 2), avg_net_bps=round(r.sum / r.hits, 2),
                        first_seen=r.first, last_seen=r.last, available_s=sec(r.hits * period_ms), longest_s=sec(r.longest_ms)) for (a, b), r in routes.items()]
     best_route = max(pair.windows, key=lambda x: x[BAFieldConstants.MAX_NET_BPS])[BAFieldConstants.BEST_ROUTE]
-    return dict(pair_id=w.pair_id, pair=w.pair, samples=len(tss), hits=pair.hits, max_net_bps=round(pair.max, 2), avg_net_bps=round(pair.sum / pair.hits, 2),
+    return dict(pair_id=w.pair_id, pair=w.pair, min_net_bps=w.min_net_bps, samples=len(tss), hits=pair.hits, max_net_bps=round(pair.max, 2), avg_net_bps=round(pair.sum / pair.hits, 2),
                 first_seen=pair.first, last_seen=pair.last, available_s=sec(pair.hits * period_ms), longest_s=sec(pair.longest_ms), windows=len(pair.windows), best_route=best_route,
                 routes=sorted(route_rows, key=lambda r: -r[BAFieldConstants.MAX_NET_BPS]),
+                window_list=[dict(x, max_net_bps=round(x[BAFieldConstants.MAX_NET_BPS], 2), duration_s=sec(x[BAFieldConstants.END_TS] - x[BAFieldConstants.START_TS] + period_ms)) for x in sorted(top, key=lambda x: x[BAFieldConstants.START_TS])]), len(tss)
+
+
+def analyse_triangle(w, ms, rows, fallback_s):
+    """Every direction of one triangular opportunity over stored quote_history rows (pure computation: no SQL, no I/O).
+    `ms` = {market_id: market dict}; `rows` = [{pair_market_id, ts, bid, ask, price}]; the threshold is the opportunity's
+    configured level (`w.min_net_bps`); costs are all-in (taker + gas). -> None when there are no rows or no triangle;
+    else a dict from BAFieldConstants: TSS, BY_TS, PERIOD_MS, LIMIT_MS, NAMES, LEGS (picked order), AGG (closed _Run of
+    the opportunity), DIRECTIONS [{KEY, PATH, LEGS, SIDES, FEES, SERIES, RUN, BEST, TOTAL, N}]."""
+    by_ts = {}
+    for r in rows: by_ts.setdefault(r[BAFieldConstants.TS], {})[r[BAFieldConstants.PAIR_MARKET_ID]] = r
+    tss = sorted(by_ts)
+    if not tss: return None
+    start = market_assets(ms[w.market_1_id])[1] if w.market_1_id in ms else None
+    names = {k: v for m in ms.values() for k, v in market_names(m).items()}
+    shape = [e for m in ms.values() for e in market_edges(dict(m, bid=1.0, ask=1.0), *market_assets(m))]
+    tris = find_triangles(shape, start, settings.value(BASettingKeyConstants.TRI_MAX_TRIANGLES))
+    if not tris: return None
+    diffs = [b - a for a, b in zip(tss, tss[1:])]
+    period_ms = max(1000.0, statistics.median(diffs) if diffs else fallback_s * 1000); limit_ms = period_ms * GAP_FACTOR
+    thr = w.min_net_bps; fee = {mid: costs.all_in_bps(m) for mid, m in ms.items()}
+    directions = []
+    for t in tris:
+        key = triangle_key(t)
+        path = BAPatternConstants.ARROW.join([names.get(t[0].from_asset, t[0].from_asset)] + [names.get(e.to_asset, e.to_asset) for e in t])
+        run, best, total, n, series = _Run(), None, 0.0, 0, []
+        for i, ts in enumerate(tss):
+            row, edges = by_ts[ts], []
+            for e in t:
+                q = row.get(e.market_id)
+                price = (q[BAFieldConstants.ASK] if e.side == BAVocabularyConstants.BUY else q[BAFieldConstants.BID]) or q[BAFieldConstants.PRICE] if q else None
+                if not price: break
+                edges.append(e._replace(rate=1 / price if e.side == BAVocabularyConstants.BUY else price, fee_bps=fee[e.market_id], gas_bps=0.0, ts=ts))
+            else:
+                net = evaluate(edges, compound=True).net_bps; n += 1; total += net; best = net if best is None or net > best else best
+                series.append(net)
+                if net >= thr: run.hit(i, ts, net, path, period_ms, limit_ms)
+                continue
+            series.append(None)
+        run.close()
+        directions.append({BAFieldConstants.KEY: key, BAFieldConstants.PATH: path, BAFieldConstants.LEGS: [market_leg(ms[e.market_id]) for e in t],
+                           BAFieldConstants.SIDES: [e.side for e in t], BAFieldConstants.FEES: [fee[e.market_id] for e in t],
+                           BAFieldConstants.SERIES: series, BAFieldConstants.RUN: run, BAFieldConstants.BEST: best,
+                           BAFieldConstants.TOTAL: total, BAFieldConstants.N: n})
+    agg = _Run()
+    for i, ts in enumerate(tss):
+        best_hit = None
+        for d in directions:
+            net = d[BAFieldConstants.SERIES][i]
+            if net is None or net < thr: continue
+            if best_hit is None or net > best_hit[0]: best_hit = (net, d[BAFieldConstants.PATH])
+        if best_hit: agg.hit(i, ts, best_hit[0], best_hit[1], period_ms, limit_ms)
+    agg.close()
+    legs = [market_leg(ms[i]) for i in (w.market_1_id, w.market_2_id, w.market_3_id) if i in ms]
+    return {BAFieldConstants.TSS: tss, BAFieldConstants.BY_TS: by_ts, BAFieldConstants.PERIOD_MS: period_ms, BAFieldConstants.LIMIT_MS: limit_ms,
+            BAFieldConstants.NAMES: names, BAFieldConstants.LEGS: legs, BAFieldConstants.DIRECTIONS: directions, BAFieldConstants.AGG: agg}
+
+
+def _analyse_triangle(w, ms, rows, fallback_s, max_windows):
+    """One triangular opportunity -> its report entry, or None when it has no samples / no hits. Also returns the sample count."""
+    a = analyse_triangle(w, ms, rows, fallback_s)
+    if not a: return None, 0
+    tss, period_ms, agg = a[BAFieldConstants.TSS], a[BAFieldConstants.PERIOD_MS], a[BAFieldConstants.AGG]
+    if not agg.hits: return None, len(tss)
+    sec = lambda ms_: round(ms_ / 1000, 1)
+    routes = []
+    for d in a[BAFieldConstants.DIRECTIONS]:
+        r = d[BAFieldConstants.RUN]
+        if not r.hits: continue
+        routes.append(dict(path=d[BAFieldConstants.PATH], legs=[dict(label=lab, side=sd, fee_bps=round(fx, 3)) for lab, sd, fx in zip(d[BAFieldConstants.LEGS], d[BAFieldConstants.SIDES], d[BAFieldConstants.FEES])],
+                           hits=r.hits, max_net_bps=round(r.max, 2), avg_net_bps=round(r.sum / r.hits, 2), first_seen=r.first, last_seen=r.last,
+                           available_s=sec(r.hits * period_ms), longest_s=sec(r.longest_ms)))
+    routes.sort(key=lambda x: -x[BAFieldConstants.MAX_NET_BPS])
+    top = sorted(agg.windows, key=lambda x: -(x[BAFieldConstants.END_TS] - x[BAFieldConstants.START_TS]))[:max_windows]
+    return dict(opportunity_id=w.id, exchange=w.exchange, legs=a[BAFieldConstants.LEGS], min_net_bps=w.min_net_bps, samples=len(tss), hits=agg.hits,
+                max_net_bps=round(agg.max, 2), avg_net_bps=round(agg.sum / agg.hits, 2), first_seen=agg.first, last_seen=agg.last,
+                available_s=sec(agg.hits * period_ms), longest_s=sec(agg.longest_ms), windows=len(agg.windows),
+                best_route=max(agg.windows, key=lambda x: x[BAFieldConstants.MAX_NET_BPS])[BAFieldConstants.BEST_ROUTE],
+                routes=routes,
                 window_list=[dict(x, max_net_bps=round(x[BAFieldConstants.MAX_NET_BPS], 2), duration_s=sec(x[BAFieldConstants.END_TS] - x[BAFieldConstants.START_TS] + period_ms)) for x in sorted(top, key=lambda x: x[BAFieldConstants.START_TS])]), len(tss)
 
 
@@ -91,21 +175,27 @@ def _period(minutes, from_ts, to_ts, now_ms):
     return now_ms - minutes * 60_000, now_ms
 
 
-def create(user_id, name=None, minutes=None, from_ts=None, to_ts=None, min_net_bps=0.0):
+def create(user_id, name=None, minutes=None, from_ts=None, to_ts=None):
+    """Scan every opportunity of `user_id` (cross and triangular, enabled or not) at its own configured level, save the snapshot."""
     if not users.get(user_id): raise BANotFoundError(BAErrorsConstants.errors.reports.userNotFound, user_id=user_id)
-    if not -1000 <= min_net_bps <= 100000: raise BABadRequestError(BAErrorsConstants.errors.reports.minNetBpsRange)
     frm, to = _period(minutes, from_ts, to_ts, int(time.time() * 1000))
     name = v.text(name, BAErrorsConstants.errors.common.what.name) if name else BACommonConstants.common.report.defaultName.fill(time=datetime.now().strftime(BAHttpConstants.DATETIME_MINUTE))
+    interval, max_windows = settings.value(BASettingKeyConstants.COLLECTOR_INTERVAL_S), settings.value(BASettingKeyConstants.REPORTS_MAX_WINDOWS)
     ws = load(user_id, enabled_only=False, type=BAVocabularyConstants.CROSS); out, samples = [], 0
     for w in ws:
         ms = [m for m in quotes.pair_markets(w.pair_id) if m[BAFieldConstants.EXCHANGE_ID] in w.exchange_ids]
-        entry, n = _analyse(w, ms, quotes.history_rows_between([m[BAFieldConstants.ID] for m in ms], frm, to), min_net_bps,
-                            settings.value(BASettingKeyConstants.COLLECTOR_INTERVAL_S), settings.value(BASettingKeyConstants.REPORTS_MAX_WINDOWS))
+        entry, n = _analyse(w, ms, quotes.history_rows_between([m[BAFieldConstants.ID] for m in ms], frm, to), interval, max_windows)
         samples += n
         if entry: out.append(entry)
+    tw = load(user_id, enabled_only=False, type=BAVocabularyConstants.TRIANGULAR); tris = []
+    for w in tw:
+        ms = {m[BAFieldConstants.ID]: m for m in w.markets()}
+        entry, n = _analyse_triangle(w, ms, quotes.history_rows_between(list(ms), frm, to), interval, max_windows)
+        samples += n
+        if entry: tris.append(entry)
     if not samples:
         raise BABadRequestError(BAErrorsConstants.errors.reports.noQuotes, days=settings.value(BASettingKeyConstants.COLLECTOR_HISTORY_DAYS))
-    return repo.get(repo.save(user_id, name, frm, to, min_net_bps, len(ws), samples, out))
+    return repo.get(repo.save(user_id, name, frm, to, len(ws), len(tw), samples, out, tris))
 
 
 def list_reports(user_id=None): return repo.list_all(user_id)

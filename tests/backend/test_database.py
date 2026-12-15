@@ -115,6 +115,19 @@ def test_backup_and_load_round_trip_everything(client, full):
     assert dict(client.get("/api/reports")[1][0])["pairs_found"] == 1
 
 
+def test_backup_and_load_round_trip_a_triangular_report(client):
+    from .test_reports import triangle_world, add_triangle, plant_triangle
+    w = triangle_world(); add_triangle(client, w); plant_triangle(w, H.now_ms())
+    reports.create(1, "tri", minutes=30)
+    before = digest(); data = b"".join(service.backup_stream())
+    dbrepo.reset(); settings_service.repo.invalidate()
+    service.load(io.BytesIO(data))
+    assert digest() == before
+    client.relogin()
+    assert dict(client.get("/api/reports")[1][0])["triangles_found"] == 1
+    assert client.get(f"/api/reports/{client.get('/api/reports')[1][0]['id']}")[1]["triangles"][0]["routes"][0]["hits"] == 4
+
+
 def test_load_replaces_whatever_is_there(client, full):
     data = b"".join(service.backup_stream())
     from backend.service import BAUsersService as users

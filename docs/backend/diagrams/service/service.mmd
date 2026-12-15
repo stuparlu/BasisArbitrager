@@ -28,7 +28,7 @@ flowchart LR
     end
 
     subgraph OPS["reports and operations"]
-        S_REP["BAReportsService.py<br/>_Run(hit, close)<br/>_analyse · _period · create<br/>list_reports · get · delete"]
+        S_REP["BAReportsService.py<br/>_Run(hit, close)<br/>_analyse · analyse_triangle · _analyse_triangle<br/>_period · create<br/>list_reports · get · delete"]
         S_DB["BADatabaseService.py<br/>info · cleanup · backup_name<br/>backup_stream · _lines · _items · load"]
     end
 

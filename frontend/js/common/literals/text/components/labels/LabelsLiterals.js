@@ -111,11 +111,10 @@ export class LabelsLiterals {
       sort: {hits: 'Most common', maxNet: 'Largest gap', available: 'Longest available', pair: 'Pair name'},
       label: {
         days: 'Or custom days',
-        threshold: 'Counts as arbitrage above (bps net)',
         name: 'Name (optional)',
         sortBy: 'Sort by',
       },
-      stat: {pairsWithArbitrage: 'Pairs with arbitrage', samples: 'Samples', threshold: 'Threshold'},
+      stat: {pairsWithArbitrage: 'Pairs with arbitrage', trianglesWithArbitrage: 'Triangles with arbitrage', samples: 'Samples'},
     },
     triangular: {
       label: {

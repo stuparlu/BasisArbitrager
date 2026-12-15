@@ -5,8 +5,8 @@ erDiagram
         text name
         bigint period_from
         bigint period_to
-        double min_net_bps
         bigint pairs_checked
+        bigint triangles_checked
         bigint samples
         bigint created_at
     }
@@ -15,6 +15,7 @@ erDiagram
         bigint report_id FK
         bigint pair_id FK
         text pair
+        double min_net_bps
         bigint samples
         bigint hits
         double max_net_bps
@@ -50,9 +51,63 @@ erDiagram
         double max_net_bps
         text best_route
     }
+    report_triangles {
+        bigint id PK
+        bigint report_id FK
+        bigint opportunity_id FK
+        text exchange
+        text leg_1
+        text leg_2
+        text leg_3
+        double min_net_bps
+        bigint samples
+        bigint hits
+        double max_net_bps
+        double avg_net_bps
+        bigint first_seen
+        bigint last_seen
+        double available_s
+        double longest_s
+        bigint windows
+        text best_route
+    }
+    report_triangle_routes {
+        bigint id PK
+        bigint report_triangle_id FK
+        text path
+        text leg_1_label
+        text leg_1_side
+        double leg_1_fee_bps
+        text leg_2_label
+        text leg_2_side
+        double leg_2_fee_bps
+        text leg_3_label
+        text leg_3_side
+        double leg_3_fee_bps
+        bigint hits
+        double max_net_bps
+        double avg_net_bps
+        bigint first_seen
+        bigint last_seen
+        double available_s
+        double longest_s
+    }
+    report_triangle_windows {
+        bigint id PK
+        bigint report_triangle_id FK
+        bigint start_ts
+        bigint end_ts
+        double duration_s
+        double max_net_bps
+        text best_route
+    }
 
     users ||--o{ reports : "user_id — CASCADE"
     reports ||--o{ report_pairs : "report_id — CASCADE"
     pairs ||--o{ report_pairs : "pair_id — SET NULL (label kept in pair)"
     report_pairs ||--o{ report_routes : "report_pair_id — CASCADE"
     report_pairs ||--o{ report_windows : "report_pair_id — CASCADE"
+    reports ||--o{ report_triangles : "report_id — CASCADE"
+    opportunities ||--o{ report_triangles : "opportunity_id — SET NULL"
+    report_triangles ||--o{ report_triangle_routes : "report_triangle_id — CASCADE"
+    report_triangles ||--o{ report_triangle_windows : "report_triangle_id — CASCADE"
