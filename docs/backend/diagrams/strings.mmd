@@ -15,6 +15,7 @@ flowchart LR
             LOG["BALogConstants.py<br/>log.* — log lines and migrate output"]
             WEBSOCKET["BAWebSocketConstants.py<br/>ws.* — live socket close reasons"]
             ACCOUNTCHECK["BAAccountCheckConstants.py<br/>accountCheck.* — result of a connection test"]
+            NOTIFY["BANotifyTextConstants.py<br/>notify.* — the digest subject/body and the check result"]
         end
         subgraph IDENTIFIERS["identifiers — names the API, the database and the exchanges contract needs"]
             ROUTE["BARouteConstants.py<br/>class BARouteConstants<br/>one class per controller: Authentication, Watchlist,<br/>BATriangularOpportunityDetector, Accounts, … PREFIX + LOGIN, ITEM, DETAIL<br/>External.BABinance.TICKER, External.BAJupiter.ORDER, …"]

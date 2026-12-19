@@ -29,6 +29,9 @@ export class ApiRouteLiterals {
   static DATABASE_LOAD = 'database/load';
   static REPORTS = 'reports';
   static USERS = 'users';
+  static NOTIFIERS = 'notifiers';
+  static NOTIFIERS_SERVICES = 'notifiers/services';
+  static NOTIFIERS_MINE = 'notifiers/mine';
   static EXCHANGES = 'exchanges';
   static TOKENS = 'tokens';
   static ACCOUNTS = 'accounts';
@@ -42,6 +45,7 @@ export class ApiRouteLiterals {
   static PASSWORD = 'password';
   static CREDENTIALS = 'credentials';
   static TEST = 'test';
+  static NOTIFIERS_CONFIG = 'config';
   static MARKETS_SUFFIX = 'markets';
   static BOOK = 'book';
 

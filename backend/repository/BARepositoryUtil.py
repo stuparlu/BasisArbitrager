@@ -9,7 +9,8 @@ from ..common.constants.BASqlConstants import BASqlConstants
 
 WHAT = {BADatabaseConstants.TABLE_USERS: BAErrorsConstants.errors.common.what.user, BADatabaseConstants.TABLE_PAIRS: BAErrorsConstants.errors.common.what.pair, BADatabaseConstants.TABLE_EXCHANGES: BAErrorsConstants.errors.common.what.exchange,
         BADatabaseConstants.TABLE_PAIR_MARKETS: BAErrorsConstants.errors.common.what.market, BADatabaseConstants.TABLE_ACCOUNTS: BAErrorsConstants.errors.common.what.account, BADatabaseConstants.TABLE_TOKENS: BAErrorsConstants.errors.common.what.token,
-        BAFieldConstants.WATCHLIST: BAErrorsConstants.errors.common.what.watch, BADatabaseConstants.TABLE_OPPORTUNITIES: BAErrorsConstants.errors.common.what.watch, BADatabaseConstants.TABLE_REPORTS: BAErrorsConstants.errors.common.what.report}
+        BAFieldConstants.WATCHLIST: BAErrorsConstants.errors.common.what.watch, BADatabaseConstants.TABLE_OPPORTUNITIES: BAErrorsConstants.errors.common.what.watch, BADatabaseConstants.TABLE_REPORTS: BAErrorsConstants.errors.common.what.report,
+        BADatabaseConstants.TABLE_NOTIFIERS: BAErrorsConstants.errors.common.what.notifier}
 
 
 def now():

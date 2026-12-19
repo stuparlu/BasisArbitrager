@@ -58,3 +58,38 @@ def test_events_record_and_close_both_opportunity_types(client):
     put_board(w, ts3, True); cycle(ts3)
     s, d = client.get("/api/events?user_id=1")
     assert len(d["events"]) == 4 and sum(e["ended_at"] is None for e in d["events"]) == 2 and d["unread"] == 2
+
+
+def _sync(ts):
+    """The recorder's own loop, keeping what sync returns: {opportunity type: the events this pass opened}."""
+    from backend.engine.monitoring.detection.BACrossExchangeOpportunityDetector import cross
+    from backend.engine.monitoring.detection.BATriangularOpportunityDetector import triangular as tri
+    from backend.repository import BAEventsRepository as events
+    out = {}
+    for o in memory.opportunities():
+        d = tri if o.type == "triangular" else cross
+        out[o.type] = events.sync(o.id, o.user_id, o.type, d.hits(o, ts), ts)
+    return out
+
+
+def test_sync_returns_only_the_events_it_opened(client):
+    w = world(client); ts = H.now_ms()
+    put_board(w, ts, True); scheduler.refresh(); triangular.run(ts)
+    opened = _sync(ts)
+    assert set(opened) == {"cross", "triangular"} and all(len(v) == 1 for v in opened.values())
+    cross_event, tri_event = opened["cross"][0], opened["triangular"][0]
+    assert cross_event["label"] == "bybit BTCUSDT → binance BTCUSDT" and cross_event["user_id"] == 1
+    assert cross_event["started_at"] == ts and cross_event["ended_at"] is None and cross_event["seen"] == 0
+    assert isinstance(cross_event["legs"], list) and isinstance(cross_event["fees_bps"], list)
+    assert tri_event["label"] == "USDT → BTC → ETH → USDT" and tri_event["started_at"] == ts and tri_event["size_asset"] == "USDT"
+    first_ids = {cross_event["id"], tri_event["id"]}
+
+    assert _sync(ts) == {"cross": [], "triangular": []}                     # the same hits touch the open rows: nothing opened
+    ts2 = ts + 10_000
+    put_board(w, ts2, False); scheduler.refresh(); triangular.run(ts2)
+    assert _sync(ts2) == {"cross": [], "triangular": []}                    # the close cycle opens nothing
+    ts3 = ts2 + 10_000
+    put_board(w, ts3, True); scheduler.refresh(); triangular.run(ts3)
+    again = _sync(ts3)
+    assert all(len(v) == 1 for v in again.values())
+    assert {e["id"] for v in again.values() for e in v}.isdisjoint(first_ids)             # re-opened rows have new ids

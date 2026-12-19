@@ -7,7 +7,7 @@ export class TitlesLiterals {
   static titles = new TextGroup('titles', {
     admin: {
       account: {
-        title: {login: 'Login', changePassword: 'Change password'},
+        title: {login: 'Login', changePassword: 'Change password', notifications: 'Notifications', deleteEntry: 'Delete address'},
       },
       accounts: {
         title: {
@@ -40,6 +40,10 @@ export class TitlesLiterals {
           loadBackup: 'Load backup',
         },
         col: {requestsUsed: 'Requests used this cycle', budgetLeft: 'Budget left', adapter: 'Adapter'},
+      },
+      notifiers: {
+        title: {notifiers: 'Notifiers', addNotifier: 'Add notifier', config: 'Configure notifier — {name}', deleteNotifier: 'Delete notifier'},
+        col: {id: 'ID'},
       },
       tokens: {
         title: {tokens: 'Tokens', addToken: 'Add token', deleteToken: 'Delete token'},
@@ -126,6 +130,7 @@ export class TitlesLiterals {
           exchanges: 'Exchanges',
           tokens: 'Tokens',
           accounts: 'Accounts & credentials',
+          notifiers: 'Notifiers',
           settings: 'Settings',
           login: 'My login',
         },

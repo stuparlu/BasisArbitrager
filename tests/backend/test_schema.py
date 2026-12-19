@@ -271,3 +271,33 @@ def test_report_triangle_rows_follow_the_report_and_outlive_the_opportunity():
     assert one("SELECT opportunity_id FROM report_triangles") is None and one("SELECT COUNT(*) FROM report_triangle_routes") == 1
     run("DELETE FROM reports WHERE id=?", rid)
     assert [one(f"SELECT COUNT(*) FROM {t}") for t in ("report_triangles", "report_triangle_routes", "report_triangle_windows")] == [0, 0, 0]
+
+
+# ---- notifiers (0017)
+def test_notifier_rows_and_their_config():
+    run("INSERT INTO notifiers(name, service, enabled, created_at) VALUES('Mail', 'email', 1, 1)")
+    nid = one("SELECT id FROM notifiers")
+    with pytest.raises(Bad): run("INSERT INTO notifiers(name, service, created_at) VALUES('Mail', 'email', 1)")      # unique name
+    with pytest.raises(Bad): run("INSERT INTO notifiers(name, service, enabled, created_at) VALUES('Two', 'email', 2, 1)")   # enabled is 0/1
+    run("INSERT INTO notifier_config(notifier_id, config_key, config_value, created_at) VALUES(?, 'host', '', 1)", nid)   # an empty value is fine
+    with pytest.raises(Bad): run("INSERT INTO notifier_config(notifier_id, config_key, config_value, created_at) VALUES(?, 'host', 'x', 2)", nid)
+
+
+def test_user_notifier_entries_are_unique_and_cascade():
+    run("INSERT INTO notifiers(name, service, created_at) VALUES('Mail', 'email', 1)")
+    nid = one("SELECT id FROM notifiers")
+    run("INSERT INTO users(username, created_at) VALUES('bob', 1)")
+    bob = one("SELECT id FROM users WHERE username='bob'")
+    add = "INSERT INTO user_notifiers(user_id, notifier_id, address, created_at) VALUES(?,?,?,1)"
+    run(add, bob, nid, "a@example.com"); run(add, bob, nid, "b@example.com")        # two addresses on one notifier = two rows
+    with pytest.raises(Bad): run(add, bob, nid, "a@example.com")                    # the exact same triple once
+    with pytest.raises(Bad): run(add, bob, nid, None)                               # address is NOT NULL
+    with pytest.raises(Bad): run(add, bob, 9999, "c@example.com")                   # unknown notifier
+    run("INSERT INTO notifier_config(notifier_id, config_key, config_value, created_at) VALUES(?, 'host', 'smtp', 1)", nid)
+    run("DELETE FROM notifiers WHERE id=?", nid)
+    assert [one(f"SELECT COUNT(*) FROM {t}") for t in ("notifier_config", "user_notifiers")] == [0, 0]
+    run("INSERT INTO notifiers(name, service, created_at) VALUES('Mail', 'email', 1)")
+    nid2 = one("SELECT id FROM notifiers")
+    run(add, bob, nid2, "a@example.com")
+    run("DELETE FROM users WHERE id=?", bob)
+    assert one("SELECT COUNT(*) FROM user_notifiers") == 0

@@ -4,6 +4,7 @@ classDiagram
     %% (engine/opportunity: BAOpportunity.from_row / markets() / view()), and the repositories only hand out dicts.
     %% BABaseEntity(Entity) - BAUserEntity(User) - BAExchangeEntity(Exchange) - BAAccountEntity(Account) - BATokenEntity(Token)
     %% BAPairEntity(Pair, PairMarket, MARKET_TYPES) - BASettingEntity(Setting, SETTINGS, BY_KEY)
+    %% BANotifierEntity(Notifier) - BAUserNotifierEntity(UserNotifier)
     class Entity {
         +tuple BOOLS
         +from_row(row) Entity
@@ -54,6 +55,22 @@ classDiagram
         +bool enabled
         +int created_at
         +int markets_count
+    }
+    class Notifier {
+        +int id
+        +str name
+        +str service
+        +bool enabled
+        +int created_at
+        +dict config
+        +int users_count
+    }
+    class UserNotifier {
+        +int id
+        +int user_id
+        +int notifier_id
+        +str address
+        +int created_at
     }
     class Pair {
         +int id
@@ -106,6 +123,8 @@ classDiagram
     Entity <|-- Exchange
     Entity <|-- Account
     Entity <|-- Token
+    Entity <|-- Notifier
+    Entity <|-- UserNotifier
     Entity <|-- Pair
     Entity <|-- PairMarket
     Pair "1" o-- "many" PairMarket : markets

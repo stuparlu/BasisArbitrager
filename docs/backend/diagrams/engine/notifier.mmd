@@ -39,3 +39,40 @@ classDiagram
     }
     BAWebSocketsNotifier --> BAWebSocketsNotifierClient : fan-out
     note for BAWebSocketsNotifier "one slot per subscription key (newest replaces unsent)<br/>providers run in a worker thread<br/>notify/changed callable from any thread<br/>book: one shared upstream loop per (market_id, depth)<br/>dashboard/state recomputed once per key per refresh"
+
+    class BANotificationHandler {
+        +str service
+        +tuple fields
+        +tuple secrets
+        +dict choices
+        +tuple required
+        +send(notifier, address, message)
+        +check(notifier) tuple
+        +clean_address(address) str
+    }
+    class BAEmailNotificationHandler {
+        +str service
+        +tuple fields
+        +tuple secrets
+        +send(notifier, address, message)
+        +check(notifier) tuple
+        +clean_address(address) str
+        +_connect(host, port, security)
+    }
+    class BAEventNotifier {
+        +Queue _queue
+        +Thread _worker
+        +Lock _lock
+        +notify(events)
+        +deliver(item)
+        +flush(timeout)
+        +reset()
+        +_start()
+        +_work()
+        +_message(events)
+        +_line(event)
+    }
+    BAEmailNotificationHandler --|> BANotificationHandler : subclass (one file + one registry line per service)
+    BAEventNotifier ..> BANotificationHandler : deliver -> get(service).send
+    note for BANotificationHandler "engine/notifier/__init__.py: HANDLERS = {service: handler} · get(service)<br/>an abstract class per SERVICE; a new service is one class + one line in HANDLERS"
+    note for BAEventNotifier "singleton event_notifier<br/>reads BANotifiersRepository.for_user(user_id)<br/>one digest per user, one queue item per (notifier, address)<br/>one daemon worker thread (BAFieldConstants.NOTIFIER)<br/>never raises"

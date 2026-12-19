@@ -7,6 +7,7 @@ flowchart LR
         S_EX["BAExchangesService.py<br/>list_exchanges · add_exchange<br/>patch_exchange · delete_exchange"]
         S_TOK["BATokensService.py<br/>list_tokens · add_token<br/>patch_token · delete_token"]
         S_ACC["BAAccountsService.py<br/>list_accounts · add_account<br/>patch_account · delete_account<br/>set_credentials · delete_credential<br/>test_connection"]
+        S_NOT["BANotifiersService.py<br/>services · list_notifiers · add_notifier · patch_notifier<br/>set_config · delete_notifier · test_notifier<br/>mine · add_entry · delete_entry"]
         S_PAIRS["BAPairsService.py<br/>list_pairs · add_pair · delete_pair<br/>add_market · patch_market · delete_market"]
         S_SET["BASettingsService.py<br/>list_settings · update · reset"]
     end
@@ -34,6 +35,7 @@ flowchart LR
 
     subgraph REPOS["repository modules"]
         R_ID["BAAuthenticationRepository · BAUsersRepository<br/>BAAccountsRepository · BABootstrapRepository"]
+        R_NOT["BANotifiersRepository.py<br/>list_all · get · add · update · delete · set_config<br/>entries · add_entry · delete_entry · for_user"]
         R_CAT["BAExchangesRepository · BATokensRepository · BAPairsRepository"]
         R_OPP["BAOpportunitiesRepository · BAWatchlistRepository<br/>BATriangularRepository · BAEventsRepository"]
         R_Q["BAQuotesRepository"]
@@ -44,6 +46,7 @@ flowchart LR
     subgraph ENGINE["engine and graph"]
         E_COL["collector"]
         E_HUB["hub"]
+        E_NOT["notifier<br/>HANDLERS · get · event_notifier"]
         E_TRI["triangular"]
         E_GRAPH["graph<br/>BAEvaluationEdge · board · evaluate · triangles"]
         E_ADP["exchanges<br/>ADAPTERS"]
@@ -59,6 +62,8 @@ flowchart LR
     S_TOK --> E_ADP
     S_ACC --> R_ID
     S_ACC --> E_ADP
+    S_NOT --> R_NOT
+    S_NOT --> E_NOT
     S_PAIRS --> R_CAT
     S_PAIRS --> E_ADP
     S_SET --> R_SET

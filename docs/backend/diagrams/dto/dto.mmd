@@ -24,6 +24,22 @@ classDiagram
     class BAAccountsCredentialsDto {
         +dict credentials
     }
+    class BANotifiersNewDto {
+        +str name
+        +str service
+        +dict config
+    }
+    class BANotifiersPatchDto {
+        +str|None name
+        +bool|None enabled
+    }
+    class BANotifiersConfigDto {
+        +dict config
+    }
+    class BANotifiersEntryDto {
+        +int notifier_id
+        +str address
+    }
     class BACollectorSwitchDto {
         +bool collecting
     }

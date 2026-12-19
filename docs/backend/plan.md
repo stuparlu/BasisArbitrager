@@ -57,6 +57,11 @@ Wording: "circular" and "triangular" are the same thing; UI and code say **Trian
 - `engine/exchange/` — `common/BAExchange`, `common/BARestEngine`, `common/cex/BACexExchange`, `common/dex/BADexExchange`,
   `common/dex/BADexExchangeSwapQuote`; adapters `cex/binance`, `cex/bybit`, `dex/jupiter`.
 - `engine/notifier/` — `BAWebSocketsNotifier` (fan-out, `changed`) + its client; book subscriptions push when `ts` changes.
+  The notification layer: `BANotificationHandler` (abstract: `service`, `fields`, `secrets`, `choices`, `required`, `send`,
+  `check`, `clean_address`), `BAEmailNotificationHandler` (service `email`, SMTP — the transport only; the recipient is the
+  user's entry), `HANDLERS` + `get(service)` in the package `__init__` (one file + one registry line per service) and
+  `BAEventNotifier` (queue + one daemon worker thread: `notify`, `deliver`, `flush`, `reset`; singleton `event_notifier`;
+  one digest per user, one message per entry). `BAEventsRepository.sync` returns the events it opened.
 - `service/` — 20 modules: opportunity/watch services, `BATriangularService` (its `/history` returns the same chart payload as
   `/api/history` — `ts`/`prices`/`routes`/`best`/`stats`/`bounds`/`window` — plus the triangles/windows tables), `BABooksService` (demand only: registers what
   the UI wants and returns the store's ladders with `pending`/`age_s`), `BADashboardService`, `BALiveService`, plus
@@ -66,7 +71,12 @@ Wording: "circular" and "triangular" are the same thing; UI and code say **Trian
   passes when `configured >= record`), `BALogHandler` (takes over uvicorn's loggers and drops their stdout handlers). Nothing
   outside `common/logger/` imports `logging` (enforced by a test); `docker logs` follows `server.log` through the image's
   entrypoint, so the code writes only to the files. Settings group `Logging`.
-- Migrations `0001`–`0015`; applied on start-up by `BADatabaseMigration`.
+- Notifiers (event notifications): `entity/BANotifierEntity.py` (`Notifier`), `entity/BAUserNotifierEntity.py` (`UserNotifier`),
+  `repository/BANotifiersRepository.py`, `service/BANotifiersService.py`, `controller/BANotifiersController.py` (`router` admin +
+  `mine` user) with the DTOs `BANotifiersNewDto`/`PatchDto`/`ConfigDto`/`EntryDto`; tables `notifiers` and `notifier_config`
+  (`0017`, the transport's key/value settings) and `user_notifiers` (the addresses each user added). There is no `notify.*`
+  setting: a fresh database sends nothing until an admin adds and enables a notifier.
+- Migrations `0001`–`0017`; applied on start-up by `BADatabaseMigration`.
 
 ## 3. Done (history, one line per step)
 
@@ -87,6 +97,7 @@ Wording: "circular" and "triangular" are the same thing; UI and code say **Trian
 | 19 | market type gates nothing: `market_assets`, triangular any market type, add form lists every enabled exchange, migration `0014` (trigger without the spot rule) | 0.22.2 |
 | 20 | `BALogger`: ordered levels, per-level/day files + `server.log` with timestamps, retention from `log.retain_days`, the `choice` setting type and its dropdown, the uvicorn bridge, the `docker/logs` volume, tests (plan: `docs/backend/logger-plan.md`) | 0.22.13 |
 | 21 | reports include triangular arbitrage: shared `analyse_triangle` (all-in leg costs) reused by `/api/triangular/{id}/history`, each opportunity scanned at its own configured level, migration `0016`, report JSON keeps its own headers (`triangles`, `triangles_checked`, `triangles_found`), backup/load/reset include the three new tables | working tree |
+| 22 | **notifiers (event notifications)**: migration `0017` (`notifiers`, `notifier_config`, `user_notifiers`), `BANotifiersRepository`/`BANotifiersService`/`BANotifiersController` (admin `router` + user `mine`) and their DTOs, `BANotificationHandler` ABC + `BAEmailNotificationHandler` (SMTP) + `HANDLERS`/`get`, `BAEventNotifier` (one digest per user, one message per entry, one worker thread), `BAEventsRepository.sync` returns the opened events, Admin > Notifiers and the user's Notifications card | working tree |
 
 Deviations worth remembering: `websockets` stays (uvicorn's `/api/ws` and the e2e client need it); `run()` returns
 `markets/queued/deferred`; `snapshot()` has no `feeds` key; the suite port exposed four pre-existing bug classes (class read

@@ -12,7 +12,7 @@ export class VocabularyLiterals {
   static CHANGED = Object.freeze({
     settings: 'settings', users: 'users', exchanges: 'exchanges', accounts: 'accounts', pairs: 'pairs',
     markets: 'markets', tokens: 'tokens', triangular: 'triangular', watchlist: 'watchlist',
-    database: 'database', refresh: 'refresh', collector: 'collector', events: 'events',
+    database: 'database', refresh: 'refresh', collector: 'collector', events: 'events', notifiers: 'notifiers',
   });
 
   /** Settings keys the UI reads or writes (`GET /api/settings` values). */

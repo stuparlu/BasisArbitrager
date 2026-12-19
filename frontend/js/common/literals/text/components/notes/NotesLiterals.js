@@ -7,7 +7,7 @@ export class NotesLiterals {
   static notes = new TextGroup('notes', {
     admin: {
       account: {
-        note: {changePassword: 'Changing it ends your other sessions. Forgotten passwords are reset by an administrator.'},
+        note: {changePassword: 'Changing it ends your other sessions. Forgotten passwords are reset by an administrator.', notifications: 'Every new event the collector opens is sent to all the addresses listed here.'},
       },
       accounts: {
         note: {
@@ -33,6 +33,12 @@ export class NotesLiterals {
       settings: {
         note: {
           intro: 'Values are stored in the database. Changes apply immediately: the backend reads them on every use and open pages reload them when they are saved.',
+        },
+      },
+      notifiers: {
+        note: {
+          add: 'A notifier is the transport: a name, a service and that service\'s connection settings. The recipient is not part of it: every user adds their own addresses on their settings page.',
+          delete: 'Deleting a notifier also deletes every address (entry) the users added for it.',
         },
       },
       tokens: {

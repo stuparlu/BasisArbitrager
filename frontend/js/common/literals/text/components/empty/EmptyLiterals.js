@@ -6,6 +6,9 @@ import {TextGroup} from '../../../../text/TextGroup.js';
 export class EmptyLiterals {
   static empty = new TextGroup('empty', {
     admin: {
+      account: {
+        empty: {entries: 'no addresses yet — add one below', notifiers: 'No enabled notifiers yet: an administrator adds them on Admin > Notifiers.'},
+      },
       accounts: {
         empty: {accounts: 'no accounts for this selection'},
       },
@@ -17,6 +20,9 @@ export class EmptyLiterals {
       },
       tokens: {
         empty: {tokens: 'no tokens yet'},
+      },
+      notifiers: {
+        empty: {notifiers: 'no notifiers yet'},
       },
       users: {
         empty: {users: 'no users'},

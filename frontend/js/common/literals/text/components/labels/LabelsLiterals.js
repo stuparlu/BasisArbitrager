@@ -7,7 +7,7 @@ export class LabelsLiterals {
   static labels = new TextGroup('labels', {
     admin: {
       account: {
-        label: {userName: 'User name: ', email: 'E-mail: ', role: 'Role: ', roleAdmin: 'administrator', roleUser: 'user'},
+        label: {userName: 'User name: ', email: 'E-mail: ', role: 'Role: ', roleAdmin: 'administrator', roleUser: 'user', notifier: 'Notifier', address: 'Address'},
       },
       accounts: {
         label: {keyName: 'Key name', showAll: 'show accounts of all users', user: 'User', label: 'Label', demo: 'demo account'},
@@ -17,6 +17,10 @@ export class LabelsLiterals {
       },
       tokens: {
         label: {lookUpAt: 'Look up at', address: 'Token address'},
+      },
+      notifiers: {
+        label: {service: 'Service'},
+        field: {host: 'Host', port: 'Port', security: 'Security', username: 'Username', password: 'Password', from: 'From'},
       },
       users: {
         label: {username: 'Username', email: 'E-mail (optional)', admin: 'administrator'},

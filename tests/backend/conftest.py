@@ -50,7 +50,8 @@ def clean_db(_migrated, quiet_logger):
     notice goes through the logger, so the log folder of this test is emptied afterwards: a test sees only its own records."""
     dbrepo.reset(); settings_repo.invalidate()
     from backend.engine import collector, memory
-    memory.clear(); collector.reset()                                           # the engine's singletons: nothing from the previous test
+    from backend.engine.notifier import event_notifier
+    memory.clear(); collector.reset(); event_notifier.reset()                    # the engine's singletons: nothing from the previous test
     BALogger._close(); shutil.rmtree(BALogger.directory, ignore_errors=True)
     BALogger._day = BALogger._retain = None                                     # the setup's own record may have opened today's files already
     yield

@@ -23,9 +23,13 @@ flowchart TB
         TRIS["BAEvaluationTriangleFinder<br/>find_triangles(edges, start, limit)<br/>triangle_key · row · scan"]
     end
 
-    subgraph NOTIFIER["notifier/ — websockets fan-out"]
+    subgraph NOTIFIER["notifier/ — websockets fan-out, notification services, event dispatcher"]
         HUB["BAWebSocketsNotifier.py<br/>provide · register · unregister<br/>subscribe · unsubscribe · notify · changed<br/>drop_user · drop_session · _refresh (books ride the cycle)"]
         CLIENT["BAWebSocketsNotifierClient.py<br/>put · error · close · next"]
+        HANDLER["BANotificationHandler.py (ABC)<br/>service · fields · secrets · choices · required<br/>send · check · clean_address"]
+        EMAIL["BAEmailNotificationHandler.py<br/>service email — smtplib<br/>send · check · clean_address"]
+        EVNOT["BAEventNotifier.py<br/>singleton event_notifier · queue + worker thread<br/>notify · deliver · flush · reset"]
+        HANDLERS["engine/notifier/__init__.py<br/>HANDLERS · get(service)"]
     end
 
     subgraph OPP["opportunity/ — one object per row of the opportunities read model (BAOpportunitiesRepository.list_all)"]
@@ -60,6 +64,10 @@ flowchart TB
     BOARD --> EDGE
     TRIS --> EVAL
     HUB --> CLIENT
+    EMAIL --> HANDLER
+    HANDLERS --> EMAIL
+    EVNOT --> HANDLERS
+    EV -->|"opened events"| EVNOT
     OPPC -. "subclass" .-> OPPBASE
     OPPT -. "subclass" .-> OPPBASE
     LOAD --> OPPBASE

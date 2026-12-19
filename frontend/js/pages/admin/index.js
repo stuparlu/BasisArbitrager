@@ -7,6 +7,7 @@ import { AccountView } from './views/account.js';
 import { AccountsView } from './views/accounts.js';
 import { ExchangesView } from './views/exchanges.js';
 import { GeneralView } from './views/general.js';
+import { NotifiersView } from './views/notifiers.js';
 import { SettingsView } from './views/settings.js';
 import { TokensView } from './views/tokens.js';
 import { UsersView } from './views/users.js';
@@ -18,7 +19,7 @@ const USER_VIEWS = RouteLiterals.USER_VIEWS;          // what a normal user may 
 export class AdminPage extends Page {
   constructor({isAdmin = true} = {}) {
     super();
-    const all = [new GeneralView(), new UsersView(), new ExchangesView(), new TokensView(), new AccountsView(), new SettingsView(), new AccountView()];
+    const all = [new GeneralView(), new UsersView(), new ExchangesView(), new TokensView(), new NotifiersView(), new AccountsView(), new SettingsView(), new AccountView()];
     this.views = new Map(all.filter(v => isAdmin || USER_VIEWS.includes(v.id)).map(v => [v.id, v]));
     this.current = null;
     this.home = isAdmin ? DEFAULT_VIEW : RouteLiterals.USER_HOME;

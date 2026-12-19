@@ -108,6 +108,17 @@ class BARouteConstants:
         BACKUP = "/backup"
         LOAD = "/load"
 
+    class Notifiers:
+        PREFIX = "/api/notifiers"
+        LIST = ""
+        CREATE = ""
+        SERVICES = "/services"
+        DETAIL = "/{nid}"
+        CONFIG = "/{nid}/config"
+        TEST = "/{nid}/test"
+        MINE = "/mine"
+        MINE_ENTRY = "/mine/{eid}"
+
     class WebSockets:
         SOCKET = "/api/ws"
 

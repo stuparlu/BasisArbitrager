@@ -15,7 +15,7 @@ export class RouteLiterals {
     }),
     admin: Object.freeze({
       general: 'general', users: 'users', exchanges: 'exchanges', tokens: 'tokens',
-      accounts: 'accounts', settings: 'settings', account: 'login',
+      accounts: 'accounts', notifiers: 'notifiers', settings: 'settings', account: 'login',
     }),
   });
 

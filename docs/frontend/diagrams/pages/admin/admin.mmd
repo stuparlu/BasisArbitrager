@@ -13,6 +13,7 @@ classDiagram
     class UsersView
     class ExchangesView
     class TokensView
+    class NotifiersView
     class AccountsView
     class SettingsView
     class AccountView
@@ -22,6 +23,7 @@ classDiagram
     View <|-- UsersView
     View <|-- ExchangesView
     View <|-- TokensView
+    View <|-- NotifiersView
     View <|-- AccountsView
     View <|-- SettingsView
     View <|-- AccountView
@@ -29,6 +31,7 @@ classDiagram
     AdminPage *-- UsersView
     AdminPage *-- ExchangesView
     AdminPage *-- TokensView
+    AdminPage *-- NotifiersView
     AdminPage *-- AccountsView
     AdminPage *-- SettingsView
     AdminPage *-- AccountView

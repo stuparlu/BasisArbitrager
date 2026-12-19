@@ -2,7 +2,7 @@ flowchart TB
     LOGIN["pages/authentication/login.js<br/>showLogin(root) -> Promise&lt;user&gt;<br/>forcePasswordChange(root) -> Promise&lt;user&gt;"]
     ARB["pages/arbitrage/index.js<br/>ArbitragePage<br/>tabs: dashboard · opportunities · events · history · pairs · live<br/>DEFAULT_VIEW=dashboard<br/>legacy watchlist/triangular aliases"]
     REP["pages/reports/index.js<br/>ReportsPage<br/>generate · saved list · report detail"]
-    ADMIN["pages/admin/index.js<br/>AdminPage<br/>admin: general · users · exchanges · tokens · accounts · settings · account<br/>normal user: accounts · login"]
+    ADMIN["pages/admin/index.js<br/>AdminPage<br/>admin: general · users · exchanges · tokens · notifiers · accounts · settings · account<br/>normal user: accounts · login"]
 
     LOGIN --> APP["app.js startApp()"]
     ARB --> APP
@@ -29,6 +29,7 @@ flowchart TB
     ADMIN --> A_USERS["views/users.js"]
     ADMIN --> A_EX["views/exchanges.js"]
     ADMIN --> A_TOK["views/tokens.js"]
+    ADMIN --> A_NOT["views/notifiers.js"]
     ADMIN --> A_ACC["views/accounts.js"]
     ADMIN --> A_SET["views/settings.js"]
     ADMIN --> A_ACCOUNT["views/account.js"]

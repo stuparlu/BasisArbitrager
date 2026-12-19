@@ -69,6 +69,16 @@ ROUTES = {   # who may call it: public | session (logged in, may still owe a pas
     ("GET", "/api/auth/me"): "session",
     ("POST", "/api/auth/password"): "session",
     ("POST", "/api/users/{uid}/password"): "admin",
+    ("GET", "/api/notifiers"): "admin",
+    ("GET", "/api/notifiers/services"): "admin",
+    ("POST", "/api/notifiers"): "admin",
+    ("PATCH", "/api/notifiers/{nid}"): "admin",
+    ("DELETE", "/api/notifiers/{nid}"): "admin",
+    ("PUT", "/api/notifiers/{nid}/config"): "admin",
+    ("POST", "/api/notifiers/{nid}/test"): "admin",
+    ("GET", "/api/notifiers/mine"): "user",
+    ("POST", "/api/notifiers/mine"): "user",
+    ("DELETE", "/api/notifiers/mine/{eid}"): "user",
 }
 
 
@@ -116,7 +126,7 @@ def test_get_routes_never_fail_on_a_populated_database(client, fakes):
     quotes.save_quote(w["m_a"], ts=now, bid=99.9, ask=100.0); a = accounts.add_account(1, w["ex_a"], "main"); reports.create(1, minutes=30)
     wl = client.get("/api/watchlist")[1][0]["id"]
     paths = {"/api/state": "", "/api/info": "", "/api/users": "", "/api/exchanges": "", "/api/tokens": "", "/api/accounts": "", "/api/pairs": "", "/api/watchlist": "", "/api/triangular": "", "/api/triangular/exchanges": "",
-             "/api/settings": "", "/api/reports": "", "/api/database": "", "/api/dashboard": "?user_id=1", "/api/history": f"?watch_id={wl}",
+             "/api/settings": "", "/api/reports": "", "/api/database": "", "/api/notifiers": "", "/api/notifiers/services": "", "/api/notifiers/mine": "", "/api/dashboard": "?user_id=1", "/api/history": f"?watch_id={wl}",
              f"/api/markets/{w['m_a']}/history": "", f"/api/markets/{w['m_a']}/book": "", f"/api/reports/{reports.repo.list_all(1)[0]['id']}": ""}
     for p, q in paths.items():
         s, body = client.get(p + q); assert s == 200, (p, s, body)

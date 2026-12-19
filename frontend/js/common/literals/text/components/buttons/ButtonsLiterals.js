@@ -6,6 +6,9 @@ import {TextGroup} from '../../../../text/TextGroup.js';
 export class ButtonsLiterals {
   static buttons = new TextGroup('buttons', {
     admin: {
+      account: {
+        btn: {addAddress: 'Add address'},
+      },
       accounts: {
         btn: {addAccount: 'Add account', test: 'Test', setCredentials: 'Set credentials', addKey: '+ key', removeKey: '✕'},
       },
@@ -28,6 +31,9 @@ export class ButtonsLiterals {
       },
       tokens: {
         btn: {addToken: 'Add token'},
+      },
+      notifiers: {
+        btn: {addNotifier: 'Add notifier', config: 'Config', test: 'Test'},
       },
       users: {
         btn: {createUser: 'Create user', rename: 'Rename', email: 'E-mail', setPassword: 'Set password'},

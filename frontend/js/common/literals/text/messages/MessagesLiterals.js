@@ -6,6 +6,10 @@ import {TextGroup} from '../../../text/TextGroup.js';
 export class MessagesLiterals {
   static messages = new TextGroup('messages', {
     admin: {
+      account: {
+        msg: {entryAdded: 'Address added', entryDeleted: 'Address deleted', needAddress: 'Choose a notifier and type the address'},
+        confirm: {deleteEntry: 'Delete the address {address}?'},
+      },
       accounts: {
         tip: {removeKey: 'remove this key'},
         msg: {
@@ -64,6 +68,17 @@ export class MessagesLiterals {
           deleted: '{symbol} deleted',
           added: 'Token added',
           needBoth: 'Choose the DEX that looks the token up and enter the token address',
+        },
+      },
+      notifiers: {
+        msg: {
+          added: 'Notifier added',
+          deleted: '{name} deleted',
+          configSaved: 'Configuration saved',
+          needName: 'Enter a name and choose a service',
+        },
+        confirm: {
+          delete: 'Delete notifier "{name}"?\n\n{users} user(s) have addresses on it: their entries are deleted too. This cannot be undone.',
         },
       },
       users: {

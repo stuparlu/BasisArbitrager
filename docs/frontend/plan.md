@@ -48,7 +48,7 @@ One plan per layer: this file (frontend), `docs/backend/plan.md`, `docs/database
 ## 2. What exists (0.22.2)
 
 - Pages: `pages/arbitrage/` (Dashboard, Opportunities cross + triangular, Events, History, Live), `pages/admin/`
-  (General, Users, Exchanges, Tokens, Accounts, Account, Settings, Database), `pages/authentication/` (login), `pages/pairs`, `pages/reports`.
+  (General, Users, Exchanges, Tokens, Notifiers, Accounts, Account, Settings, Database), `pages/authentication/` (login), `pages/pairs`, `pages/reports`.
 - `common/`: `text/` (`TextMessage`, `TextGroup`, `fill`) and `literals/` — app-level kinds `errors/`, `messages/` at the
   top, UI-element kinds under `literals/components/` (titles, buttons, labels, notes, empty, placeholders, badges, texts);
   `common/literals/index.js` assembles `S` from them.
@@ -57,7 +57,7 @@ One plan per layer: this file (frontend), `docs/backend/plan.md`, `docs/database
   `request(path, opt)`, `onUnauthorized(fn)`, and `errorText` for the key→text mapping). **Everything else only describes** — one
   module per backend RESOURCE, each function one line of method + path + payload, no fetch and no error handling — **grouped the
   way the UI is**: `arbitrage/` (`dashboard` = dashboard + history, `events`, `markets`, `pairs`, `triangular`, `watchlist`) and
-  `administration/` (`accounts`, `database`, `exchanges`, `settings`, `tokens`, `users`) — several peers each, named files. Every
+  `administration/` (`accounts`, `database`, `exchanges`, `notifiers`, `settings`, `tokens`, `users`) — several peers each, named files. Every
   other group is a folder with its own `index.js` named after the backend controller that answers it: `authentication/` (login
   flow), `collector/` (state · refresh · the on/off switch), `system/` (the app info) and `reports/`. `index.js` is the single import
   point, so pages still call `api.<resource>.<action>()` with an unchanged shape. Paths stay in `ApiRouteLiterals`;
@@ -94,6 +94,16 @@ One plan per layer: this file (frontend), `docs/backend/plan.md`, `docs/database
   `(user)` is filled by the parent. Rule: one consumer = the page owns it; two or more = `components/`.
 - Live page: a book the cycle has not fetched yet says so in the table (`live.msg.bookPending`), the toolbar prints the
   book's age (`live.msg.bookAge`), and a book error from the pushed `state.errors` replaces the table.
+- **Notifiers (Admin > Notifiers, `pages/admin/views/notifiers.js`)**: the table (id, name, service, users, enabled toggle,
+  Config / Test / Delete) and an add form whose inputs are built from the chosen service's descriptor (`GET
+  /api/notifiers/services`): a `PasswordField` for a secret, a `SelectField` for a fixed choice, else a `TextField`, labels from
+  a static `FIELD_LABELS` map. The config card is prefilled with the non-secret values and an empty password box; a secret sent
+  empty keeps the stored one. The view subscribes to `changed` `notifiers`; the resource is `api/administration/notifiers.js`
+  (admin routes + the user's `mine` routes).
+- **The user's Notifications card (Admin > Account / "My login", `pages/admin/views/account.js`, every user)**: a table of the
+  user's entries (notifier name via `title()`, address, Delete) and an add form (enabled notifier + address) from
+  `api.notifiers.mine()`; several entries per user are allowed (each gets the digest); with no enabled notifier the empty text
+  replaces the form.
 
 ## 3. Done (history, one line per step)
 
@@ -112,6 +122,7 @@ One plan per layer: this file (frontend), `docs/backend/plan.md`, `docs/database
 | 20b | text modules moved under `literals/text/` (`text/messages/`, `text/components/<kind>/`); `errors/` stays a sibling of `text/`; keys untouched, only the barrel's import paths and the `TextGroup` import depth changed | working tree |
 | 21 | Reports page shows triangular results: "Triangles found" column, per-row "Net above", "Triangles with arbitrage" stat, Triangles table with expandable routes (path, 3 legs with side + fee) and windows; threshold field removed; jsdom `reports.test.mjs`, layout `reports/1` at four widths | working tree |
 | 30 | **components categorized by sharing**: `components/{primitives,inputs(with fields/),display,feedback,shell}` hold only what two or more pages use; page-owned parts stay in the page — the Opportunities tab is now a folder `pages/arbitrage/views/opportunities/{index.js, opportunity-card.js, cross-exchange/card.js, triangular/index.js, triangular/card.js}`; imports rewritten by path resolution, test imports updated; `diagrams/components/components.mmd` rewritten, cards/fields diagrams follow the code | working tree |
+| 31 | **notifiers UI**: Admin > Notifiers view (`views/notifiers.js`) built from the service descriptor + `api/administration/notifiers.js`; the user's Notifications card on `views/account.js` (`mine`/`addEntry`/`removeEntry`); jsdom `notifiers.test.mjs`; layout `admin/notifiers` view and `/api/notifiers*` stubs | working tree |
 
 ## 4. Open work
 

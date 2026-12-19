@@ -198,3 +198,18 @@ class BASqlConstants:
     SELECT_FRAGMENT_5 = "SELECT setval(pg_get_serial_sequence('"
     SELECT_LOGIN_ATTEMPTS = 'SELECT ts FROM login_attempts WHERE '
     UPDATE_OPPORTUNITY_EVENTS = 'UPDATE opportunity_events SET ended_at=? WHERE ended_at IS NULL AND (opportunity_id IS NULL OR opportunity_id NOT IN ('
+
+    SELECT_NOTIFIERS = ('SELECT n.id, n.name, n.service, n.enabled, n.created_at,\n         (SELECT COUNT(DISTINCT un.user_id) FROM user_notifiers un WHERE un.notifier_id=n.id) AS users_count FROM notifiers n')
+    WHERE_NOTIFIER = ' WHERE n.id=?'
+    ORDER_NOTIFIERS = ' ORDER BY n.id'
+    INSERT_NOTIFIERS = ('INSERT INTO notifiers(name, service, enabled, created_at) VALUES(?,?,?,?)')
+    UPDATE_NOTIFIERS_BY_ID = ('UPDATE notifiers SET enabled=? WHERE id=?')
+    UPDATE_NOTIFIERS_BY_ID_2 = ('UPDATE notifiers SET name=? WHERE id=?')
+    DELETE_NOTIFIERS_BY_ID = ('DELETE FROM notifiers WHERE id=?')
+    INSERT_NOTIFIER_CONFIG_UPSERT = ('INSERT INTO notifier_config(notifier_id, config_key, config_value, created_at) VALUES(?,?,?,?)\n         ON CONFLICT(notifier_id, config_key) DO UPDATE SET config_value=excluded.config_value')
+    SELECT_NOTIFIER_CONFIG = ('SELECT notifier_id, config_key, config_value FROM notifier_config ORDER BY notifier_id, config_key')
+    SELECT_USER_NOTIFIERS_BY_USER = ('SELECT * FROM user_notifiers WHERE user_id=? ORDER BY id')
+    SELECT_USER_NOTIFIERS_BY_ID = ('SELECT * FROM user_notifiers WHERE id=?')
+    INSERT_USER_NOTIFIERS = ('INSERT INTO user_notifiers(user_id, notifier_id, address, created_at) VALUES(?,?,?,?)')
+    DELETE_USER_NOTIFIERS_BY_ID_AND_USER = ('DELETE FROM user_notifiers WHERE id=? AND user_id=?')
+    SELECT_NOTIFIERS_FOR_USER = ('SELECT n.id, n.name, n.service, n.enabled, n.created_at, un.address, c.config_key, c.config_value\n         FROM user_notifiers un JOIN notifiers n ON n.id = un.notifier_id\n         LEFT JOIN notifier_config c ON c.notifier_id = n.id\n         WHERE un.user_id = ? AND n.enabled = 1\n         ORDER BY n.id, un.id')

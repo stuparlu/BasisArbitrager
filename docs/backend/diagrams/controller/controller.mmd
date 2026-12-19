@@ -9,6 +9,7 @@ flowchart LR
         WATCHLIST["BAWatchlistController.py<br/>GET/POST /api/watchlist<br/>PATCH/DELETE /api/watchlist/{wid}<br/>GET /api/dashboard<br/>GET /api/history"]
         TRIANGULAR["BATriangularController.py<br/>GET/POST /api/triangular<br/>GET /api/triangular/exchanges<br/>GET /{tid}/history<br/>PATCH/DELETE /{tid}"]
         EVENTS["BAEventsController.py<br/>GET /api/events<br/>POST /api/events/seen"]
+        NOTIFIERS_MINE["BANotifiersController.py mine (prefix /api/notifiers)<br/>GET /api/notifiers/mine<br/>POST /api/notifiers/mine<br/>DELETE /api/notifiers/mine/{eid}"]
         ACCOUNTS["BAAccountsController.py<br/>GET/POST /api/accounts<br/>PATCH/DELETE /{aid}<br/>PUT /{aid}/credentials<br/>DELETE /{aid}/credentials/{key}<br/>POST /{aid}/test"]
         REPORTS["BAReportsController.py<br/>GET/POST /api/reports<br/>GET/DELETE /{rid}"]
     end
@@ -25,6 +26,7 @@ flowchart LR
     subgraph ADMIN_ROUTES["Depends(admin) — administrators only"]
         USERS["BAUsersController.py<br/>GET/POST /api/users<br/>PATCH/DELETE /{uid}<br/>POST /{uid}/password"]
         DATABASE["BADatabaseController.py<br/>GET /api/database<br/>POST /cleanup · /load<br/>GET /backup"]
+        NOTIFIERS["BANotifiersController.py router (prefix /api/notifiers)<br/>GET/POST /api/notifiers<br/>GET /api/notifiers/services<br/>PATCH/DELETE /{nid}<br/>PUT /{nid}/config<br/>POST /{nid}/test"]
     end
 
     WEBSOCKETS["controller/BAWebSocketsController.py<br/>GET upgrade /api/ws [session_only via COOKIE]<br/>WebSocket<br/>authenticate -> BALiveService<br/>subscribe/unsubscribe -> hub.BAWebSocketsNotifierClient"]
@@ -51,6 +53,8 @@ flowchart LR
     EVENTS --> SERVICE_EVENTS["BAEventsService<br/>list_events · mark_seen"]
     ACCOUNTS --> SERVICE_ACCOUNTS["BAAccountsService<br/>CRUD · credentials · test_connection"]
     REPORTS --> SERVICE_REPORTS["BAReportsService<br/>create · list · get · delete"]
+    NOTIFIERS --> SERVICE_NOTIFIERS["BANotifiersService<br/>services · list_notifiers · add_notifier<br/>patch_notifier · set_config · delete_notifier<br/>test_notifier · mine · add_entry · delete_entry"]
+    NOTIFIERS_MINE --> SERVICE_NOTIFIERS
     EXCHANGES --> SERVICE_EXCHANGES["BAExchangesService"]
     TOKENS --> SERVICE_TOKENS["BATokensService"]
     PAIRS --> SERVICE_PAIRS["BAPairsService"]

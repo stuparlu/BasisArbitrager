@@ -1,1 +1,2 @@
 playwright==1.65.3
+aiosmtpd==1.4.6

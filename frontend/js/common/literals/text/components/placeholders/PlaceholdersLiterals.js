@@ -6,6 +6,9 @@ import {TextGroup} from '../../../../text/TextGroup.js';
 export class PlaceholdersLiterals {
   static placeholders = new TextGroup('placeholders', {
     admin: {
+      account: {
+        placeholder: {address: 'you@example.com'},
+      },
       accounts: {
         placeholder: {apiKey: 'api_key', label: 'demo'},
       },
@@ -14,6 +17,9 @@ export class PlaceholdersLiterals {
       },
       tokens: {
         placeholder: {address: 'mint / contract address'},
+      },
+      notifiers: {
+        placeholder: {secret: 'leave empty to keep the stored value'},
       },
       users: {
         placeholder: {username: 'username', email: 'name@example.com'},

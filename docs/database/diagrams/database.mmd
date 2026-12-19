@@ -92,6 +92,23 @@ erDiagram
         bigint ended_at
         int seen
     }
+    notifiers {
+        bigint id PK
+        text name UK
+        text service
+        int enabled
+    }
+    notifier_config {
+        bigint notifier_id PK,FK
+        text config_key PK
+        text config_value
+    }
+    user_notifiers {
+        bigint id PK
+        bigint user_id FK
+        bigint notifier_id FK
+        text address
+    }
     latest_quotes {
         bigint pair_market_id PK,FK
         bigint fetched_at
@@ -133,6 +150,9 @@ erDiagram
     users ||--o{ opportunities : "opportunities"
     users ||--o{ reports : "reports"
     users ||--o{ opportunity_events : "events"
+    users ||--o{ user_notifiers : "notification entries"
+    notifiers ||--o{ notifier_config : "config"
+    notifiers ||--o{ user_notifiers : "entries"
     exchanges ||--o{ accounts : "accounts"
     exchanges ||--o{ pair_markets : "markets"
     exchanges ||--o{ exchange_credentials : "credentials"

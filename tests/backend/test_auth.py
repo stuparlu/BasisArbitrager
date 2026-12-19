@@ -25,7 +25,7 @@ def bob_client(client, **kw):
     return u, c
 
 
-def sample(path): return path.replace("{uid}", "1").replace("{eid}", "1").replace("{aid}", "1").replace("{pid}", "1").replace("{mid}", "1").replace("{wid}", "1").replace("{rid}", "1").replace("{key}", "k")
+def sample(path): return path.replace("{uid}", "1").replace("{eid}", "1").replace("{aid}", "1").replace("{pid}", "1").replace("{mid}", "1").replace("{wid}", "1").replace("{rid}", "1").replace("{key}", "k").replace("{nid}", "1")
 
 
 # ---- login

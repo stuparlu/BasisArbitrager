@@ -15,3 +15,7 @@ class BAEngineLiterals:
     HUB_ERROR_SLOTS = 16              # hub: rotating slots for subscription errors (each says something else)
     HUB_BURST_DIVISOR_S = 1           # hub: a burst of writes costs at most ws.push_hz passes a second
     SEARCH_LIMIT = 50_000             # graph: stop after that many cycles (guard against a huge board)
+    SMTP_PORT = 587                   # e-mail notification: the port when the notifier's config has none
+    SMTP_TIMEOUT_S = 15               # e-mail notification: socket timeout of one SMTP connection
+    NOTIFY_QUEUE_MAX = 100            # messages waiting for the notification worker; beyond this a message is dropped (logged)
+    NOTIFY_FLUSH_S = 5                # BAEventNotifier.flush() waits at most this long for the queue to drain (tests)

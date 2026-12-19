@@ -17,6 +17,7 @@ import * as watchlist from './arbitrage/watchlist.js';
 import * as accounts from './administration/accounts.js';
 import * as database from './administration/database.js';
 import * as exchanges from './administration/exchanges.js';
+import * as notifiers from './administration/notifiers.js';
 import * as settings from './administration/settings.js';
 import * as tokens from './administration/tokens.js';
 import * as users from './administration/users.js';
@@ -42,6 +43,7 @@ export const api = {
   accounts,
   database,
   exchanges,
+  notifiers,
   settings,
   tokens,
   users,

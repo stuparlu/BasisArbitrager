@@ -26,24 +26,34 @@ def sync(opportunity_id, user_id, type_, hits, now_ms):
     """Make the open rows match `hits` (each {label, net_bps, size, size_asset, legs, fees_bps}).
 
     A hit without an open row starts one; an open row without a hit ends at `now_ms`; the rest are touched in place.
+    Returns the rows this call OPENED (a rising edge), in the order of `hits`, in the shape of a listed event row.
     """
+    opened = []
     with tx() as c:
         rows = {r[BAFieldConstants.LABEL]: r for r in c.execute(
             BASqlConstants.SELECT_OPPORTUNITY_EVENTS_FILTERED_2, (opportunity_id,))}
         for h in hits:
             label = h[BAFieldConstants.LABEL]
-            legs, fees = json.dumps(h.get(BAFieldConstants.LEGS) or [], ensure_ascii=False), json.dumps(h.get(BAFieldConstants.FEES_BPS) or [], ensure_ascii=False)
+            legs, fees = h.get(BAFieldConstants.LEGS) or [], h.get(BAFieldConstants.FEES_BPS) or []
+            legs_json, fees_json = json.dumps(legs, ensure_ascii=False), json.dumps(fees, ensure_ascii=False)
             old = rows.get(label)
             if old:
                 c.execute(BASqlConstants.UPDATE_EVENT_TOUCH,
-                          (now_ms, max(float(old[BAFieldConstants.NET_BPS_MAX]), float(h[BAFieldConstants.NET_BPS])), h.get(BAFieldConstants.SIZE), h.get(BAFieldConstants.SIZE_ASSET), legs, fees, old[BAFieldConstants.ID]))
+                          (now_ms, max(float(old[BAFieldConstants.NET_BPS_MAX]), float(h[BAFieldConstants.NET_BPS])), h.get(BAFieldConstants.SIZE), h.get(BAFieldConstants.SIZE_ASSET), legs_json, fees_json, old[BAFieldConstants.ID]))
             else:
-                c.execute(BASqlConstants.INSERT_EVENT,
-                          (opportunity_id, user_id, type_, label, now_ms, now_ms, float(h[BAFieldConstants.NET_BPS]), float(h[BAFieldConstants.NET_BPS]),
-                           h.get(BAFieldConstants.SIZE), h.get(BAFieldConstants.SIZE_ASSET), legs, fees))
+                net = float(h[BAFieldConstants.NET_BPS])
+                i = c.execute(BASqlConstants.INSERT_EVENT,
+                              (opportunity_id, user_id, type_, label, now_ms, now_ms, net, net,
+                               h.get(BAFieldConstants.SIZE), h.get(BAFieldConstants.SIZE_ASSET), legs_json, fees_json)).lastrowid
+                opened.append({BAFieldConstants.ID: i, BAFieldConstants.OPPORTUNITY_ID: opportunity_id, BAFieldConstants.USER_ID: user_id,
+                               BAFieldConstants.TYPE: type_, BAFieldConstants.LABEL: label, BAFieldConstants.STARTED_AT: now_ms, BAFieldConstants.LAST_SEEN_AT: now_ms,
+                               BAFieldConstants.ENDED_AT: None, BAFieldConstants.NET_BPS_START: net, BAFieldConstants.NET_BPS_MAX: net,
+                               BAFieldConstants.SIZE: h.get(BAFieldConstants.SIZE), BAFieldConstants.SIZE_ASSET: h.get(BAFieldConstants.SIZE_ASSET),
+                               BAFieldConstants.LEGS: legs, BAFieldConstants.FEES_BPS: fees, BAFieldConstants.SEEN: 0})
         for label, r in rows.items():
             if not any(h[BAFieldConstants.LABEL] == label for h in hits):
                 c.execute(BASqlConstants.UPDATE_OPPORTUNITY_EVENTS_BY_ID, (now_ms, r[BAFieldConstants.ID]))
+    return opened
 
 
 def list_all(user_id=None, unread_only=False, limit=200):

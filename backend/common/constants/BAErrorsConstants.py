@@ -78,6 +78,7 @@ class BAErrorsConstants:
                 "marketId": "market_id",
                 "depth": "depth",
                 "minNetBps": "min_net_bps",
+                "notifier": "notifier",
             },
         },
         "dashboard": {"userNotFound": "user {user_id} not found"},
@@ -141,6 +142,17 @@ class BAErrorsConstants:
         "migrations": {
             "badName": "bad migration name '{name}' (expected 0001_description.sql)",
             "duplicateNumber": "duplicate migration number in {folder}",
+        },
+        "notifiers": {
+            "exists": "a notifier named '{name}' already exists",
+            "unknownService": "unknown notification service '{service}'",
+            "unknownField": "service '{service}' has no field '{field}'",
+            "missingField": "field '{field}' is required for service '{service}'",
+            "notConfigured": "the notifier is not configured: '{field}' is empty",
+            "sendFailed": "sending the notification to {to} failed: {detail}",
+            "entryExists": "'{address}' is already set for this notifier",
+            "entryNotFound": "notification entry {id} not found",
+            "badAddress": "'{address}' is not a valid target for this service",
         },
         "pairs": {
             "marketType": "market_type must be one of {types}",

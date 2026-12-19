@@ -13,14 +13,14 @@ from ..common.constants.BAFieldConstants import BAFieldConstants
 from ..common.constants.BAPatternConstants import BAPatternConstants
 from ..common.constants.BASqlConstants import BASqlConstants
 
-TABLES = [BADatabaseConstants.TABLE_USERS, BADatabaseConstants.TABLE_USER_AUTH, BADatabaseConstants.TABLE_EXCHANGES, BADatabaseConstants.TABLE_TOKENS, BADatabaseConstants.TABLE_ACCOUNTS, BADatabaseConstants.TABLE_EXCHANGE_CREDENTIALS, BADatabaseConstants.TABLE_PAIRS, BADatabaseConstants.TABLE_PAIR_MARKETS,
+TABLES = [BADatabaseConstants.TABLE_USERS, BADatabaseConstants.TABLE_USER_AUTH, BADatabaseConstants.TABLE_NOTIFIERS, BADatabaseConstants.TABLE_NOTIFIER_CONFIG, BADatabaseConstants.TABLE_USER_NOTIFIERS, BADatabaseConstants.TABLE_EXCHANGES, BADatabaseConstants.TABLE_TOKENS, BADatabaseConstants.TABLE_ACCOUNTS, BADatabaseConstants.TABLE_EXCHANGE_CREDENTIALS, BADatabaseConstants.TABLE_PAIRS, BADatabaseConstants.TABLE_PAIR_MARKETS,
           BADatabaseConstants.TABLE_OPPORTUNITIES, BADatabaseConstants.TABLE_CROSS_OPPORTUNITIES, BADatabaseConstants.TABLE_CROSS_OPPORTUNITY_EXCHANGES, BADatabaseConstants.TABLE_TRIANGULAR_OPPORTUNITIES, BADatabaseConstants.TABLE_OPPORTUNITY_EVENTS, BADatabaseConstants.TABLE_SETTINGS,
           BADatabaseConstants.TABLE_REPORTS, BADatabaseConstants.TABLE_REPORT_PAIRS, BAFieldConstants.REPORT_ROUTES, BADatabaseConstants.TABLE_REPORT_WINDOWS,
           BADatabaseConstants.TABLE_REPORT_TRIANGLES, BADatabaseConstants.TABLE_REPORT_TRIANGLE_ROUTES, BADatabaseConstants.TABLE_REPORT_TRIANGLE_WINDOWS,
           BADatabaseConstants.TABLE_LATEST_QUOTES, BADatabaseConstants.TABLE_QUOTE_HISTORY]
 EPHEMERAL = [BADatabaseConstants.TABLE_SESSIONS, BADatabaseConstants.TABLE_LOGIN_ATTEMPTS]       # emptied by reset/load, never backed up (a restored backup logs everybody out)
 PK = {BADatabaseConstants.TABLE_USER_AUTH: (BAFieldConstants.USER_ID,), BADatabaseConstants.TABLE_CROSS_OPPORTUNITIES: (BAFieldConstants.OPPORTUNITY_ID,), BADatabaseConstants.TABLE_CROSS_OPPORTUNITY_EXCHANGES: (BAFieldConstants.OPPORTUNITY_ID, BAFieldConstants.EXCHANGE_ID),
-      BADatabaseConstants.TABLE_TRIANGULAR_OPPORTUNITIES: (BAFieldConstants.OPPORTUNITY_ID,), BADatabaseConstants.TABLE_SETTINGS: (BAFieldConstants.KEY,), BADatabaseConstants.TABLE_LATEST_QUOTES: (BAFieldConstants.PAIR_MARKET_ID,), BADatabaseConstants.TABLE_QUOTE_HISTORY: (BAFieldConstants.PAIR_MARKET_ID, BAFieldConstants.TS)}
+      BADatabaseConstants.TABLE_TRIANGULAR_OPPORTUNITIES: (BAFieldConstants.OPPORTUNITY_ID,), BADatabaseConstants.TABLE_SETTINGS: (BAFieldConstants.KEY,), BADatabaseConstants.TABLE_LATEST_QUOTES: (BAFieldConstants.PAIR_MARKET_ID,), BADatabaseConstants.TABLE_QUOTE_HISTORY: (BAFieldConstants.PAIR_MARKET_ID, BAFieldConstants.TS), BADatabaseConstants.TABLE_NOTIFIER_CONFIG: (BAFieldConstants.CONFIG_KEY, BAFieldConstants.NOTIFIER_ID)}
 BATCH = {BADatabaseConstants.TABLE_QUOTE_HISTORY: 5000}
 _NAME = re.compile(BAPatternConstants.NAME_PATTERN)
 

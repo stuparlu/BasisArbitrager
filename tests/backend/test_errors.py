@@ -13,6 +13,7 @@ from backend.common.constants.BACommonConstants import BACommonConstants
 from backend.common.constants.BAErrorsConstants import BAErrorsConstants
 from backend.common.constants.BAFieldConstants import BAFieldConstants
 from backend.common.constants.BALogConstants import BALogConstants
+from backend.common.constants.BANotifyTextConstants import BANotifyTextConstants
 from backend.common.constants.BASettingsTextConstants import BASettingsTextConstants
 from backend.common.constants.BAWebSocketConstants import BAWebSocketConstants
 from backend.common.dependencies.errors import BABadRequestError as BadRequest, BAHttpError as HttpError, BANotFoundError as NotFound
@@ -23,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[2]            # app/
 # the text categories: (class, attribute) — every one is a Group of Msg leaves
 CATEGORIES = [
     (BAErrorsConstants, "errors"), (BACommonConstants, "common"), (BASettingsTextConstants, "settings"),
-    (BALogConstants, "log"), (BAWebSocketConstants, "ws"), (BAAccountCheckConstants, "accountCheck"),
+    (BALogConstants, "log"), (BAWebSocketConstants, "ws"), (BAAccountCheckConstants, "accountCheck"), (BANotifyTextConstants, "notify"),
 ]
 
 

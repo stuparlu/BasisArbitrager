@@ -3,10 +3,11 @@
 One plan per layer: this file (database), `docs/backend/plan.md`, `docs/frontend/plan.md`; the matching diagram is
 `docs/database/diagrams/database.mmd` (tables), `triggers.mmd`, `types.mmd`, `migrations.mmd`.
 
-**Status:** the schema work of steps 8–10 is built, applied and covered by the backend suite (16 migrations, `0001`–`0016`,
+**Status:** the schema work of steps 8–10 is built, applied and covered by the backend suite (17 migrations, `0001`–`0017`,
 applied on start-up by `BADatabaseMigration`). `0015` closed the two gaps the opportunity read model left: triangular
 uniqueness and the missing keys on the child tables' foreign-key columns. `0016` adds the triangular report tables and moves
 the report threshold from `reports` to each stored result row (`min_net_bps` on `report_pairs` and `report_triangles`).
+`0017` adds the notification layer: `notifiers`, `notifier_config` and `user_notifiers`.
 Nothing in this layer is open; new needs come as a new numbered migration.
 
 ## 1. Decisions that bind this layer
@@ -90,6 +91,25 @@ picked order), `min_net_bps`, `samples`, `hits`, `max_net_bps`, `avg_net_bps`, `
 `last_seen`, `available_s`, `longest_s`, `UNIQUE(report_triangle_id, path)`. **report_triangle_windows** — one row per
 availability window: `report_triangle_id`, `start_ts`, `end_ts`, `duration_s`, `max_net_bps`, `best_route`.
 
+**notifiers** (0017) — one admin-added notification target
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | BIGINT | NOT NULL | PK |
+| name | TEXT | NOT NULL | UNIQUE |
+| service | TEXT | NOT NULL | the handler's service name (`email`); no CHECK list — the valid names come from `engine/notifier.HANDLERS`, so a new service needs no migration |
+| enabled | INTEGER | NOT NULL | default 1, CHECK 0/1 |
+| created_at | BIGINT | NOT NULL |  |
+
+**notifier_config** (0017) — one plain key/value row per service config key (`host`, `port`, `security`, `username`,
+`password`, `from` for email): PK(notifier_id, config_key), `notifier_id` FK notifiers cascade, `config_value` TEXT (may be
+`''`), `created_at` = when the key was first set. The transport only: the recipient is not here.
+
+**user_notifiers** (0017) — the addresses a user added in their own settings: `id`, `user_id` FK users cascade, `notifier_id`
+FK notifiers cascade, `address` (the target the user typed: an e-mail address now), `created_at`, UNIQUE(user_id,
+notifier_id, address); deleting a notifier drops its config rows and the users' entries on it, deleting a user drops their
+entries. Several rows per user and notifier are allowed (two addresses → the digest goes to both).
+
 Unchanged and reused: `pairs`, `exchanges` (`stream_enabled` dropped by `0012`), `pair_markets` (the market: `pair_id` +
 `exchange_id` + `market_type` + optional token ids, unique on the three), `exchange_pair_mapping` (kept by trigger while a
 pair has a market on the exchange), `latest_quotes` (PK `pair_market_id`, DEX `route`/`impact_bps`), `quote_history`
@@ -123,6 +143,7 @@ pair has a market on the exchange), `latest_quotes` (PK `pair_market_id`, DEX `r
 | 0014_triangle_any_market_type | replaces `trg_to_markets`: same-exchange check kept, spot rule dropped, loop checked on `chain:address` for a dex leg / symbol otherwise |
 | 0015_triangle_unique_and_indexes | `trg_to_unique_triangle` (one triangle per user and set of markets), indexes on `cross_opportunities.pair_id` and `triangular_opportunities.market_1/2/3_id`, `pair_markets_identity` validated when no pre-0007 row blocks it |
 | 0016_report_triangles | `report_triangles`, `report_triangle_routes`, `report_triangle_windows`; `report_pairs.min_net_bps` (backfilled), `reports.min_net_bps` dropped, `reports.triangles_checked` added |
+| 0017_notifiers | `notifiers`, `notifier_config`, `user_notifiers` (admin notification targets, their per-service config key/value rows, the users' own addresses) |
 
 ## 6. Settled points
 

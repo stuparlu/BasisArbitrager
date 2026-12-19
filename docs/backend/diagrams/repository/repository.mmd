@@ -28,6 +28,10 @@ flowchart LR
         Q["BAQuotesRepository.py<br/>watched_markets · save_many · get_market<br/>save_quote · latest_quote · prune_history<br/>market_history_rows · markets_with_quotes<br/>pair_markets · history_rows<br/>history_rows_between · history_bounds"]
     end
 
+    subgraph NOTIFIERS["notifiers"]
+        NOT["BANotifiersRepository.py<br/>_configs · _notifier · _entry<br/>list_all · get · add · update · delete · set_config<br/>entries · add_entry · delete_entry · for_user"]
+    end
+
     subgraph REPORTS["reports"]
         REP["BAReportsRepository.py<br/>list_all · get · save · delete"]
     end
@@ -44,6 +48,7 @@ flowchart LR
         T_Q["latest_quotes · quote_history"]
         T_REP["reports · report_pairs · report_routes · report_windows<br/>report_triangles · report_triangle_routes · report_triangle_windows"]
         T_SET["settings · schema_migrations"]
+        T_NOT["notifiers · notifier_config · user_notifiers"]
     end
 
     AUTH --> T_USER
@@ -63,6 +68,9 @@ flowchart LR
     Q --> T_CAT
     REP --> T_REP
     REP --> T_CAT
+    NOT --> T_NOT
+    NOT --> T_USER
+    NOT --> U
     SET --> T_SET
     DB --> T_SET
     DB --> T_USER

@@ -54,4 +54,12 @@ class BALogConstants:
             "passwordFromEnv": "BasisArbitrager: password of administrator '%s' set from ADMIN_PASSWORD; it must be changed at the first login",
             "firstStart": "BasisArbitrager: first start. Administrator '%s' has the one-time password: %s (change it at the first login; it is not shown again)",
         },
+        "notify": {
+            "sent": "notification sent through notifier %s to %s",
+            "failed": "notification failed for notifier %s",
+            "dispatchFailed": "event notification dispatch failed",
+            "noNotifiers": "user %s has no enabled notifier: event notification skipped",
+            "queueFull": "notification queue is full: message dropped",
+            "unknownService": "unknown notification service '%s'",
+        },
     })

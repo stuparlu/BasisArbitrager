@@ -14,6 +14,8 @@ class BADatabaseConstants:
     TABLE_EXCHANGE_PAIR_MAPPING = 'exchange_pair_mapping'
     TABLE_LATEST_QUOTES = 'latest_quotes'
     TABLE_LOGIN_ATTEMPTS = 'login_attempts'
+    TABLE_NOTIFIERS = 'notifiers'
+    TABLE_NOTIFIER_CONFIG = 'notifier_config'
     TABLE_OPPORTUNITIES = 'opportunities'
     TABLE_OPPORTUNITY_EVENTS = 'opportunity_events'
     TABLE_PAIRS = 'pairs'
@@ -32,3 +34,4 @@ class BADatabaseConstants:
     TABLE_TRIANGULAR_OPPORTUNITIES = 'triangular_opportunities'
     TABLE_USERS = 'users'
     TABLE_USER_AUTH = 'user_auth'
+    TABLE_USER_NOTIFIERS = 'user_notifiers'

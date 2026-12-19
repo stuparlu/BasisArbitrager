@@ -25,7 +25,10 @@ EXCHANGES = [
     dict(id=3, name="jupiter", kind="dex", api_base="https://lite-api.jup.ag", chain="solana", enabled=True, created_at=NOW, accounts_count=0, markets_count=1, fetcher=True, capabilities=["swap_quote"])]
 MARKETS = [dict(id=i, pair_id=1, exchange_id=e["id"], exchange=e["name"], kind=e["kind"], api_base=e["api_base"], market_type="spot", market_symbol="BTCUSDT", symbol_label="BTCUSDT", base_token_id=None, quote_token_id=None, fee_taker_bps=10.0, enabled=True) for i, e in enumerate(EXCHANGES[:2], 1)]
 PAIRS = [dict(id=1, base_symbol="BTC", quote_symbol="USDT", supported_exchanges=[1, 2], created_at=NOW, name="BTC/USDT", markets=MARKETS, watchers=1),
-         dict(id=2, base_symbol="ETH", quote_symbol="BTC", supported_exchanges=[1, 2], created_at=NOW, name="ETH/BTC", markets=[], watchers=0)]
+         dict(id=2, base_symbol="ETH", quote_symbol="BTC", supported_exchanges=[1, 2], created_at=NOW, name="ETH/BTC", markets=[], watchers=0),
+         dict(id=3, base_symbol="SOL", quote_symbol="USDT", supported_exchanges=[1, 2], created_at=NOW, name="SOL/USDT", watchers=0,
+              markets=[dict(id=4, pair_id=3, exchange_id=1, exchange="binance", kind="cex", api_base="https://api.binance.com", market_type="spot", market_symbol="SOLUSDT", symbol_label="SOLUSDT", base_token_id=None, quote_token_id=None, fee_taker_bps=10.0, enabled=True),
+                       dict(id=5, pair_id=3, exchange_id=2, exchange="bybit", kind="cex", api_base="https://api.bybit.com", market_type="spot", market_symbol="SOLUSDT", symbol_label="SOLUSDT", base_token_id=None, quote_token_id=None, fee_taker_bps=10.0, enabled=True)])]
 WATCH = [dict(id=1, user_id=1, pair_id=1, exchange_ids=[1, 2], min_gap_bps=0.0, enabled=True, created_at=NOW, pair="BTC/USDT"),
          dict(id=2, user_id=1, pair_id=2, exchange_ids=[1, 2], min_gap_bps=12.5, enabled=False, created_at=NOW, pair="ETH/BTC")]
 ACCOUNTS = [dict(id=1, user_id=1, exchange_id=2, label="main", is_demo=True, enabled=True, user="admin", exchange="bybit", credential_keys=["api_key", "api_secret"])]
@@ -81,6 +84,11 @@ TRI_HISTORY = dict(watch=TRI_WATCHES[0], markets=3, samples=2,
 ROUTES = {"auth/me": ME, "users": USERS, "exchanges": EXCHANGES, "tokens": TOKENS, "pairs": PAIRS, "watchlist": WATCH, "accounts": ACCOUNTS, "reports": REPORTS, "reports/1": REPORT_DETAIL,
           "state": STATE, "info": dict(version="test"), "settings": _settings(),
           "database": dict(engine="postgres", size_bytes=1048576, rows={"quote_history": 10, "users": 2}, connections=dict(limit=20, used=1)),
+          "notifiers": [dict(id=1, name="Admin mailbox", service="email", enabled=True, created_at=NOW, users_count=1, secrets_set=["password"],
+                             config={"host": "smtp.example.com", "port": "587", "security": "starttls", "username": "mailer", "from": "bot@example.com"})],
+          "notifiers/services": [dict(service="email", fields=["host", "port", "security", "username", "password", "from"], secrets=["password"],
+                                      choices={"security": ["none", "starttls", "ssl"]}, required=["host", "from"])],
+          "notifiers/mine": dict(notifiers=[dict(id=1, name="Admin mailbox", service="email")], entries=[dict(id=7, notifier_id=1, address="me@example.com")]),
           "dashboard": DASHBOARD, "triangular": TRI_WATCHES, "triangular/exchanges": [dict(id=1, name="bybit"), dict(id=2, name="binance")]}
 
 

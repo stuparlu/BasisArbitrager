@@ -10,6 +10,7 @@ main { flex:1; min-width:0; padding:20px 24px 60px; }
 /* the tables of one dashboard card: markets on top, routes below, a clear space between them; each scrolls inside its own wrapper on a narrow screen */
 .stack { display:flex; flex-direction:column; gap:28px; }
 .stack > * { min-width:0; }
+.row > *, .form-row > * { min-width:0; }
 .live-grid { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(min(var(--live-panel-min),100%),1fr); gap:12px; align-items:start; }
 .live-grid .stats { gap:16px 22px; } .live-grid .stats b { font-size:15px; }
 .scroll-x { overflow-x:auto; }

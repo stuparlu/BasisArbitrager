@@ -27,6 +27,7 @@ flowchart LR
         ACC["accounts.js<br/>list · add · patch · remove<br/>setCredentials · removeCredential · test"]
         DB["database.js<br/>info · cleanup · backupUrl · load"]
         EX["exchanges.js<br/>list · add · patch · remove"]
+        NOTIF["notifiers.js<br/>list · services · add · patch · remove<br/>setConfig · test · mine · addEntry · removeEntry"]
         SET["settings.js<br/>list · patch · reset"]
         TOK["tokens.js<br/>list · add · patch · remove"]
         USERS["users.js<br/>list · add · patch · rename · setPassword · remove"]
@@ -49,6 +50,7 @@ flowchart LR
     ACC --> SEND
     DB --> SEND
     EX --> SEND
+    NOTIF --> SEND
     SET --> SEND
     TOK --> SEND
     USERS --> SEND
