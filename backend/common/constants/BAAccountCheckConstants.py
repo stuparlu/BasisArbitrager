@@ -11,6 +11,9 @@ class BAAccountCheckConstants:
         "noTest": "no connection test for '{name}' yet",
         "needsCredentials": "needs credentials named api_key and api_secret",
         "bybitError": "Bybit error {code}: {message}",
+        "mexcError": "MEXC error {code}: {message}",
+        "lbankError": "LBank error {code}: {message}",
         "connected": "connected ({mode}), equity {equity}",
+        "connectedBalance": "connected ({mode}), USDT balance {balance}",
         "mode": {"demo": "demo", "live": "live"},
     })

@@ -39,7 +39,9 @@ classDiagram
     class BARestEngine {
         <<transport — the only caller of requests>>
         +request(url, params, headers, timeout) Response
-        +get_json(url, params) dict
+        +post(url, body, headers, timeout) Response
+        +get_json(url, headers, params) dict
+        +post_json(url, body, headers) dict
         +HTTPError · Response
     }
 

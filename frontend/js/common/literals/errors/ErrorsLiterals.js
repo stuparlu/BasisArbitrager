@@ -101,7 +101,7 @@ export class ErrorsLiterals {
       cannotQuote: '{name} knows these tokens but cannot quote them ({reason})',
       noRouteAtSize: '{name} has no swap route for that pair at this size (too illiquid to quote)',
     },
-    exchange: {cannotLookUpTokens: '\'{name}\' cannot look up tokens'},
+    exchange: {cannotLookUpTokens: '\'{name}\' cannot look up tokens', upstream: '{venue} error {code}: {message}'},
     exchanges: {
       notFound: 'exchange {id} not found',
       chainRequired: 'a dex needs its chain (solana, ethereum, ...)',
@@ -125,6 +125,11 @@ export class ErrorsLiterals {
       windowOrder: 'the window must end after it starts',
     },
     jupiter: {unknownToken: 'Jupiter does not know that token address'},
+    lbank: {
+      spotOnly: 'lbank supports spot markets only',
+      marketsSpotOnly: 'lbank markets are \'spot\' only',
+      noSymbol: 'LBank has no spot symbol {symbol}',
+    },
     live: {
       wholeNumber: '{what} must be a whole number',
       unknownTopic: 'unknown topic: {topic}',
@@ -132,6 +137,11 @@ export class ErrorsLiterals {
       tooLong: 'message too long',
       notJson: 'message is not JSON',
       needOp: 'message needs an op',
+    },
+    mexc: {
+      spotOnly: 'mexc supports spot markets only',
+      marketsSpotOnly: 'mexc markets are \'spot\' only',
+      noSymbol: 'MEXC has no spot symbol {symbol}',
     },
     migrations: {
       badName: 'bad migration name \'{name}\' (expected 0001_description.sql)',

@@ -1,0 +1,14 @@
+classDiagram
+    class BAMexc {
+        +str name
+        +bool batch
+        +int calls_per_fetch
+        +_spot_only(market_type)
+        +_quote(row)
+        +fetch(market)
+        +fetch_many(markets)
+        +book(market, depth)
+        +validate(exchange, market_type, symbol, quote, tokens)
+        +check_account(credentials, is_demo)
+    }
+    note for BAMexc "REST: GET /api/v3/ticker/bookTicker (one symbol, or every symbol when the symbol is omitted)<br/>GET /api/v3/depth?symbol&limit (max 5000) · GET /api/v3/exchangeInfo?symbol<br/>GET /api/v3/account (signed, X-MEXC-APIKEY) · spot only<br/>IP weight 300 / 10 s: bookTicker 10, depth 3, exchangeInfo 25"

@@ -43,7 +43,7 @@ flowchart TB
 
     subgraph ADP["exchange/ — adapters, one folder per venue"]
         EXBASE["common/BAExchange ABC<br/>common/cex/BACexExchange · common/dex/BADexExchange<br/>common/BARestEngine (the only caller of requests)<br/>common/dex/BADexExchangeSwapQuote"]
-        ADAPTERS["ADAPTERS: BABinance · BABybit · BAJupiter<br/>cex/<name>/ and dex/<name>/"]
+        ADAPTERS["ADAPTERS: BABinance · BABybit · BAMexc · BALbank · BAJupiter<br/>cex/<name>/ and dex/<name>/"]
     end
 
     LIFESPAN --> COLL

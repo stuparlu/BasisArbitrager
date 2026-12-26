@@ -1,7 +1,7 @@
 """Exchange adapters against mocked HTTP: parsing, validation, retries, and the settings they obey. Nothing here touches the network."""
 import hashlib, hmac
 
-import requests                     # the test seam: the `net` fixture replaces requests.get, which BARestEngine is the only caller of
+import requests                     # the test seam: the `net` fixture replaces requests.get and requests.post, which BARestEngine is the only caller of
 from types import SimpleNamespace as NS
 
 import pytest
@@ -10,6 +10,8 @@ from backend.engine.exchange.common import BARestEngine as Rest
 from backend.engine.exchange.common.BARestEngine import HTTPError
 from backend.engine.exchange.cex.binance import BABinance as Binance
 from backend.engine.exchange.cex.bybit import BABybit as Bybit
+from backend.engine.exchange.cex.lbank import BALbank as Lbank
+from backend.engine.exchange.cex.mexc import BAMexc as Mexc
 from backend.engine.exchange.dex.jupiter import BAJupiter as Jupiter
 from backend.service import BASettingsService as settings_service
 
@@ -22,11 +24,11 @@ class Resp:
 
 
 class Net:
-    """Replaces requests.get. `routes`: list of (url-substring, handler | Resp | list of Resp). Records every call."""
+    """Replaces requests.get and requests.post. `routes`: list of (url-substring, handler | Resp | list of Resp). Records every call."""
     def __init__(self): self.routes, self.calls, self.sleeps = [], [], []
     def on(self, part, answer): self.routes.append([part, answer]); return self
-    def __call__(self, url, params=None, timeout=None, headers=None, **kw):
-        self.calls.append(dict(url=url, params=dict(params or {}), timeout=timeout, headers=headers))
+    def __call__(self, url, params=None, timeout=None, headers=None, json=None, **kw):
+        self.calls.append(dict(url=url, params=dict(params or {}), timeout=timeout, headers=headers, body=json))
         for r in self.routes:
             if r[0] in url:
                 a = r[1]
@@ -37,7 +39,7 @@ class Net:
 
 @pytest.fixture
 def net(monkeypatch):
-    n = Net(); monkeypatch.setattr(requests, "get", n); monkeypatch.setattr("time.sleep", lambda s: n.sleeps.append(s)); return n
+    n = Net(); monkeypatch.setattr(requests, "get", n); monkeypatch.setattr(requests, "post", n); monkeypatch.setattr("time.sleep", lambda s: n.sleeps.append(s)); return n
 
 
 # ---- BARestEngine.get_json
@@ -58,6 +60,30 @@ def test_get_json_retries_429_with_growing_backoff(net):
 def test_get_json_does_not_retry_other_errors(net):
     net.on("/x", Resp(500))
     with pytest.raises(HTTPError): Rest.get_json("https://h/x")
+    assert len(net.calls) == 1 and net.sleeps == []
+
+
+def test_get_json_sends_the_headers(net):
+    net.on("/x", Resp(200, {"a": 1}))
+    assert Rest.get_json("https://h/x", headers={"ex-timestamp": "1"}, q=1) == {"a": 1}
+    assert net.calls[0]["headers"] == {"ex-timestamp": "1"} and net.calls[0]["params"] == {"q": 1}
+
+
+# ---- BARestEngine.post_json
+def test_post_json_posts_the_body_and_uses_the_timeout_setting(net):
+    net.on("/y", Resp(200, {"ok": True})); settings_service.update({"http.timeout_s": 7})
+    assert Rest.post_json("https://h/y", body={"category": "spot"}) == {"ok": True}
+    assert net.calls[0]["body"] == {"category": "spot"} and net.calls[0]["timeout"] == 7
+
+
+def test_post_json_retries_429_with_growing_backoff(net):
+    net.on("/y", [Resp(429), Resp(429), Resp(200, {"ok": True})])
+    assert Rest.post_json("https://h/y", body={}) == {"ok": True} and net.sleeps == [2.0, 4.0] and len(net.calls) == 3
+
+
+def test_post_json_does_not_retry_other_errors(net):
+    net.on("/y", Resp(500))
+    with pytest.raises(HTTPError): Rest.post_json("https://h/y")
     assert len(net.calls) == 1 and net.sleeps == []
 
 
@@ -279,7 +305,7 @@ def test_jupiter_describe_token(net):
 
 def test_every_registered_adapter_implements_the_interface():
     from backend.engine import exchange
-    assert set(exchange.ADAPTERS) == {"jupiter", "bybit", "binance"}
+    assert set(exchange.ADAPTERS) == {"jupiter", "bybit", "binance", "mexc", "lbank"}
     for name, a in exchange.ADAPTERS.items():
         assert a.name == name and callable(a.fetch) and callable(a.book) and callable(a.validate) and callable(a.check_account)
     assert exchange.get("nope") is None
@@ -324,3 +350,137 @@ def test_binance_fetch_many_falls_back_per_market_on_http_400(net):
     net.on("/api/v3/ticker/bookTicker", answer)
     out = Binance().fetch_many([BM(1, "BTCUSDT", "https://api.binance.test"), BM(2, "NOPE", "https://api.binance.test")])
     assert len(net.calls) == 3 and out[1]["bid"] == 1.0 and out[2]["ask"] == 2.0                  # the list call, then one call per market
+
+
+# ---- mexc
+def test_mexc_fetch(net):
+    net.on("/api/v3/ticker/bookTicker", Resp(200, {"symbol": "BTCUSDT", "bidPrice": "100.0", "askPrice": "102.0", "bidQty": "1.5", "askQty": "2.5"}))
+    assert Mexc().fetch(M(api_base="https://api.mexc.test")) == dict(bid=100.0, ask=102.0, price=101.0, bid_depth=1.5, ask_depth=2.5)
+    assert net.calls[0]["params"] == {"symbol": "BTCUSDT"}
+    with pytest.raises(ValueError, match="spot markets only"): Mexc().fetch(M(market_type="perp"))
+
+
+def test_mexc_book_depth(net):
+    net.on("/api/v3/depth", Resp(200, {"bids": [["100", "1"], ["99", "2"]], "asks": [["101", "1"]]}))
+    b = Mexc().book(M(api_base="https://api.mexc.test"), 5)
+    assert net.calls[0]["params"]["limit"] == 5 and b["kind"] == "orderbook" and b["bids"][0] == [100.0, 1.0]
+    Mexc().book(M(api_base="https://api.mexc.test"), 9000)
+    assert net.calls[1]["params"]["limit"] == 5000                                                # the venue's own cap
+
+
+def test_mexc_validate(net):
+    ex = NS(api_base="https://api.mexc.test")
+    net.on("/api/v3/exchangeInfo", [Resp(200, {"symbols": [{"symbol": "BTCUSDT"}]}), Resp(200, {"symbols": []}), Resp(200, {})])
+    Mexc().validate(ex, "spot", "BTCUSDT", "USDT")
+    for _ in range(2):
+        with pytest.raises(ValueError, match="MEXC has no spot symbol X"): Mexc().validate(ex, "spot", "X", "USDT")
+    with pytest.raises(ValueError, match="spot' only"): Mexc().validate(ex, "perp", "X", "USDT")
+    assert net.calls[0]["params"] == {"symbol": "BTCUSDT"}
+
+
+def test_mexc_check_account(net):
+    assert Mexc().check_account({}, False) == (False, "needs credentials named api_key and api_secret")
+    net.on("/api/v3/account", Resp(200, {"balances": [{"asset": "USDT", "free": "1234.5", "locked": "0"}]}))
+    ok, detail = Mexc().check_account({"api_key": "KEY", "api_secret": "SECRET"}, True)
+    assert ok and detail == "connected (live), USDT balance 1,234.50"                             # MEXC has no demo host
+    c = net.calls[0]
+    assert c["url"].startswith("https://api.mexc.com/api/v3/account?") and c["headers"]["X-MEXC-APIKEY"] == "KEY"
+    qs = c["url"].split("/api/v3/account?", 1)[1].split("&signature=")[0]
+    assert qs.split("&")[1] == "recvWindow=5000" and qs.split("&")[0].startswith("timestamp=")
+    assert c["url"].endswith("&signature=" + hmac.new(b"SECRET", qs.encode(), hashlib.sha256).hexdigest())
+    net.routes.clear(); net.on("/api/v3/account", Resp(200, {"code": -2015, "msg": "Invalid API-key"}))
+    assert Mexc().check_account({"api_key": "KEY", "api_secret": "SECRET"}, False) == (False, "MEXC error -2015: Invalid API-key")
+    net.routes.clear(); net.on("/api/v3/account", lambda u, p: (_ for _ in ()).throw(ConnectionError("no route")))
+    assert Mexc().check_account({"api_key": "KEY", "api_secret": "SECRET"}, False) == (False, "ConnectionError: no route")
+
+
+def test_mexc_fetch_many_uses_one_all_symbols_call(net):
+    net.on("/api/v3/ticker/bookTicker", Resp(200, [
+        {"symbol": "BTCUSDT", "bidPrice": "100", "askPrice": "101", "bidQty": "1", "askQty": "2"},
+        {"symbol": "ETHUSDT", "bidPrice": "10", "askPrice": "11", "bidQty": "1", "askQty": "2"},
+        {"symbol": "EMPTYUSDT", "bidPrice": "", "askPrice": "1", "bidQty": "1", "askQty": "1"}]))
+    out = Mexc().fetch_many([BM(1, "BTCUSDT", "https://api.mexc.test"), BM(2, "ETHUSDT", "https://api.mexc.test"), BM(3, "XRPUSDT", "https://api.mexc.test"),
+                             BM(4, "EMPTYUSDT", "https://api.mexc.test"), BM(5, "BTCPERP", "https://api.mexc.test", "perp")])
+    assert len(net.calls) == 1 and net.calls[0]["params"] == {}                                    # no symbol, no symbols list
+    assert out[1]["ask"] == 101.0
+    assert "mexc sends no quote for XRPUSDT" in str(out[3]) and "empty order book" in str(out[4]) and "spot markets only" in str(out[5])
+
+
+def test_mexc_fetch_many_group_of_one_uses_the_symbol_call(net):
+    net.on("/api/v3/ticker/bookTicker", Resp(200, {"symbol": "BTCUSDT", "bidPrice": "100", "askPrice": "101", "bidQty": "1", "askQty": "2"}))
+    out = Mexc().fetch_many([BM(1, "BTCUSDT", "https://api.mexc.test")])
+    assert out[1]["bid"] == 100.0 and net.calls[0]["params"] == {"symbol": "BTCUSDT"} and len(net.calls) == 1
+
+
+# ---- lbank
+def test_lbank_fetch(net):
+    def rows(url, p):
+        return Resp(200, {"code": 200, "message": "success", "data": {"list": [
+            {"symbol": "btc_usdt", "bid1Price": "100.0", "bid1Size": "1.5", "ask1Price": "102.0", "ask1Size": "2.5"},
+            {"symbol": "empty_usdt", "bid1Price": "", "bid1Size": "", "ask1Price": "", "ask1Size": ""}]}})
+    net.on("/api/v3/market/tickers", rows)
+    assert Lbank().fetch(M(api_base="https://api.lbank.test", market_symbol="btc_usdt")) == dict(bid=100.0, ask=102.0, price=101.0, bid_depth=1.5, ask_depth=2.5)
+    c = net.calls[0]
+    assert c["url"] == "https://api.lbank.test/api/v3/market/tickers" and c["body"] == {"category": "spot", "symbols": ["btc_usdt"]}
+    assert c["headers"]["ex-timestamp"].isdigit() and len(c["headers"]["ex-timestamp"]) == 19                              # Unix nanoseconds
+    with pytest.raises(RuntimeError, match="empty order book"): Lbank().fetch(M(api_base="https://api.lbank.test", market_symbol="empty_usdt"))
+    with pytest.raises(ValueError, match="spot markets only"): Lbank().fetch(M(market_type="perp"))
+
+
+def test_lbank_book_depth(net):
+    net.on("/api/v3/market/depth", Resp(200, {"code": 200, "data": {"symbol": "btc_usdt",
+        "bids": [{"price": "100", "quantity": "1"}, {"price": "99", "quantity": "2"}], "asks": [{"price": "101", "quantity": "1"}]}}))
+    b = Lbank().book(M(api_base="https://api.lbank.test", market_symbol="btc_usdt"), 5)
+    assert net.calls[0]["body"] == {"category": "spot", "symbol": "btc_usdt", "depth": 5}
+    assert b["kind"] == "orderbook" and b["bids"] == [[100.0, 1.0], [99.0, 2.0]]
+    Lbank().book(M(api_base="https://api.lbank.test", market_symbol="btc_usdt"), 500)
+    assert net.calls[1]["body"]["depth"] == 200                                                   # the venue's own cap
+
+
+def test_lbank_validate(net):
+    ex = NS(api_base="https://api.lbank.test")
+    net.on("/api/v3/market/symbols", [Resp(200, {"code": 200, "data": {"list": [{"symbol": "btc_usdt"}]}}),
+                                      Resp(200, {"code": 200, "data": {"list": []}}),
+                                      Resp(200, {"code": 1710012, "message": "Too many requests"})])
+    Lbank().validate(ex, "spot", "btc_usdt", "USDT")
+    with pytest.raises(ValueError, match="LBank has no spot symbol X"): Lbank().validate(ex, "spot", "X", "USDT")
+    with pytest.raises(RuntimeError, match="error 1710012: Too many requests"): Lbank().validate(ex, "spot", "X", "USDT")
+    with pytest.raises(ValueError, match="spot' only"): Lbank().validate(ex, "perp", "X", "USDT")
+
+
+def test_lbank_check_account(net):
+    assert Lbank().check_account({}, False) == (False, "needs credentials named api_key and api_secret")
+    net.on("/api/v3/account/wallet-balance", Resp(200, {"code": 200, "message": "success",
+        "data": {"currencyWalletList": [{"currency": "USDT", "equity": "1000", "walletBalance": "900"}]}}))
+    ok, detail = Lbank().check_account({"api_key": "KEY", "api_secret": "SECRET"}, True)
+    assert ok and detail == "connected (live), USDT balance 1,000.00"                             # LBank documents no demo host
+    c = net.calls[0]; h = c["headers"]
+    assert c["url"] == "https://openapi.lbank.com/api/v3/account/wallet-balance?category=spot"
+    assert h["ex-api-key"] == "KEY" and h["ex-timestamp"].isdigit() and len(h["ex-timestamp"]) == 19 and len(h["ex-nonce"]) == 32
+    payload = "\n".join(["GET", "/api/v3/account/wallet-balance", "category=spot", "", h["ex-timestamp"], h["ex-nonce"]])
+    assert h["ex-signature"] == hmac.new(b"SECRET", payload.encode(), hashlib.sha256).hexdigest()
+    net.routes.clear(); net.on("/api/v3/account/wallet-balance", Resp(200, {"code": 1710003, "message": "Invalid api key"}))
+    assert Lbank().check_account({"api_key": "KEY", "api_secret": "SECRET"}, False) == (False, "LBank error 1710003: Invalid api key")
+    net.routes.clear(); net.on("/api/v3/account/wallet-balance", lambda u, p: (_ for _ in ()).throw(ConnectionError("no route")))
+    assert Lbank().check_account({"api_key": "KEY", "api_secret": "SECRET"}, False) == (False, "ConnectionError: no route")
+
+
+def test_lbank_fetch_many_posts_chunks_of_100(net):
+    def answer(url, p):
+        syms = net.calls[-1]["body"]["symbols"]
+        return Resp(200, {"code": 200, "data": {"list": [{"symbol": s, "bid1Price": "1", "bid1Size": "1", "ask1Price": "2", "ask1Size": "1"} for s in syms if s != "MISSING"]}})
+    net.on("/api/v3/market/tickers", answer)
+    markets = [BM(i, f"coin{i}_usdt", "https://api.lbank.test") for i in range(250)]
+    out = Lbank().fetch_many(markets)
+    assert len(net.calls) == 3 and [len(c["body"]["symbols"]) for c in net.calls] == [100, 100, 50]
+    assert all(out[m["id"]]["ask"] == 2.0 for m in markets)
+    net.calls.clear()
+    out = Lbank().fetch_many([BM(1, "a_usdt", "https://api.lbank.test"), BM(2, "b_usdt", "https://api.lbank.test"), BM(3, "c_usdt", "https://api.lbank.test")])
+    assert len(net.calls) == 1 and out[1]["bid"] == 1.0
+    net.calls.clear()
+    out = Lbank().fetch_many([BM(1, "a_usdt", "https://api.lbank.test"), BM(2, "MISSING", "https://api.lbank.test")])
+    assert "lbank sends no quote for MISSING" in str(out[2])
+    net.calls.clear(); net.routes.clear(); net.on("/api/v3/market/tickers", Resp(200, {"code": 1710012, "message": "Too many requests"}))
+    out = Lbank().fetch_many([BM(1, "a_usdt", "https://api.lbank.test"), BM(2, "b_usdt", "https://api.lbank.test"), BM(3, "p_usdt", "https://api.lbank.test", "perp")])
+    assert "1710012" in str(out[1]) and "1710012" in str(out[2]) and "spot markets only" in str(out[3]) and len(net.calls) == 1
+    assert "p_usdt" not in net.calls[0]["body"]["symbols"]

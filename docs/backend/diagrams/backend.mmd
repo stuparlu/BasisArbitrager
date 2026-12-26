@@ -48,7 +48,7 @@ flowchart TB
         MEM["memory.BAMemoryStore<br/>singleton memory · opportunities · board · books · market records"]
         EVT["events.detect()"]
         GRAPH["monitoring/evaluation/<br/>BAEvaluationEdge · BAEvaluationBoard · BAEvaluationPricing · BAEvaluationTriangleFinder"]
-        ADP["exchange/cex/ · exchange/dex/<br/>BABinance · BABybit · BAJupiter<br/>common/: BAExchange · BACexExchange · BADexExchange · BARestEngine"]
+        ADP["exchange/cex/ · exchange/dex/<br/>BABinance · BABybit · BAMexc · BALbank · BAJupiter<br/>common/: BAExchange · BACexExchange · BADexExchange · BARestEngine"]
         HUB["hub.BAWebSocketsNotifier<br/>asyncio fan-out"]
         LIFE["lifespan()<br/>db.init · bootstrap.seed_defaults<br/>collector.start/stop"]
         LIFE --> COL

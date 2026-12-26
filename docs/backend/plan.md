@@ -33,7 +33,7 @@ Wording: "circular" and "triangular" are the same thing; UI and code say **Trian
    frontend parity check use them. Every error key must exist in `frontend/js/strings.js` with the same placeholders.
 7. **One layout per area:** `engine/{exchange,opportunity,monitoring,memory,notifier}`, `service/`, `repository/`, `entity/`,
    `controller/`, `dto/`, `common/`. Venue adapters sit in `exchange/cex/<venue>` and `exchange/dex/<venue>` and register in
-   `exchange.ADAPTERS` (`binance`, `bybit`, `jupiter`).
+   `exchange.ADAPTERS` (`binance`, `bybit`, `mexc`, `lbank`, `jupiter`).
 8. **DEX markets behave like CEX markets** in the UI (no DEX-specific card) and are served by their adapter and settings like
    any other market.
 9. **Errors:** never raise a literal; raise `BAAppErrors.<key>`. Constraint and trigger errors are mapped by constraint name
@@ -55,7 +55,7 @@ Wording: "circular" and "triangular" are the same thing; UI and code say **Trian
   (demand + ladders), `BAMarketMemory` (replaced the old registry), `BAMemoryPart`.
 - `engine/opportunity/` — `BAOpportunity`, `BAOpportunityLoader.load(enabled_only)`, `crossexchange/`, `triangular/`.
 - `engine/exchange/` — `common/BAExchange`, `common/BARestEngine`, `common/cex/BACexExchange`, `common/dex/BADexExchange`,
-  `common/dex/BADexExchangeSwapQuote`; adapters `cex/binance`, `cex/bybit`, `dex/jupiter`.
+  `common/dex/BADexExchangeSwapQuote`; adapters `cex/binance`, `cex/bybit`, `cex/mexc`, `cex/lbank`, `dex/jupiter`.
 - `engine/notifier/` — `BAWebSocketsNotifier` (fan-out, `changed`) + its client; book subscriptions push when `ts` changes.
   The notification layer: `BANotificationHandler` (abstract: `service`, `fields`, `secrets`, `choices`, `required`, `send`,
   `check`, `clean_address`), `BAEmailNotificationHandler` (service `email`, SMTP — the transport only; the recipient is the

@@ -138,3 +138,15 @@ class BARouteConstants:
             ORDER = "/swap/v2/order"
             TOKEN_SEARCH = "/tokens/v2/search"
 
+        class Lbank:
+            DEPTH = "/api/v3/market/depth"
+            SYMBOLS = "/api/v3/market/symbols"
+            TICKERS = "/api/v3/market/tickers"
+            WALLET_BALANCE = "/api/v3/account/wallet-balance"      # no trailing '?': the same path is signed, and the signature covers the path alone
+
+        class Mexc:
+            ACCOUNT = "/api/v3/account?"                            # trailing '?' like Bybit.WALLET_BALANCE: the query is signed
+            DEPTH = "/api/v3/depth"
+            EXCHANGE_INFO = "/api/v3/exchangeInfo"
+            TICKER = "/api/v3/ticker/bookTicker"
+

@@ -3,9 +3,11 @@ To add a venue: subclass BAExchange (or BADexExchange) in its own folder and lis
 from .common import BAExchange
 from .cex.binance import BABinance
 from .cex.bybit import BABybit
+from .cex.lbank import BALbank
+from .cex.mexc import BAMexc
 from .dex.jupiter import BAJupiter
 
-ADAPTERS: dict[str, BAExchange] = {a.name: a for a in (BAJupiter(), BABybit(), BABinance())}
+ADAPTERS: dict[str, BAExchange] = {a.name: a for a in (BAJupiter(), BABybit(), BABinance(), BAMexc(), BALbank())}
 
 
 def get(name):

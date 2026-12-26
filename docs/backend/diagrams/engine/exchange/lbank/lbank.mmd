@@ -1,0 +1,16 @@
+classDiagram
+    class BALbank {
+        +str name
+        +bool batch
+        +int calls_per_fetch
+        +_spot_only(market_type)
+        +_public_headers()
+        +_ask(url, body)
+        +_quote(row)
+        +fetch(market)
+        +fetch_many(markets)
+        +book(market, depth)
+        +validate(exchange, market_type, symbol, quote, tokens)
+        +check_account(credentials, is_demo)
+    }
+    note for BALbank "LBank V3 (openapi.lbank.com), POST + JSON, header ex-timestamp (Unix ns) on every call<br/>POST /api/v3/market/tickers {category, symbols[≤100]} · /market/depth · /market/symbols<br/>GET /api/v3/account/wallet-balance?category=spot (signed) · spot only<br/>reply {code, message, data}; code 200 = success · 10 requests/s per IP"

@@ -125,5 +125,5 @@ SETTINGS = [
     _s(BASettingKeyConstants.LOG_ENABLED, G.log, L.log.enabled, BAVocabularyConstants.TYPE_BOOL, True, help=H.log.enabled),
     _s(BASettingKeyConstants.LOG_LEVEL, G.log, L.log.level, BAVocabularyConstants.TYPE_CHOICE, BALogLevel.INFO.name.lower(), choices=BALogLevel.choices(), help=H.log.level),
     _s(BASettingKeyConstants.LOG_RETAIN_DAYS, G.log, L.log.retain_days, BAVocabularyConstants.TYPE_INT, 7, 1, 365, U.days, H.log.retain_days),
-] + _sched(BAVocabularyConstants.BYBIT, BAFieldConstants.BYBIT, 20, 4) + _sched(BAVocabularyConstants.BINANCE, BAFieldConstants.BINANCE, 20, 4) + _sched(BAVocabularyConstants.JUPITER, BAFieldConstants.JUPITER, 1.5, 2) + _dex(BAVocabularyConstants.JUPITER, BAFieldConstants.JUPITER, 500.0, 100.0, 3, 1.0)
+] + _sched(BAVocabularyConstants.BYBIT, BAFieldConstants.BYBIT, 20, 4) + _sched(BAVocabularyConstants.BINANCE, BAFieldConstants.BINANCE, 20, 4) + _sched(BAVocabularyConstants.LBANK, BAFieldConstants.LBANK, 4.0, 2) + _sched(BAVocabularyConstants.MEXC, BAFieldConstants.MEXC, 2.0, 2) + _sched(BAVocabularyConstants.JUPITER, BAFieldConstants.JUPITER, 1.5, 2) + _dex(BAVocabularyConstants.JUPITER, BAFieldConstants.JUPITER, 500.0, 100.0, 3, 1.0)
 BY_KEY = {s.key: s for s in SETTINGS}

@@ -51,14 +51,42 @@ classDiagram
         +str|None request_id
         +int ts
     }
+    class BAMexc {
+        +str name
+        +bool batch
+        +int calls_per_fetch
+        +_spot_only(market_type)
+        +_quote(row) dict
+        +fetch(market) dict
+        +fetch_many(markets) dict
+        +book(market, depth) dict
+        +validate(exchange, market_type, symbol, quote, tokens)
+        +check_account(credentials, is_demo) tuple
+    }
+    class BALbank {
+        +str name
+        +bool batch
+        +int calls_per_fetch
+        +_spot_only(market_type)
+        +_public_headers() dict
+        +_ask(url, body) dict
+        +_quote(row) dict
+        +fetch(market) dict
+        +fetch_many(markets) dict
+        +book(market, depth) dict
+        +validate(exchange, market_type, symbol, quote, tokens)
+        +check_account(credentials, is_demo) tuple
+    }
     class ADAPTERS {
         <<registry>>
     }
-    note for ADAPTERS "engine/exchange/__init__.py<br/>ADAPTERS = {a.name: a for a in (BAJupiter(),<br/>BABybit(), BABinance())}<br/>get(name) -> adapter or None"
+    note for ADAPTERS "engine/exchange/__init__.py<br/>ADAPTERS = {a.name: a for a in (BAJupiter(),<br/>BABybit(), BABinance(), BAMexc(), BALbank())}<br/>get(name) -> adapter or None"
 
     BAExchange <|-- BACexExchange
     BAExchange <|-- BADexExchange
     BACexExchange <|-- BABinance
     BACexExchange <|-- BABybit
+    BACexExchange <|-- BAMexc
+    BACexExchange <|-- BALbank
     BADexExchange <|-- BAJupiter
     BADexExchange ..> BADexExchangeSwapQuote : returns
